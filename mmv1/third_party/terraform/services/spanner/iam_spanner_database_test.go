@@ -260,6 +260,9 @@ data "google_spanner_database_iam_policy" "foo" {
   project     = google_spanner_database.database.project
   database    = google_spanner_database.database.name
   instance    = google_spanner_database.database.instance
+  depends_on = [
+    google_spanner_database_iam_policy.foo
+  ]
 }
 `, account, instance, instance, database, roleId)
 }

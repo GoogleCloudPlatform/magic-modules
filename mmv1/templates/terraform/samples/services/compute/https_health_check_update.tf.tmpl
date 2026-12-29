@@ -1,0 +1,6 @@
+resource "google_compute_https_health_check" "{{$.PrimaryResourceId}}" {
+  name                = "{{index $.ResourceIdVars "health_check_name"}}"
+  description         = "Resource updated for Terraform acceptance testing"
+  healthy_threshold   = 10
+  unhealthy_threshold = 10
+}

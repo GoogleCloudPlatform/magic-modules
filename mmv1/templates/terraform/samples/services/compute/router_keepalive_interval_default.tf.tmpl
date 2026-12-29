@@ -1,0 +1,12 @@
+resource "google_compute_network" "foobar" {
+  name                    = "{{index $.ResourceIdVars "router_name"}}-net"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_router" "{{$.PrimaryResourceId}}" {
+  name    = "{{index $.ResourceIdVars "router_name"}}"
+  network = google_compute_network.foobar.name
+  bgp {
+    asn = 64514
+  }
+}

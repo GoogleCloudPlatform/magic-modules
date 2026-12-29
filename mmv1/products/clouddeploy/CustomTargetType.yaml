@@ -81,6 +81,22 @@ samples:
       - name: clouddeploy_custom_target_type_tasks
         resource_id_vars:
           custom_target_type_name: my-custom-target-type
+  - name: clouddeploy_custom_target_type_update
+    primary_resource_id: custom-target-type
+    exclude_basic_doc: true
+    resource_id_vars:
+      custom_target_type_name: my-custom-target-type
+    steps:
+      - name: clouddeploy_custom_target_type_update_initial
+      - name: clouddeploy_custom_target_type_update
+  - name: clouddeploy_custom_target_type_tasks_update
+    primary_resource_id: custom-target-type
+    exclude_basic_doc: true
+    resource_id_vars:
+      custom_target_type_name: my-custom-target-type
+    steps:
+      - name: clouddeploy_custom_target_type_tasks
+      - name: clouddeploy_custom_target_type_tasks_update
 parameters:
   - name: location
     type: String

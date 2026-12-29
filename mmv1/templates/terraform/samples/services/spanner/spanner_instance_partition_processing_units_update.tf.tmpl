@@ -1,0 +1,14 @@
+resource "google_spanner_instance" "main" {
+  name             = "{{index $.ResourceIdVars "instance_name"}}"
+  config           = "nam6"
+  display_name     = "main-instance"
+  processing_units = 1000
+}
+
+resource "google_spanner_instance_partition" "{{$.PrimaryResourceId}}" {
+  name             = "{{index $.ResourceIdVars "partition_name"}}"
+  instance         = google_spanner_instance.main.name
+  config           = "regional-us-central1"
+  display_name     = "{{index $.Vars "display_name"}}"
+  processing_units = {{index $.Vars "processing_units"}}
+}

@@ -1,0 +1,38 @@
+resource "google_storage_bucket" "bucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_object" "object" {
+  name   = "function-source.zip"
+  bucket = google_storage_bucket.bucket.name
+  source = "../../test-fixtures/function-source.zip"
+}
+
+resource "google_cloudfunctions2_function" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "function_name"}}"
+  location    = "us-central1"
+  description = "a new function"
+  labels = {
+    env = "test"
+  }
+
+  build_config {
+    runtime     = "nodejs24"
+    entry_point = "helloHttp"
+    source {
+      storage_source {
+        bucket = google_storage_bucket.bucket.name
+        object = google_storage_bucket_object.object.name
+      }
+    }
+    automatic_update_policy {}
+  }
+
+  service_config {
+    max_instance_count = 1
+    available_memory   = "1536Mi"
+    timeout_seconds    = 30
+  }
+}

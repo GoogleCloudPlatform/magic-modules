@@ -46,6 +46,21 @@ samples:
       - name: 'interconnect_attachment_group_basic'
         resource_id_vars:
           interconnect_attachment_group_name: 'example-interconnect-attachment-group'
+  - name: 'interconnect_attachment_group_basic_test'
+    primary_resource_id: 'example-interconnect-attachment-group'
+    exclude_basic_doc: true
+    config_path: 'templates/terraform/samples/services/compute/interconnect_attachment_group_basic.tf.tmpl'
+    resource_id_vars:
+      interconnect_attachment_group_name: 'example-interconnect-attachment-group'
+  - name: 'interconnect_attachment_group_update'
+    primary_resource_id: 'example-interconnect-attachment-group'
+    exclude_basic_doc: true
+    resource_id_vars:
+      interconnect_attachment_group_name: 'example-interconnect-attachment-group'
+    steps:
+      - name: 'interconnect_attachment_group_update_basic'
+        config_path: 'templates/terraform/samples/services/compute/interconnect_attachment_group_basic.tf.tmpl'
+      - name: 'interconnect_attachment_group_update'
 parameters:
 properties:
   - name: 'description'

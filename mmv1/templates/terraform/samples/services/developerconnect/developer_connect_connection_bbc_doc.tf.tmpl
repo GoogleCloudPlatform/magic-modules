@@ -32,6 +32,7 @@ resource "google_secret_manager_secret" "bbc-webhook-secret-secret" {
 resource "google_secret_manager_secret_version" "bbc-webhook-secret-secret-version" {
   secret = google_secret_manager_secret.bbc-webhook-secret-secret.id
   secret_data = file("my-bbc-webhook-secret.txt")
+}
 
 data "google_iam_policy" "p4sa-secretAccessor" {
   binding {

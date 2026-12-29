@@ -1,0 +1,47 @@
+resource "google_ces_app" "my-app" {
+    location     = "us"
+    display_name = "{{index $.ResourceIdVars "my_app"}}"
+    app_id       = "{{index $.ResourceIdVars "app_id"}}"
+    time_zone_settings {   
+        time_zone = "America/Los_Angeles"
+    }
+}
+resource "google_ces_app_version" "my-app-version" {
+    location       = "us"
+    display_name   = "{{index $.ResourceIdVars "my_app_version"}}"
+    app            = google_ces_app.my-app.name
+    app_version_id = "{{index $.ResourceIdVars "app_version_id"}}"
+    description    = "example-app-version"
+}
+resource "google_ces_deployment" "{{$.PrimaryResourceId}}" {
+    location     = "us"
+    display_name = "{{index $.ResourceIdVars "my_deployment"}}"
+    app          = google_ces_app.my-app.name
+    app_version  = google_ces_app_version.my-app-version.id
+    channel_profile {
+        channel_type = "WEB_UI"
+        disable_barge_in_control = true
+        disable_dtmf = true
+        persona_property {
+            persona = "CONCISE"
+        }
+        profile_id = "temp_profile_id"
+        web_widget_config {
+            modality = "CHAT_ONLY"
+            theme = "LIGHT"
+            web_widget_title = "temp_webwidget_title"
+            security_settings {
+                enable_public_access = false
+                enable_origin_check = false
+                allowed_origins = ["https://updated.com"]
+                enable_recaptcha = false
+            }
+        }
+    }
+    modality = "MODALITY_VOICE"
+    model_settings {
+        model          = "gemini-2.5-flash-001"
+        temperature    = 0.8
+        thinking_level = "HIGH"
+    }
+}

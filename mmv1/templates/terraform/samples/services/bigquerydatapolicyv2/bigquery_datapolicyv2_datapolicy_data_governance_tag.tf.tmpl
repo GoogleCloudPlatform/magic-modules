@@ -1,0 +1,24 @@
+resource "google_tags_tag_key" "key" {
+  parent     = "projects/{{index $.TestEnvVars "project"}}"
+  short_name = "{{index $.ResourceIdVars "tag_key"}}"
+  purpose    = "DATA_GOVERNANCE"
+}
+
+resource "google_tags_tag_value" "value" {
+  parent     = "tagKeys/${google_tags_tag_key.key.name}"
+  short_name = "{{index $.ResourceIdVars "tag_value"}}"
+}
+
+resource "google_bigquery_datapolicyv2_data_policy" "{{$.PrimaryResourceId}}" {
+  location         = "us-central1"
+  data_policy_type = "DATA_MASKING_POLICY"
+  data_masking_policy {
+    predefined_expression = "SHA256"
+  }
+  grantees       = []
+  data_policy_id = "{{index $.ResourceIdVars "data_policy_id"}}"
+  data_governance_tag {
+    key   = google_tags_tag_key.key.namespaced_name
+    value = google_tags_tag_value.value.short_name
+  }
+}

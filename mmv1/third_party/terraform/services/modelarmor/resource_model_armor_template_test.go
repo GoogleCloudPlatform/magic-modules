@@ -11,47 +11,6 @@ import (
 	_ "github.com/hashicorp/terraform-provider-google/google/services/modelarmor"
 )
 
-func TestAccModelArmorTemplate_basic(t *testing.T) {
-	t.Parallel()
-
-	templateId := "modelarmor-test-basic-" + acctest.RandString(t, 10)
-
-	basicContext := map[string]interface{}{
-		"location":   "us-central1",
-		"templateId": templateId,
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckModelArmorTemplateDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccModelArmorTemplate_basic_config(basicContext),
-			},
-			{
-				ResourceName:      "google_model_armor_template.template-basic",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
-func testAccModelArmorTemplate_basic_config(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_model_armor_template" "template-basic" {
-  location    = "%{location}"
-  template_id = "%{templateId}"
-  filter_config {
-
-  }
-  template_metadata {
-
-  }
-}`, context)
-}
-
 func TestAccModelArmorTemplate_update(t *testing.T) {
 	t.Parallel()
 

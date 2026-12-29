@@ -22,8 +22,8 @@ When acceptance tests need a GCP service that is not yet listed in `main.tf`:
 2. **Open a separate PR** adding `<service>.googleapis.com` (in alphabetical order) to `module "project-services".activate_apis` in `main.tf` with a `release-note:none` block. Do not bundle `.ci/` edits into a feature PR—keeping it separate keeps feature PRs single-purpose and avoids blocking them on `.ci/` review or checks. Once the API is enabled live, feature PRs do not need to wait for the `.ci` PR to merge.
 
 Prerequisites:
-- An existing organization
-- A second existing organization (used only for `TestAccOrganizationPolicy`)
+- An existing organization (`var.org_id`, hosts the primary test project)
+- A second existing organization (`var.org2_id`, dedicated per-environment target organization for org-level tests)
 - An existing billing account where charges can be applied
 - A second existing billing account where charges can be applied (used only for `TestAccProject_billing`)
 - An existing billing account where subaccounts can be created

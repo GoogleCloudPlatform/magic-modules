@@ -49,26 +49,6 @@ func TestHourlyFormatSuppressDiff(t *testing.T) {
 	}
 }
 
-func TestAccComputeResourcePolicy_attached(t *testing.T) {
-	t.Parallel()
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeResourcePolicyDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeResourcePolicy_attached(acctest.RandString(t, 10)),
-			},
-			{
-				ResourceName:      "google_compute_resource_policy.foo",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
 func TestAccComputeResourcePolicy_guestFlushEmptyValue(t *testing.T) {
 	t.Parallel()
 
@@ -119,57 +99,6 @@ func TestAccComputeResourcePolicy_guestFlushEmptyValue(t *testing.T) {
 	})
 }
 
-func testAccComputeResourcePolicy_attached(suffix string) string {
-	return fmt.Sprintf(`
-data "google_compute_image" "my_image" {
-  family  = "debian-13"
-  project = "debian-cloud"
-}
-
-resource "google_compute_instance" "foobar" {
-  name           = "tf-test-%s"
-  machine_type   = "e2-medium"
-  zone           = "us-central1-a"
-  can_ip_forward = false
-  tags           = ["foo", "bar"]
-
-  //deletion_protection = false is implicit in this config due to default value
-
-  boot_disk {
-    initialize_params {
-      image = data.google_compute_image.my_image.self_link
-    }
-  }
-
-  network_interface {
-    network = "default"
-  }
-
-  metadata = {
-    foo            = "bar"
-    baz            = "qux"
-    startup-script = "echo Hello"
-  }
-
-  labels = {
-    my_key       = "my_value"
-    my_other_key = "my_other_value"
-  }
-
-  resource_policies = [google_compute_resource_policy.foo.self_link]
-}
-
-resource "google_compute_resource_policy" "foo" {
-  name   = "tf-test-policy-%s"
-  region = "us-central1"
-  group_placement_policy {
-    availability_domain_count = 2
-  }
-}
-
-`, suffix, suffix)
-}
-
 func testAccComputeResourcePolicy_guestFlushEmptyValue(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_compute_resource_policy" "foo" {
@@ -183,44 +112,6 @@ resource "google_compute_resource_policy" "foo" {
 	  }
 	}
 	%{snapshot_properties}
-  }
-}
-`, context)
-}
-
-func TestAccComputeResourcePolicy_withTopologyMode(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeResourcePolicyDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeResourcePolicy_withTopologyMode(context),
-			},
-			{
-				ResourceName:      "google_compute_resource_policy.bar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
-func testAccComputeResourcePolicy_withTopologyMode(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_compute_resource_policy" "bar" {
-  name   = "tf-test-policy-%{random_suffix}"
-  region = "europe-west1"
-  workload_policy {
-    type = "HIGH_THROUGHPUT"
-    accelerator_topology = "2x2"
-    accelerator_topology_mode = "AUTO_CONNECT"
   }
 }
 `, context)

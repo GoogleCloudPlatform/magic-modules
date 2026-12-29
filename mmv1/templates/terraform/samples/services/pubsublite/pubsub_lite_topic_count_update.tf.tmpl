@@ -1,0 +1,15 @@
+resource "google_pubsub_lite_topic" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "topic_name"}}"
+
+  partition_config {
+    count = {{index $.Vars "count"}}
+    capacity {
+      publish_mib_per_sec   = 4
+      subscribe_mib_per_sec = 8
+    }
+  }
+
+  retention_config {
+    per_partition_bytes = 32212254720
+  }
+}

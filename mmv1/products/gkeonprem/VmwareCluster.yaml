@@ -74,6 +74,24 @@ samples:
       - name: gkeonprem_vmware_cluster_manuallb
         resource_id_vars:
           name: cluster-manuallb
+  - name: gkeonprem_vmware_cluster_update_basic
+    primary_resource_id: cluster
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: cluster-
+    steps:
+      - name: gkeonprem_vmware_cluster_update_metallb_start
+      - name: gkeonprem_vmware_cluster_update_metallb
+  - name: gkeonprem_vmware_cluster_update_f5lb
+    primary_resource_id: cluster
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: cluster-
+    steps:
+      - name: gkeonprem_vmware_cluster_update_f5lb_start
+      - name: gkeonprem_vmware_cluster_update_f5lb
+      - name: gkeonprem_vmware_cluster_update_f5lb_default
+      - name: gkeonprem_vmware_cluster_update_f5lb_unset
 parameters:
   - name: name
     type: String

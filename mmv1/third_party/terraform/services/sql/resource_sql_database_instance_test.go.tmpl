@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/services/servicenetworking"
 	"github.com/hashicorp/terraform-provider-google/google/services/sql"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/storage"
+	"github.com/hashicorp/terraform-provider-google/google/services/tags"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -1195,6 +1196,56 @@ func TestAccSqlDatabaseInstance_basic_with_user_labels(t *testing.T) {
 			},
 		},
 	})
+}
+
+func TestAccSqlDatabaseInstance_tags(t *testing.T) {
+	t.Parallel()
+
+	tagKey := tags.BootstrapSharedTestProjectTagKey(t, "sql-instance-tagkey", nil)
+	context := map[string]interface{}{
+		"project":       envvar.GetTestProjectFromEnv(),
+		"tag_key":       tagKey,
+		"tag_value":     tags.BootstrapSharedTestProjectTagValue(t, "sql-instance-tagvalue", tagKey),
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccSqlDatabaseInstanceDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccSqlDatabaseInstance_tags(context),
+			},
+			{
+				ResourceName:            "google_sql_database_instance.instance",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				// tags is input only and is not returned by the API.
+				ImportStateVerifyIgnore: []string{"deletion_protection", "tags"},
+			},
+		},
+	})
+}
+
+func testAccSqlDatabaseInstance_tags(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_sql_database_instance" "instance" {
+  name                = "tf-test-%{random_suffix}"
+  region              = "us-central1"
+  database_version    = "POSTGRES_17"
+  deletion_protection = false
+
+  settings {
+    tier    = "db-custom-2-7680"
+    edition = "ENTERPRISE"
+  }
+
+  tags = {
+    "%{project}/%{tag_key}" = "%{tag_value}"
+  }
+}
+`, context)
 }
 
 func TestAccSqlDatabaseInstance_withPrivateNetwork_withoutAllocatedIpRange(t *testing.T) {

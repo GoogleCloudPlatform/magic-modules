@@ -81,6 +81,49 @@ samples:
           bucket_name: my-bucket
           namespace_id: my_namespace
           table_name: my_table
+  - name: biglake_iceberg_table_update_test
+    primary_resource_id: my_iceberg_table
+    exclude_basic_doc: true
+    resource_id_vars:
+      bucket_name: my-bucket
+      namespace_id: my_namespace
+      table_name: my_table
+    test_vars_overrides:
+      bucket_name: '"my-bucket-" + randomSuffix'
+      namespace_id: '"my_namespace_" + randomSuffix'
+      table_name: '"my_table_" + randomSuffix'
+    steps:
+      - name: biglake_iceberg_table_update_test_initial
+      - name: biglake_iceberg_table_update_test
+  - name: biglake_iceberg_table_update_biglake_catalog
+    primary_resource_id: my_iceberg_table
+    exclude_basic_doc: true
+    resource_id_vars:
+      bucket_name: my-bucket
+      catalog_name: catalog
+      namespace_id: my_namespace
+      table_name: my_table
+    test_vars_overrides:
+      bucket_name: '"tf-test-my-bucket-" + randomSuffix'
+      catalog_name: '"tf_test_catalog_" + randomSuffix'
+      namespace_id: '"tf_test_my_namespace_" + randomSuffix'
+      table_name: '"tf_test_my_table_" + randomSuffix'
+    steps:
+      - name: biglake_iceberg_table_update_biglake_catalog_initial
+      - name: biglake_iceberg_table_update_biglake_catalog
+  - name: biglake_iceberg_table_vended_credentials
+    primary_resource_id: my_iceberg_table
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      bucket_name: my-bucket
+      namespace_id: my_namespace
+      table_name: my_table
+    test_vars_overrides:
+      bucket_name: '"tf-test-my-bucket-" + randomSuffix'
+      namespace_id: '"my_namespace_" + randomSuffix'
+      table_name: '"tf-test-my_table_" + randomSuffix'
 parameters:
   - name: catalog
     type: String

@@ -60,6 +60,31 @@ samples:
         test_env_vars:
           project_name: 'PROJECT_NAME'
           region: 'REGION'
+  - name: 'region_network_policy_traffic_classification_rule_basic_update'
+    primary_resource_id: 'primary'
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_policy_name: 'nw-policy'
+    test_env_vars:
+      project_name: 'PROJECT_NAME'
+      region: 'REGION'
+    steps:
+      - name: 'region_network_policy_traffic_classification_rule_basic_create'
+      - name: 'region_network_policy_traffic_classification_rule_basic_update'
+  - name: 'region_network_policy_traffic_classification_rule_target_fields'
+    primary_resource_id: 'primary'
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_policy_name: 'nw-policy'
+      tag_key_name: 'tagkey-'
+      tag_value_name: 'tagvalue-'
+    test_env_vars:
+      project_name: 'PROJECT_NAME'
+      org_id: 'ORG_ID'
+      region: 'REGION'
+    steps:
+      - name: 'region_network_policy_traffic_classification_rule_target_secure_tags'
+      - name: 'region_network_policy_traffic_classification_rule_target_service_accounts'
 parameters:
   - name: 'networkPolicy'
     type: ResourceRef

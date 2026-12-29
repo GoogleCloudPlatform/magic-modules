@@ -14,7 +14,7 @@ Manages a Cloud Dataproc cluster resource within GCP.
 
 
 !> **Warning:** Due to limitations of the API, all arguments except
-`labels`, `cluster_config.worker_config.num_instances`, `cluster_config.preemptible_worker_config.num_instances`, `cluster_config.worker_flexible_config.num_instances` and `cluster_config.secondary_worker_flexible_config.num_instances` are non-updatable. Changing `cluster_config.worker_config.min_num_instances` will be ignored. Changing others will cause recreation of the
+`labels`, `cluster_config.worker_config.num_instances`, `cluster_config.preemptible_worker_config.num_instances`, `cluster_config.preemptible_worker_config.startup_config.required_registration_fraction`, `cluster_config.worker_flexible_config.num_instances` and `cluster_config.secondary_worker_flexible_config.num_instances` are non-updatable. Changing `cluster_config.worker_config.min_num_instances` will be ignored. Changing others will cause recreation of the
 whole cluster!
 
 ## Example Usage - Basic
@@ -854,6 +854,14 @@ will be set for you based on whatever was set for the `worker_config.machine_typ
 * `num_instances`- (Optional) Specifies the number of preemptible nodes to create.
    Defaults to 0.
 
+* `min_cpu_platform` - (Optional, Computed) The name of a minimum generation of CPU family
+   for the secondary workers. If not specified, GCP will default to a predetermined computed value
+   for each zone. On standard clusters, this inherits from `worker_config`; on zero-scale clusters,
+   it can be configured independently.
+
+* `image_uri` - (Optional, Computed) The URI for the image to use for the secondary workers.
+   See [the guide](https://cloud.google.com/dataproc/docs/guides/dataproc-images) for more information.
+
 * `preemptibility`- (Optional) Specifies the preemptibility of the secondary workers. The default value is `PREEMPTIBLE`
   Accepted values are:
   * PREEMPTIBILITY_UNSPECIFIED
@@ -885,7 +893,11 @@ will be set for you based on whatever was set for the `worker_config.machine_typ
             * `provisioned_iops` - (Optional) Indicates how many IOPS to provision for the disk.
             * `provisioned_throughput` - (Optional) Indicates how much throughput to provision for the disk.
 
-* `instance_flexibility_policy` (Optional) Instance flexibility Policy allowing a mixture of VM shapes and provisioning models.
+* `accelerators` - (Optional) The Compute Engine accelerator (GPU) configuration for these instances. Can be specified multiple times. Structure is [documented below](#nested_preemptible_worker_config_accelerators).
+
+* `startup_config` - (Optional, Computed) Configuration to handle the startup of instances during cluster create and update process. Structure is [documented below](#nested_preemptible_worker_config_startup_config).
+
+* `instance_flexibility_policy` - (Optional, Computed) Instance flexibility Policy allowing a mixture of VM shapes and provisioning models.
 
     * `instance_selection_list` - (Optional) List of instance selection options that the group will use when creating new VMs.
       * `machine_types` - (Optional) Full machine-type names, e.g. `"n1-standard-16"`.
@@ -896,6 +908,16 @@ will be set for you based on whatever was set for the `worker_config.machine_typ
       * `standard_capacity_base` - (Optional) The base capacity that will always use Standard VMs to avoid risk of more preemption than the minimum capacity you need. Dataproc will create only standard VMs until it reaches standardCapacityBase, then it will start using standardCapacityPercentAboveBase to mix Spot with Standard VMs. eg. If 15 instances are requested and standardCapacityBase is 5, Dataproc will create 5 standard VMs and then start mixing spot and standard VMs for remaining 10 instances.
 
       * `standard_capacity_percent_above_base` - (Optional) The percentage of target capacity that should use Standard VM. The remaining percentage will use Spot VMs. The percentage applies only to the capacity above standardCapacityBase. eg. If 15 instances are requested and standardCapacityBase is 5 and standardCapacityPercentAboveBase is 30, Dataproc will create 5 standard VMs and then start mixing spot and standard VMs for remaining 10 instances. The mix will be 30% standard and 70% spot.
+
+<a name="nested_preemptible_worker_config_accelerators"></a>The `accelerators` block supports:
+
+* `accelerator_type` - (Required) The short name of the accelerator type to expose to this instance. For example, `nvidia-tesla-t4`.
+
+* `accelerator_count` - (Required) The number of the accelerator cards of this type exposed to this instance. Often restricted to one of `1`, `2`, `4`, or `8`.
+
+<a name="nested_preemptible_worker_config_startup_config"></a>The `startup_config` block supports:
+
+* `required_registration_fraction` - (Required) The config setting to enable cluster creation or update to be successful only after `required_registration_fraction` of instances are up and running. Valid values are between `0.0` and `1.0`. This field is updatable in place.
 - - -
 
 <a name="nested_master_flexible_config"></a>The `cluster_config.master_flexible_config` block supports:
@@ -1379,6 +1401,16 @@ exported:
 * `cluster_config.0.preemptible_worker_config.0.instance_names` - List of preemptible instance names which have been assigned
 	to the cluster.
 
+* `cluster_config.0.preemptible_worker_config.0.machine_type` - The name of the Google Compute Engine machine type used for the secondary workers.
+
+* `cluster_config.0.preemptible_worker_config.0.is_preemptible` - Specifies whether this instance group contains preemptible instances.
+
+* `cluster_config.0.preemptible_worker_config.0.instance_references` - List of references to Compute Engine instances. Structure is [documented below](#nested_preemptible_worker_config_instance_references).
+
+* `cluster_config.0.preemptible_worker_config.0.managed_group_config` - The config for the Compute Engine Instance Group Manager that manages this group. Structure is [documented below](#nested_preemptible_worker_config_managed_group_config).
+
+* `cluster_config.0.preemptible_worker_config.0.instance_flexibility_policy.0.instance_machine_types` - A map of instance names to machine types for the instances in the group.
+
 * `cluster_config.0.bucket` - The name of the cloud storage bucket ultimately used to house the staging data
    for the cluster. If `staging_bucket` is specified, it will contain this value, otherwise
    it will be the auto generated name.
@@ -1391,6 +1423,24 @@ exported:
 
 * `cluster_config.0.endpoint_config.0.http_ports` - The map of port descriptions to URLs. Will only be populated if
   `enable_http_port_access` is true.
+
+<a name="nested_preemptible_worker_config_instance_references"></a>The `instance_references` block contains:
+
+* `instance_name` - The user-friendly name of the Compute Engine instance.
+
+* `instance_id` - The unique identifier of the Compute Engine instance.
+
+* `public_key` - The public RSA key used for sharing data with this instance.
+
+* `public_ecies_key` - The public ECIES key used for sharing data with this instance.
+
+<a name="nested_preemptible_worker_config_managed_group_config"></a>The `managed_group_config` block contains:
+
+* `instance_template_name` - The name of the Instance Template used for the Managed Instance Group.
+
+* `instance_group_manager_name` - The name of the Instance Group Manager for this group.
+
+* `instance_group_manager_uri` - The partial URI to the instance group manager for this group.
 
 ## Import
 

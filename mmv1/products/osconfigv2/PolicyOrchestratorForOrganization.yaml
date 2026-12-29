@@ -66,6 +66,27 @@ samples:
         test_env_vars:
           org_id: ORG_TARGET
           zone: ZONE
+  - name: osconfigv2_policy_orchestrator_for_organization_orchestration_scope
+    primary_resource_id: policy_orchestrator_for_organization
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/osconfigv2/osconfigv2_policy_orchestrator_for_organization_basic.tf.tmpl
+    bootstrap_iam:
+      - member: serviceAccount:service-org-{organization_id}@gcp-sa-osconfig.iam.gserviceaccount.com
+        role: roles/osconfig.serviceAgent
+      - member: serviceAccount:service-org-{organization_id}@gcp-sa-osconfig-rollout.iam.gserviceaccount.com
+        role: roles/osconfig.rolloutServiceAgent
+      - member: serviceAccount:service-org-{organization_id}@gcp-sa-progrollout.iam.gserviceaccount.com
+        role: roles/progressiverollout.serviceAgent
+    resource_id_vars:
+      policy_orchestrator_id: test-po-org
+      orchestrated_resource_id: test-orchestrated-resource-org
+      os_policy_id: test-os-policy-org
+    test_env_vars:
+      org_id: ORG_TARGET
+      zone: ZONE
+    ignore_read_extra:
+      # orchestration_state contains dynamic status fields (e.g. performed_actions, progress) that advance asynchronously in the background as the orchestrator runs.
+      - orchestration_state
 parameters:
   - name: organizationId
     type: String

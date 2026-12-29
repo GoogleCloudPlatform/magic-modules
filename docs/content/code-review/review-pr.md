@@ -49,8 +49,9 @@ local precedent in the same resource or product for consistency.
       > Note:
       > Presubmit VCR tests run only against `google-beta`. Local acceptance testing against `google` is required for new and promoted GA features.
    1. newly added or modified diff suppress functions MUST be covered by at least one unit test.
+   1. newly added unit tests SHOULD exercise behavior owned by the package under test, rather than declarative schema metadata, shared helpers with static arguments, thin stdlib/library wrappers, or static mirrors (see [Add unit tests]({{< ref "/test/test#add-unit-tests" >}})).
    1. the linked issue (if any) SHOULD be covered by at least one test that reproduces the issue:
-      * for example, a bugfix SHOULD test the bug (or explain why it is not feasible to do so in the description, including manual results when possible), and an enhancement SHOULD test the new behaviour(s).
+      * for example, a bugfix SHOULD test the bug—via an acceptance test, or a unit test when fixing custom Go logic (or explain why testing is not feasible in the description, including manual results when possible), rather than adding schema or mock-CRUD unit tests for YAML-only fixes—and an enhancement SHOULD test the new behaviour(s).
    1. all related PR presubmit tests MUST pass before merge, including:
       * terraform-provider-breaking-change-test
       * terraform-provider-google-build-and-unit-tests

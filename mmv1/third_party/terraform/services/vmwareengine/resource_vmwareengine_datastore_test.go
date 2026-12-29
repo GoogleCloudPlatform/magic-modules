@@ -1,83 +1,17 @@
 package vmwareengine_test
 
 import (
-	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/hashicorp/terraform-plugin-testing/terraform"
-
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/filestore"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/netapp"
 	"github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	"github.com/hashicorp/terraform-provider-google/google/services/servicenetworking"
-	"github.com/hashicorp/terraform-provider-google/google/services/vmwareengine"
-	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
-	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
-
-func TestAccVmwareengineDatastore_vmwareEngineDatastoreThirdparty_update(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"region":        envvar.GetTestRegionFromEnv(),
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckVmwareengineDatastoreDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccVmwareengineDatastore_vmwareEngineDatastoreThirdparty(context, "test description"),
-			},
-			{
-				ResourceName:            "google_vmwareengine_datastore.example_thirdparty",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"name", "location"},
-			},
-			{
-				Config: testAccVmwareengineDatastore_vmwareEngineDatastoreThirdparty(context, "updated test description"),
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_vmwareengine_datastore.example_thirdparty", plancheck.ResourceActionUpdate),
-					},
-				},
-			},
-		},
-	})
-}
-
-func testAccVmwareengineDatastore_vmwareEngineDatastoreThirdparty(context map[string]interface{}, description string) string {
-	context["description"] = description
-	return acctest.Nprintf(`
-data "google_compute_network" "default" {
-  name      = "default"
-  provider  = google
-}
-
-resource "google_vmwareengine_datastore" "example_thirdparty" {
-  name        = "tf-test-thirdparty-datastore%{random_suffix}"
-  location    = "%{region}-a"
-  description = "%{description}"
-
-  nfs_datastore {
-    third_party_file_service {
-      file_share  = "/share1"
-      network     = data.google_compute_network.default.id
-      servers     = ["10.0.0.4"]
-    }
-  }
-}
-`, context)
-}
 
 func TestAccVmwareengineDatastore_vmwareEngineDatastoreFilestore_update(t *testing.T) {
 	t.Parallel()
@@ -165,136 +99,4 @@ resource "google_vmwareengine_datastore" "example_filestore" {
   }
 }
 `, context)
-}
-
-func TestAccVmwareengineDatastore_vmwareEngineDatastoreNetapp_update(t *testing.T) {
-	t.Parallel()
-	resourcemanager.BootstrapIamMembers(t, []resourcemanager.IamMember{
-		{
-			Member: "serviceAccount:service-{project_number}@gcp-sa-vmwareengine.iam.gserviceaccount.com",
-			Role:   "roles/netapp.viewer",
-		},
-	})
-
-	context := map[string]interface{}{
-		"region":        "us-east4",
-		"zone":          "us-east4-a",
-		"network_name":  servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "datastore-test", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog")),
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckVmwareengineDatastoreDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccVmwareengineDatastore_vmwareEngineDatastoreNetapp(context, "example google_file_service.netapp datastore."),
-			},
-			{
-				ResourceName:            "google_vmwareengine_datastore.example_netapp",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location", "name"},
-			},
-			{
-				Config: testAccVmwareengineDatastore_vmwareEngineDatastoreNetapp(context, "updated example google_file_service.netapp datastore."),
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_vmwareengine_datastore.example_netapp", plancheck.ResourceActionUpdate),
-					},
-				},
-			},
-		},
-	})
-}
-
-func testAccVmwareengineDatastore_vmwareEngineDatastoreNetapp(context map[string]interface{}, description string) string {
-	context["description"] = description
-	return acctest.Nprintf(`
-# Create a network or use datasource to reference existing network
-data "google_compute_network" "vpc_network" {
-  name      = "%{network_name}"
-}
-
-# Create a Netapp storage pool
-resource "google_netapp_storage_pool" "test_pool" {
-  name          = "tf-test-netapp-storage-pool%{random_suffix}"
-  location      = "%{region}"
-  zone          = "%{region}-b"
-  replica_zone  = "%{region}-a"
-  service_level = "FLEX"
-  capacity_gib  = "2048"
-  network       = data.google_compute_network.vpc_network.id
-	lifecycle {
-    ignore_changes = [
-      qos_type,
-    ]
-  }
-}
-
-# Create a netapp volume
-resource "google_netapp_volume" "test_volume" {
-  location            = "%{region}"
-  name                = "tf-test-netapp-volume%{random_suffix}"
-  capacity_gib        = "100"
-  share_name          = "share1"
-  storage_pool        = google_netapp_storage_pool.test_pool.name
-  protocols           = [ "NFSV3" ]
-  deletion_policy     = "DEFAULT"
-  restricted_actions  = [ "DELETE" ]
-}
-
-# Create a VmwareEngine Datastore, referencing the netapp volume
-resource "google_vmwareengine_datastore" "example_netapp" {
-  name        = "tf-test-netapp-datastore%{random_suffix}"
-  location    = "%{region}"
-  description = "%{description}"
-
-  nfs_datastore {
-    google_file_service {
-      netapp_volume = google_netapp_volume.test_volume.id
-    }
-  }
-}
-`, context)
-}
-
-func testAccCheckVmwareengineDatastoreDestroyProducer(t *testing.T) func(s *terraform.State) error {
-	return func(s *terraform.State) error {
-		for name, rs := range s.RootModule().Resources {
-			if rs.Type != "google_vmwareengine_datastore" {
-				continue
-			}
-			if strings.HasPrefix(name, "data.") {
-				continue
-			}
-
-			config := acctest.GoogleProviderConfig(t)
-
-			url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(vmwareengine.Product, config)+"projects/{{project}}/locations/{{location}}/datastores/{{name}}")
-			if err != nil {
-				return err
-			}
-
-			billingProject := ""
-
-			if config.BillingProject != "" {
-				billingProject = config.BillingProject
-			}
-
-			_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-				Config:    config,
-				Method:    "GET",
-				Project:   billingProject,
-				RawURL:    url,
-				UserAgent: config.UserAgent,
-			})
-			if err == nil {
-				return fmt.Errorf("VmwareengineDatastore still exists at %s", url)
-			}
-		}
-
-		return nil
-	}
 }

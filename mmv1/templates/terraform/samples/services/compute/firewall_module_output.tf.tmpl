@@ -1,0 +1,32 @@
+resource "google_compute_network" "foobar" {
+  name                    = "{{index $.ResourceIdVars "network_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "foobar" {
+  name          = "{{index $.ResourceIdVars "network_name"}}-subnet"
+  ip_cidr_range = "10.0.0.0/16"
+  region        = "us-central1"
+  network       = google_compute_network.foobar.name
+}
+
+resource "google_compute_address" "foobar" {
+  name         = "{{index $.ResourceIdVars "network_name"}}-address"
+  subnetwork   = google_compute_subnetwork.foobar.id
+  address_type = "INTERNAL"
+  region       = "us-central1"
+}
+
+resource "google_compute_firewall" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "firewall_name"}}"
+  description = "Resource created for Terraform acceptance testing"
+  network     = google_compute_network.foobar.name
+  direction   = "INGRESS"
+
+  source_ranges = ["${google_compute_address.foobar.address}/32"]
+  target_tags   = ["foo"]
+
+  allow {
+    protocol = "tcp"
+  }
+}

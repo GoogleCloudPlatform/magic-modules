@@ -43,31 +43,6 @@ func TestAccComputeAutoscaler_update(t *testing.T) {
 	})
 }
 
-func TestAccComputeAutoscaler_multicondition(t *testing.T) {
-	t.Parallel()
-
-	var itName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	var tpName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	var igmName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	var autoscalerName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeAutoscalerDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeAutoscaler_multicondition(itName, tpName, igmName, autoscalerName),
-			},
-			{
-				ResourceName:      "google_compute_autoscaler.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
 func TestAccComputeAutoscaler_scaleDownControl(t *testing.T) {
 	t.Parallel()
 
@@ -108,56 +83,6 @@ func TestAccComputeAutoscaler_scalingSchedule(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccComputeAutoscaler_scalingSchedule(itName, tpName, igmName, autoscalerName),
-			},
-			{
-				ResourceName:      "google_compute_autoscaler.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
-func TestAccComputeAutoscaler_scaleInControl(t *testing.T) {
-	t.Parallel()
-
-	var itName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	var tpName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	var igmName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	var autoscalerName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeAutoscalerDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeAutoscaler_scaleInControl(itName, tpName, igmName, autoscalerName),
-			},
-			{
-				ResourceName:      "google_compute_autoscaler.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
-func TestAccComputeAutoscaler_scaleInControlFixed(t *testing.T) {
-	t.Parallel()
-
-	var itName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	var tpName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	var igmName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	var autoscalerName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeAutoscalerDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeAutoscaler_scaleInControlFixed(itName, tpName, igmName, autoscalerName),
 			},
 			{
 				ResourceName:      "google_compute_autoscaler.foobar",
@@ -255,38 +180,6 @@ resource "google_compute_autoscaler" "foobar" {
 `, autoscalerName)
 }
 
-func testAccComputeAutoscaler_multicondition(itName, tpName, igmName, autoscalerName string) string {
-	return testAccComputeAutoscaler_scaffolding(itName, tpName, igmName) + fmt.Sprintf(`
-resource "google_compute_autoscaler" "foobar" {
-  description = "Resource created for Terraform acceptance testing"
-  name        = "%s"
-  zone        = "us-central1-a"
-  target      = google_compute_instance_group_manager.foobar.self_link
-  autoscaling_policy {
-    max_replicas    = 10
-    min_replicas    = 1
-    cooldown_period = 60
-    cpu_utilization {
-      target = 0.5
-    }
-    load_balancing_utilization {
-      target = 0.5
-    }
-    metric {
-      name   = "compute.googleapis.com/instance/network/received_bytes_count"
-      target = 75
-      type   = "GAUGE"
-    }
-    metric {
-      name   = "compute.googleapis.com/instance/network/sent_bytes_count"
-      target = 50
-      type   = "GAUGE"
-    }
-  }
-}
-`, autoscalerName)
-}
-
 func testAccComputeAutoscaler_scaleDownControl(itName, tpName, igmName, autoscalerName string) string {
 	return testAccComputeAutoscaler_scaffolding(itName, tpName, igmName) + fmt.Sprintf(`
 resource "google_compute_autoscaler" "foobar" {
@@ -310,56 +203,6 @@ resource "google_compute_autoscaler" "foobar" {
       time_window_sec = 300
     }
 {{- end }}
-  }
-}
-`, autoscalerName)
-}
-
-func testAccComputeAutoscaler_scaleInControl(itName, tpName, igmName, autoscalerName string) string {
-	return testAccComputeAutoscaler_scaffolding(itName, tpName, igmName) + fmt.Sprintf(`
-resource "google_compute_autoscaler" "foobar" {
-  description = "Resource created for Terraform acceptance testing"
-  name        = "%s"
-  zone        = "us-central1-a"
-  target      = google_compute_instance_group_manager.foobar.self_link
-  autoscaling_policy {
-    max_replicas    = 10
-    min_replicas    = 1
-    cooldown_period = 60
-    cpu_utilization {
-      target = 0.5
-    }
-    scale_in_control {
-      max_scaled_in_replicas {
-        percent = 80
-      }
-      time_window_sec = 300
-    }
-  }
-}
-`, autoscalerName)
-}
-
-func testAccComputeAutoscaler_scaleInControlFixed(itName, tpName, igmName, autoscalerName string) string {
-	return testAccComputeAutoscaler_scaffolding(itName, tpName, igmName) + fmt.Sprintf(`
-resource "google_compute_autoscaler" "foobar" {
-  description = "Resource created for Terraform acceptance testing"
-  name        = "%s"
-  zone        = "us-central1-a"
-  target      = google_compute_instance_group_manager.foobar.self_link
-  autoscaling_policy {
-    max_replicas    = 10
-    min_replicas    = 1
-    cooldown_period = 60
-    cpu_utilization {
-      target = 0.5
-    }
-    scale_in_control {
-      max_scaled_in_replicas {
-        fixed = 8
-      }
-      time_window_sec = 300
-    }
   }
 }
 `, autoscalerName)

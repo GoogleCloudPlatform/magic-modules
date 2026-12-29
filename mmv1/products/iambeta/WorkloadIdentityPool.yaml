@@ -87,6 +87,44 @@ samples:
       - name: iam_workload_identity_pool_full_trust_domain_mode_with_default_shared_ca
         resource_id_vars:
           workload_identity_pool_id: example-pool
+  - name: iam_workload_identity_pool_full_update
+    primary_resource_id: my_pool
+    exclude_basic_doc: true
+    resource_id_vars:
+      workload_identity_pool_id: my-pool
+    test_vars_overrides:
+      workload_identity_pool_id: '"tf-test-my-pool-" + randomSuffix'
+    test_env_vars:
+      project: PROJECT_NUMBER
+    steps:
+      - name: iam_workload_identity_pool_update_full
+      - name: iam_workload_identity_pool_update
+  - name: iam_workload_identity_pool_minimal_update
+    primary_resource_id: my_pool
+    exclude_basic_doc: true
+    resource_id_vars:
+      workload_identity_pool_id: my-pool
+    test_vars_overrides:
+      workload_identity_pool_id: '"tf-test-my-pool-" + randomSuffix'
+    test_env_vars:
+      project: PROJECT_NUMBER
+    steps:
+      - name: iam_workload_identity_pool_update_minimal
+      - name: iam_workload_identity_pool_update
+  - name: iam_workload_identity_pool_update
+    primary_resource_id: my_pool
+    exclude_basic_doc: true
+    resource_id_vars:
+      workload_identity_pool_id: my-pool
+    test_vars_overrides:
+      workload_identity_pool_id: '"tf-test-my-pool-" + randomSuffix'
+    test_env_vars:
+      project: PROJECT_NUMBER
+    steps:
+      - name: iam_workload_identity_pool_update_full
+      - name: iam_workload_identity_pool_update
+      - name: iam_workload_identity_pool_update_use_default_ca
+      - name: iam_workload_identity_pool_update_minimal
 parameters:
 properties:
   - name: workloadIdentityPoolId

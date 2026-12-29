@@ -61,6 +61,27 @@ samples:
         min_version: beta
         resource_id_vars:
           template_id: basic-template
+  - name: firebaseailogic_prompt_template_update
+    primary_resource_id: updating
+    exclude_basic_doc: true
+    resource_id_vars:
+      template_id: update-
+    test_env_vars:
+      project_id: PROJECT_NAME
+    steps:
+      - name: firebaseailogic_prompt_template_update
+        vars:
+          template_message: Hello from Version 1
+      - name: firebaseailogic_prompt_template_update
+        vars:
+          template_message: Hello from Updated Version 2
+  - name: firebaseailogic_prompt_template_regional
+    primary_resource_id: regional
+    exclude_basic_doc: true
+    resource_id_vars:
+      template_id: regional-
+    test_env_vars:
+      project_id: PROJECT_NAME
 parameters:
   - name: location
     type: String

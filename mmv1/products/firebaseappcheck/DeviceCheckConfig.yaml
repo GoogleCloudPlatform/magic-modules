@@ -63,6 +63,37 @@ samples:
           bundle_id: '"bundle.id.devicecheck" + randomSuffix'
           # for backward compatible
           key_id: '"Key ID" + randomSuffix'
+  - name: firebase_app_check_device_check_config_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    min_version: beta
+    external_providers: [random, time]
+    config_path: templates/terraform/samples/services/firebaseappcheck/firebase_app_check_device_check_config_full.tf.tmpl
+    resource_id_vars:
+      bundle_id: bundle.id.devicecheck
+      key_id: Key ID
+      team_id: '9987654321'
+    test_env_vars:
+      project_id: PROJECT_NAME
+    test_vars_overrides:
+      team_id: '"9987654321"'
+      bundle_id: '"bundle.id.devicecheck" + randomSuffix'
+      key_id: '"Key ID" + randomSuffix'
+    steps:
+      - name: firebase_app_check_device_check_config_update_1
+        resource_id_vars:
+          private_key_path: path/to/private-key.p8
+          token_ttl: 3900s
+        test_vars_overrides:
+          private_key_path: '"test-fixtures/private-key.p8"'
+          token_ttl: '"3900s"'
+      - name: firebase_app_check_device_check_config_update_2
+        resource_id_vars:
+          private_key_path: path/to/private-key-2.p8
+          token_ttl: 7200s
+        test_vars_overrides:
+          private_key_path: '"test-fixtures/private-key-2.p8"'
+          token_ttl: '"7200s"'
 parameters:
   - name: app_id
     type: String

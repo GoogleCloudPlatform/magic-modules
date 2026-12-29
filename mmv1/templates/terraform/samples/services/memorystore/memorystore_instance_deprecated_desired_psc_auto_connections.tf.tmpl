@@ -1,0 +1,40 @@
+// Primary instance
+resource "google_memorystore_instance" "{{$.PrimaryResourceId}}" {
+  instance_id                    = "{{index $.ResourceIdVars "instance_id"}}"
+  shard_count                    = 1
+  location                       = "northamerica-south1"
+  replica_count                  = 0
+  node_type                      = "SHARED_CORE_NANO"
+  deletion_protection_enabled    = false
+  desired_psc_auto_connections {
+    network                      = google_compute_network.primary_producer_net.id
+    project_id                   = data.google_project.project.project_id
+  }
+  depends_on  					 = [ google_network_connectivity_service_connection_policy.primary_policy ]
+}
+
+resource "google_network_connectivity_service_connection_policy" "primary_policy" {
+  name                           = "{{index $.ResourceIdVars "policy_name"}}"
+  location                       = "northamerica-south1"
+  service_class                  = "gcp-memorystore"
+  description                    = "my basic service connection policy"
+  network                        = google_compute_network.primary_producer_net.id
+  psc_config {                 
+    subnetworks                  = [google_compute_subnetwork.primary_producer_subnet.id]
+  }
+}
+
+resource "google_compute_subnetwork" "primary_producer_subnet" {
+  name                           = "{{index $.ResourceIdVars "subnet_name"}}"
+  ip_cidr_range                  = "10.0.4.0/29"
+  region                         = "northamerica-south1"
+  network                        = google_compute_network.primary_producer_net.id
+}
+
+resource "google_compute_network" "primary_producer_net" {
+  name                           = "{{index $.ResourceIdVars "network_name"}}"
+  auto_create_subnetworks        = false
+}
+
+data "google_project" "project" {
+}

@@ -1,0 +1,10 @@
+resource "google_dns_managed_zone" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "zone_name"}}"
+  dns_name    = "{{index $.ResourceIdVars "dns_name"}}"
+  description = "description1"
+  labels = {
+    foo  = "bar"
+    ping = "pong"
+  }
+  visibility = "public"
+}

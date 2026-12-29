@@ -1,0 +1,36 @@
+resource "google_tags_tag_key" "tag_key" {
+  parent      = "projects/{{index $.TestEnvVars "project_id"}}"
+  short_name  = "{{index $.ResourceIdVars "tag_key_name"}}"
+  description = "Tag key for image acceptance tests"
+}
+
+resource "google_tags_tag_value" "tag_value_1" {
+  parent      = google_tags_tag_key.tag_key.id
+  short_name  = "{{index $.ResourceIdVars "tag_value_1_name"}}"
+  description = "First tag value for image acceptance tests"
+}
+
+resource "google_tags_tag_value" "tag_value_2" {
+  parent      = google_tags_tag_key.tag_key.id
+  short_name  = "{{index $.ResourceIdVars "tag_value_2_name"}}"
+  description = "Second tag value for image acceptance tests"
+
+  # Serialize value creation for stable VCR recordings.
+  depends_on = [google_tags_tag_value.tag_value_1]
+}
+
+data "google_compute_image" "debian" {
+  family  = "debian-12"
+  project = "debian-cloud"
+}
+
+resource "google_compute_image" "{{$.PrimaryResourceId}}" {
+  name         = "{{index $.ResourceIdVars "image_name"}}"
+  source_image = data.google_compute_image.debian.self_link
+
+  params {
+    resource_manager_tags = {
+      (google_tags_tag_key.tag_key.id) = google_tags_tag_value.tag_value_1.id
+    }
+  }
+}

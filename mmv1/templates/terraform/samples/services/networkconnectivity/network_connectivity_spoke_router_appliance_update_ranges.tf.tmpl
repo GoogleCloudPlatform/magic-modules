@@ -1,0 +1,79 @@
+resource "google_compute_network" "network" {
+  name                    = "{{index $.ResourceIdVars "network_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "subnetwork" {
+  name          = "{{index $.ResourceIdVars "subnet_name"}}"
+  ip_cidr_range = "10.0.0.0/28"
+  region        = "{{index $.TestEnvVars "region"}}"
+  network       = google_compute_network.network.self_link
+}
+
+resource "google_compute_instance" "router-instance1" {
+  name         = "{{index $.ResourceIdVars "instance1_name"}}"
+  machine_type = "e2-medium"
+  can_ip_forward = true
+  zone         = "{{index $.TestEnvVars "zone"}}"
+
+  boot_disk {
+    initialize_params {
+      image = "projects/debian-cloud/global/images/debian-10-buster-v20210817"
+    }
+  }
+
+  network_interface {
+    subnetwork = google_compute_subnetwork.subnetwork.name
+    network_ip = "10.0.0.2"
+    access_config {
+        network_tier = "PREMIUM"
+    }
+  }
+}
+
+resource "google_compute_instance" "router-instance2" {
+  name         = "{{index $.ResourceIdVars "instance2_name"}}"
+  machine_type = "e2-medium"
+  can_ip_forward = true
+  zone         = "{{index $.TestEnvVars "zone"}}"
+
+  boot_disk {
+    initialize_params {
+      image = "projects/debian-cloud/global/images/debian-10-buster-v20210817"
+    }
+  }
+
+  network_interface {
+    subnetwork = google_compute_subnetwork.subnetwork.name
+    network_ip = "10.0.0.3"
+    access_config {
+        network_tier = "PREMIUM"
+    }
+  }
+}
+
+resource "google_network_connectivity_hub" "basic_hub" {
+  name        = "{{index $.ResourceIdVars "hub_name"}}"
+  description = "A sample hub"
+  labels = {
+    label-two = "value-one"
+  }
+}
+
+resource "google_network_connectivity_spoke" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "spoke_name"}}"
+  location = "{{index $.TestEnvVars "region"}}"
+  description = "An UPDATED sample spoke with a single linked routher appliance instance"
+  labels = {
+    label-two = "value-two"
+  }
+  hub = google_network_connectivity_hub.basic_hub.id
+  linked_router_appliance_instances {
+    instances {
+        virtual_machine = google_compute_instance.router-instance1.self_link
+        ip_address = "10.0.0.2"
+    }
+    include_import_ranges = ["ALL_IPV4_RANGES"]
+    site_to_site_data_transfer = true
+  }
+}

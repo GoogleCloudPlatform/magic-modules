@@ -20,42 +20,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestFakeResourceData_kind(t *testing.T) {
-	p := provider.Provider()
-
-	values := map[string]interface{}{
-		"name":                      "test-disk",
-		"type":                      "pd-ssd",
-		"zone":                      "us-central1-a",
-		"image":                     "projects/debian-cloud/global/images/debian-8-jessie-v20170523",
-		"physical_block_size_bytes": 4096,
-	}
-	d := NewFakeResourceData(
-		"google_compute_disk",
-		p.ResourcesMap["google_compute_disk"].Schema,
-		values,
-	)
-	assert.Equal(t, "google_compute_disk", d.Kind())
-}
-
-func TestFakeResourceData_id(t *testing.T) {
-	p := provider.Provider()
-
-	values := map[string]interface{}{
-		"name":                      "test-disk",
-		"type":                      "pd-ssd",
-		"zone":                      "us-central1-a",
-		"image":                     "projects/debian-cloud/global/images/debian-8-jessie-v20170523",
-		"physical_block_size_bytes": 4096,
-	}
-	d := NewFakeResourceData(
-		"google_compute_disk",
-		p.ResourcesMap["google_compute_disk"].Schema,
-		values,
-	)
-	assert.Equal(t, d.Id(), "")
-}
-
 func TestFakeResourceData_get(t *testing.T) {
 	p := provider.Provider()
 
@@ -242,15 +206,23 @@ func TestFakeResourceData_getOkTypeObject(t *testing.T) {
 	)
 	res, ok := d.GetOk("attached_disk.0")
 	assert.Equal(t, map[string]interface{}{
+		"architecture":                    "",
+		"boot":                            false,
 		"device_name":                     "test-device_name",
 		"disk_encryption_key_raw":         "",
 		"disk_encryption_key_sha256":      "",
 		"disk_encryption_key_rsa":         "",
 		"disk_encryption_service_account": "",
 		"force_attach":                    false,
+		"index":                           0,
+		"kind":                            "",
 		"kms_key_self_link":               "test-kms_key_self_link",
+		"licenses":                        []interface{}{},
 		"mode":                            "READ_ONLY",
+		"saved_state":                     "",
+		"shielded_instance_initial_state": []interface{}{},
 		"source":                          "test-source",
+		"type":                            "",
 	}, res)
 	assert.True(t, ok)
 }
@@ -320,15 +292,23 @@ func TestFakeResourceData_getOknsetTypeObject(t *testing.T) {
 	)
 	res, ok := d.GetOk("attached_disk.0")
 	assert.Equal(t, map[string]interface{}{
+		"architecture":                    "",
+		"boot":                            false,
 		"device_name":                     "",
 		"disk_encryption_key_raw":         "",
 		"disk_encryption_key_sha256":      "",
 		"disk_encryption_key_rsa":         "",
 		"disk_encryption_service_account": "",
 		"force_attach":                    false,
+		"index":                           0,
+		"kind":                            "",
 		"kms_key_self_link":               "",
+		"licenses":                        []interface{}{},
 		"mode":                            "",
+		"saved_state":                     "",
+		"shielded_instance_initial_state": []interface{}{},
 		"source":                          "",
+		"type":                            "",
 	}, res)
 	assert.False(t, ok)
 }

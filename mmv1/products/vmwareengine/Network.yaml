@@ -75,6 +75,21 @@ samples:
           location: REGION
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+  - name: vmware_engine_network_legacy_update
+    primary_resource_id: default-nw
+    exclude_basic_doc: true
+    external_providers: [time]
+    config_path: templates/terraform/samples/services/vmwareengine/vmware_engine_network_legacy_update.tf.tmpl
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: vmware_engine_network_legacy_update_initial
+        vars:
+          description: description1
+      - name: vmware_engine_network_legacy_update
+        vars:
+          description: description2
 parameters:
   - name: location
     type: String

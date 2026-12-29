@@ -1,0 +1,109 @@
+resource "google_apihub_api" "example" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  api_id       = "{{index $.ResourceIdVars "api_id"}}"
+  display_name = "Example API"
+}
+
+resource "google_apihub_attribute" "enum_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "enum_attr_id"}}"
+  display_name = "Version Enum Attribute"
+  scope        = "VERSION"
+  data_type    = "ENUM"
+
+  allowed_values {
+    id           = "val-1"
+    display_name = "Value 1"
+  }
+
+  allowed_values {
+    id           = "val-2"
+    display_name = "Value 2"
+  }
+}
+
+resource "google_apihub_attribute" "string_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "string_attr_id"}}"
+  display_name = "Version String Attribute"
+  scope        = "VERSION"
+  data_type    = "STRING"
+
+  depends_on = [google_apihub_attribute.enum_attr]
+}
+
+resource "google_apihub_attribute" "json_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "json_attr_id"}}"
+  display_name = "Version JSON Attribute"
+  scope        = "VERSION"
+  data_type    = "JSON"
+
+  depends_on = [google_apihub_attribute.string_attr]
+}
+
+resource "google_apihub_attribute" "uri_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "uri_attr_id"}}"
+  display_name = "Version URI Attribute"
+  scope        = "VERSION"
+  data_type    = "URI"
+
+  depends_on = [google_apihub_attribute.json_attr]
+}
+
+resource "google_apihub_deployment" "deployment_1" {
+  project       = "{{index $.Vars "project"}}"
+  location      = "us-central1"
+  deployment_id = "{{index $.ResourceIdVars "deployment_1_id"}}"
+  display_name  = "Example Deployment 1"
+  resource_uri  = "organizations/example-org/environments/dev/apis/{{index $.ResourceIdVars "deployment_1_id"}}"
+  endpoints     = ["https://example.com/api-1"]
+
+  deployment_type {
+    enum_values {
+      values {
+        id = "apigee"
+      }
+    }
+  }
+}
+
+resource "google_apihub_deployment" "deployment_2" {
+  project       = "{{index $.Vars "project"}}"
+  location      = "us-central1"
+  deployment_id = "{{index $.ResourceIdVars "deployment_2_id"}}"
+  display_name  = "Example Deployment 2"
+  resource_uri  = "organizations/example-org/environments/dev/apis/{{index $.ResourceIdVars "deployment_2_id"}}"
+  endpoints     = ["https://example.com/api-2"]
+
+  deployment_type {
+    enum_values {
+      values {
+        id = "apigee"
+      }
+    }
+  }
+}
+
+resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  api          = google_apihub_api.example.api_id
+  version_id   = "{{index $.ResourceIdVars "version_id"}}"
+  display_name = "v1.1.0"
+
+  attributes {
+    attribute = google_apihub_attribute.enum_attr.name
+    enum_values {
+      values {
+        id = "val-2"
+      }
+    }
+  }
+}

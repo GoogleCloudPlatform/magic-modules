@@ -102,6 +102,104 @@ samples:
         vars:
           service_directory_service: "projects/example/locations/us/namespaces/namespace/services/service-updated"
       - name: "ces_tool_widget_service_directory_unset"
+  - name: ces_tool_agent_tool_basic_update
+    primary_resource_id: ces_tool_agent_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent: "agent-"
+      app_id: "app-id"
+      example_agent_tool: "example-agent-tool"
+      my_app: "my-app"
+      target_agent: "target-agent-"
+    test_vars_overrides:
+      example_agent_tool: '"example-agent-tool" + randomSuffix'
+    steps:
+      - name: ces_tool_agent_tool_basic_update_basic
+      - name: ces_tool_agent_tool_basic_update
+  - name: ces_tool_client_function_basic_update
+    primary_resource_id: ces_tool_client_function_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      tool_id: "ces_tool_basic1"
+      tool_display_name: "ces_tool_client_function_basic"
+      app_display_name: "my-app"
+    steps:
+      - name: ces_tool_client_function_basic
+      - name: ces_tool_client_function_basic_update
+  - name: ces_tool_data_store_source_basic_update
+    primary_resource_id: ces_tool_datastore_source
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      ds: "ds-"
+      example_ds_tool: "example-ds-tool"
+      my_app: "my-app"
+      tool_ds_id: "tool_ds_id"
+    test_vars_overrides:
+      example_ds_tool: '"example-ds-tool" + randomSuffix'
+    steps:
+      - name: ces_tool_data_store_source_basic_update_basic
+      - name: ces_tool_data_store_source_basic_update
+  - name: ces_tool_data_store_tool_engine_source_basic_update
+    primary_resource_id: ces_tool_data_store_tool_engine_source_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      tool_id: "ces_tool_basic2"
+      app_display_name: "my-app"
+      data_store_id: "tool_data_store_id"
+      engine_id: "tool_engine_id"
+    steps:
+      - name: ces_tool_data_store_tool_engine_source_basic
+      - name: ces_tool_data_store_tool_engine_source_basic_update
+  - name: ces_tool_file_search_tool_basic_update
+    primary_resource_id: ces_tool_file_search_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      corpus: "corpus-"
+      example_file_search_tool: "example-file-search-tool"
+      filesearch: "filesearch-"
+      my_app: "my-app"
+    test_vars_overrides:
+      example_file_search_tool: '"example-file-search-tool" + randomSuffix'
+    steps:
+      - name: ces_tool_file_search_tool_basic_update_basic
+      - name: ces_tool_file_search_tool_basic_update
+  - name: ces_tool_google_search_tool_basic_update
+    primary_resource_id: ces_tool_google_search_tool_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      ces_tool_basic4: "ces_tool_basic4"
+      my_app: "my-app"
+    steps:
+      - name: ces_tool_google_search_tool_basic_update_basic
+      - name: ces_tool_google_search_tool_basic_update
+  - name: ces_tool_python_function_basic_update
+    primary_resource_id: ces_tool_python_function_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      ces_tool_basic5: "ces_tool_basic5"
+      my_app: "my-app"
+    steps:
+      - name: ces_tool_python_function_basic_update_basic
+      - name: ces_tool_python_function_basic_update
+  - name: ces_tool_widget_tool_basic_update
+    primary_resource_id: ces_tool_widget_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      example_widget_tool: "example-widget-tool"
+      my_app: "my-app"
+      widget: "widget-"
+    test_vars_overrides:
+      example_widget_tool: '"example-widget-tool" + randomSuffix'
+    steps:
+      - name: ces_tool_widget_tool_basic_update_basic
+      - name: ces_tool_widget_tool_basic_update
 autogen_status: VG9vbA==
 parameters:
   - name: location

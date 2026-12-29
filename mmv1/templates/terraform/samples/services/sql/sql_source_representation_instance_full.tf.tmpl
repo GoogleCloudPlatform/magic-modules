@@ -1,0 +1,21 @@
+resource "google_sql_source_representation_instance" "{{$.PrimaryResourceId}}" {
+  name             = "{{index $.ResourceIdVars "name"}}"
+  region           = "us-central1"
+  database_version = "MYSQL_8_0"
+  host             = "10.20.30.40"
+  port             = 3306
+  username         = "some-user"
+  password         = "password-for-the-user"
+  dump_file_path   = "gs://replica-bucket/source-database.sql.gz"
+  ssl_option       = "REQUIRE"
+
+  selected_objects {
+    database = "my-database"
+  }
+
+  source_instance {
+    name    = "my-source-instance"
+    region  = "us-central1"
+    project = "{{index $.TestEnvVars "project"}}"
+  }
+}

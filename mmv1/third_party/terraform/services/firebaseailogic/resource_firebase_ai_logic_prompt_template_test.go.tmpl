@@ -36,46 +36,6 @@ var (
 	_ = googleapi.Error{}
 )
 
-func TestAccFirebaseAILogicPromptTemplate_firebaseailogicPromptTemplateUpdate(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"project_id":    envvar.GetTestProjectFromEnv(),
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
-		ExternalProviders: map[string]resource.ExternalProvider{
-			"time": {},
-		},
-		CheckDestroy: testAccCheckFirebaseAILogicPromptTemplateDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				// Create template with regional propagation. This creates the template in all regions.
-				Config: testAccFirebaseAILogicPromptTemplate_firebaseailogicPromptTemplateUpdateExample(context, "Hello from Version 1", false),
-			},
-			{
-				ResourceName:            "google_firebase_ai_logic_prompt_template.updating",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location", "regional_propagation_disabled"},
-			},
-			{
-				// Update template without propagation. This updates the template in "global" only.
-				Config: testAccFirebaseAILogicPromptTemplate_firebaseailogicPromptTemplateUpdateExample(context, "Hello from Updated Version 2", false),
-			},
-			{
-				ResourceName:            "google_firebase_ai_logic_prompt_template.updating",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location", "regional_propagation_disabled"},
-			},
-		},
-	})
-}
-
 func TestAccFirebaseAILogicPromptTemplate_firebaseailogicPromptTemplateComplexUpdate(t *testing.T) {
 	t.Parallel()
 
@@ -167,26 +127,6 @@ func TestAccFirebaseAILogicPromptTemplate_firebaseailogicPromptTemplateLockedUpd
 	})
 }
 
-func testAccFirebaseAILogicPromptTemplate_firebaseailogicPromptTemplateUpdateExample(context map[string]interface{}, message string, regionalPropagationDisabled bool) string {
-	context["template_message"] = message
-	context["regional_propagation_disabled"] = regionalPropagationDisabled
-	return acctest.Nprintf(`
-resource "google_firebase_ai_logic_prompt_template" "updating" {
-  provider = google-beta
-  project  = "%{project_id}"
-  location = "global"
-  template_id = "tf-test-update-%{random_suffix}"
-  regional_propagation_disabled = %{regional_propagation_disabled}
-  template_string = <<EOF
----
-model: googleai/gemini-2.0-flash
----
-%{template_message}
-EOF
-}
-`, context)
-}
-
 func testAccFirebaseAILogicPromptTemplate_firebaseailogicPromptTemplateComplexUpdateExample(context map[string]interface{}, displayName, model, message string) string {
 	context["display_name"] = displayName
 	context["model_name"] = model
@@ -231,52 +171,6 @@ resource "google_firebase_ai_logic_prompt_template_lock" "locked_lock" {
   location = google_firebase_ai_logic_prompt_template.locked.location
   template_id = google_firebase_ai_logic_prompt_template.locked.template_id
   regional_propagation_disabled = %{regional_propagation_disabled}
-}
-`, context)
-}
-
-func TestAccFirebaseAILogicPromptTemplate_regional(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"project_id":    envvar.GetTestProjectFromEnv(),
-		"location":      "us-central1",
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
-		CheckDestroy:             testAccCheckFirebaseAILogicPromptTemplateDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccFirebaseAILogicPromptTemplate_regionalExample(context, "Hello from US-Central1"),
-			},
-			{
-				ResourceName:            "google_firebase_ai_logic_prompt_template.regional",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location", "regional_propagation_disabled"},
-			},
-		},
-	})
-}
-
-
-func testAccFirebaseAILogicPromptTemplate_regionalExample(context map[string]interface{}, message string) string {
-	context["template_message"] = message
-	return acctest.Nprintf(`
-resource "google_firebase_ai_logic_prompt_template" "regional" {
-  provider = google-beta
-  project  = "%{project_id}"
-  location = "%{location}"
-  template_id = "tf-test-regional-%{random_suffix}"
-  template_string = <<EOF
----
-model: googleai/gemini-2.0-flash
----
-%{template_message}
-EOF
 }
 `, context)
 }
