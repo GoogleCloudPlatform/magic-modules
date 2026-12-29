@@ -974,6 +974,13 @@ properties:
           - 'cdn_policy.0.signed_url_cache_max_age_sec'
         default_value: 3600
         custom_tgc_flatten: 'templates/tgc_next/custom_flatten/compute_backend_service_signed_url_cache_max_age_sec.go.tmpl'
+      - name: 'signedUrlKeyNames'
+        type: Array
+        description: |
+          Names of the keys for signing request URLs.
+        output: true
+        item_type:
+          type: String
       - name: 'defaultTtl'
         type: Integer
         description: |
@@ -2100,3 +2107,16 @@ properties:
         api_name: resourceManagerTags
         ignore_read: true
         immutable: true
+  - name: 'usedBy'
+    type: Array
+    description: |
+      List of resources referencing given backend service.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: 'reference'
+          type: String
+          description: |
+            Server-defined URL for resources referencing given BackendService like UrlMaps, TargetTcpProxies, TargetSslProxies and ForwardingRule.
+          output: true

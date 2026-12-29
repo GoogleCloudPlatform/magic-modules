@@ -30,6 +30,15 @@ func TestAccComputeBackendServiceSignedUrlKey_basic(t *testing.T) {
 				Config: testAccComputeBackendServiceSignedUrlKey_basic(context),
 				Check:  testAccCheckComputeBackendServiceSignedUrlKeyCreatedProducer(t),
 			},
+			{
+				// Refresh backend_service state so computed cdn_policy.signed_url_key_names reflects backend_key created after it.
+				RefreshState: true,
+			},
+			{
+				ResourceName:      "google_compute_backend_service.test_bs",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
 		},
 	})
 }
