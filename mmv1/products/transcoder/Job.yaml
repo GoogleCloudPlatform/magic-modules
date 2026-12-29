@@ -123,6 +123,27 @@ samples:
           - end_time
         resource_id_vars:
           bucket_name: transcoder-job
+  - name: transcoder_job_preprocessing
+    primary_resource_id: default
+    steps:
+      - name: transcoder_job_preprocessing
+        ignore_read_extra:
+          - state
+          - start_time
+          - end_time
+        resource_id_vars:
+          bucket_name: transcoder-job
+  - name: transcoder_job_preprocessing_minimal
+    primary_resource_id: default
+    exclude_basic_doc: true
+    steps:
+      - name: transcoder_job_preprocessing_minimal
+        ignore_read_extra:
+          - state
+          - start_time
+          - end_time
+        resource_id_vars:
+          bucket_name: transcoder-job
 parameters:
   - name: location
     type: String
@@ -193,6 +214,190 @@ properties:
                 URI of the media. Input files must be at least 5 seconds in duration and stored in Cloud Storage (for example, gs://bucket/inputs/file.mp4).
                 If empty, the value is populated from Job.input_uri.
               default_from_api: true
+            - name: preprocessingConfig
+              type: NestedObject
+              description: |
+                Preprocessing configurations.
+              properties:
+                - name: color
+                  type: NestedObject
+                  description: |
+                    Color preprocessing configuration.
+                    Note: This configuration is not supported.
+                  send_empty_value: true
+                  allow_empty_object: true
+                  properties:
+                    - name: saturation
+                      type: Double
+                      description: |
+                        Control color saturation of the video. Enter a value between -1 and 1, where -1 is fully desaturated and 1 is maximum saturation. 0 is no change. The default is 0.
+                    - name: contrast
+                      type: Double
+                      description: |
+                        Control black and white contrast of the video. Enter a value between -1 and 1, where -1 is minimum contrast and 1 is maximum contrast. 0 is no change. The default is 0.
+                    - name: brightness
+                      type: Double
+                      description: |
+                        Control brightness of the video. Enter a value between -1 and 1, where -1 is minimum brightness and 1 is maximum brightness. 0 is no change. The default is 0.
+                - name: denoise
+                  type: NestedObject
+                  description: |
+                    Denoise preprocessing configuration.
+                    Note: This configuration is not supported.
+                  send_empty_value: true
+                  allow_empty_object: true
+                  properties:
+                    - name: strength
+                      type: Double
+                      description: |
+                        Set strength of the denoise. Enter a value between 0 and 1. The higher the value, the smoother the image. 0 is no denoising. The default is 0.
+                    - name: tune
+                      type: String
+                      description: |
+                        Set the denoiser mode. The default is `standard`.
+                        Supported denoiser modes: `standard`, `grain`.
+                      default_from_api: true
+                - name: deblock
+                  type: NestedObject
+                  description: |
+                    Deblock preprocessing configuration.
+                    Note: This configuration is not supported.
+                  send_empty_value: true
+                  allow_empty_object: true
+                  properties:
+                    - name: strength
+                      type: Double
+                      description: |
+                        Set strength of the deblocker. Enter a value between 0 and 1. The higher the value, the stronger the block removal. 0 is no deblocking. The default is 0.
+                    - name: enabled
+                      type: Boolean
+                      description: |
+                        Enable deblocker. The default is `false`.
+                - name: audio
+                  type: NestedObject
+                  description: |
+                    Audio preprocessing configuration.
+                  send_empty_value: true
+                  allow_empty_object: true
+                  properties:
+                    - name: lufs
+                      type: Double
+                      description: |
+                        Specify audio loudness normalization in loudness units relative to full scale (LUFS). Enter a value between -24 and 0 (the default), where 0 disables normalization.
+                    - name: highBoost
+                      type: Boolean
+                      description: |
+                        Enable boosting high frequency components. The default is `false`.
+                        Note: This field is not supported.
+                    - name: lowBoost
+                      type: Boolean
+                      description: |
+                        Enable boosting low frequency components. The default is `false`.
+                        Note: This field is not supported.
+                - name: crop
+                  type: NestedObject
+                  description: |
+                    Specify the video cropping configuration.
+                  send_empty_value: true
+                  allow_empty_object: true
+                  properties:
+                    - name: topPixels
+                      type: Integer
+                      description: |
+                        The number of pixels to crop from the top. The default is 0.
+                    - name: bottomPixels
+                      type: Integer
+                      description: |
+                        The number of pixels to crop from the bottom. The default is 0.
+                    - name: leftPixels
+                      type: Integer
+                      description: |
+                        The number of pixels to crop from the left. The default is 0.
+                    - name: rightPixels
+                      type: Integer
+                      description: |
+                        The number of pixels to crop from the right. The default is 0.
+                - name: pad
+                  type: NestedObject
+                  description: |
+                    Specify the video pad filter configuration.
+                  send_empty_value: true
+                  allow_empty_object: true
+                  properties:
+                    - name: topPixels
+                      type: Integer
+                      description: |
+                        The number of pixels to add to the top. The default is 0.
+                    - name: bottomPixels
+                      type: Integer
+                      description: |
+                        The number of pixels to add to the bottom. The default is 0.
+                    - name: leftPixels
+                      type: Integer
+                      description: |
+                        The number of pixels to add to the left. The default is 0.
+                    - name: rightPixels
+                      type: Integer
+                      description: |
+                        The number of pixels to add to the right. The default is 0.
+                - name: deinterlace
+                  type: NestedObject
+                  description: |
+                    Specify the video deinterlace configuration.
+                  send_empty_value: true
+                  allow_empty_object: true
+                  properties:
+                    - name: yadif
+                      type: NestedObject
+                      description: |
+                        Specifies the Yet Another Deinterlacing Filter Configuration.
+                      default_from_api: true
+                      send_empty_value: true
+                      allow_empty_object: true
+                      properties:
+                        - name: mode
+                          type: String
+                          description: |
+                            Specifies the deinterlacing mode to adopt. The default is `send_frame`.
+                            Supported values: `send_frame`, `send_field`.
+                          default_from_api: true
+                        - name: disableSpatialInterlacing
+                          type: Boolean
+                          description: |
+                            Disable spatial interlacing. The default is `false`.
+                        - name: parity
+                          type: String
+                          description: |
+                            The picture field parity assumed for the input interlaced video. The default is `auto`.
+                            Supported values: `tff`, `bff`, `auto`.
+                          default_from_api: true
+                        - name: deinterlaceAllFrames
+                          type: Boolean
+                          description: |
+                            Deinterlace all frames rather than just the frames identified as interlaced. The default is `false`.
+                    - name: bwdif
+                      type: NestedObject
+                      description: |
+                        Specifies the Bob Weaver Deinterlacing Filter Configuration.
+                      send_empty_value: true
+                      allow_empty_object: true
+                      properties:
+                        - name: mode
+                          type: String
+                          description: |
+                            Specifies the deinterlacing mode to adopt. The default is `send_frame`.
+                            Supported values: `send_frame`, `send_field`.
+                          default_from_api: true
+                        - name: parity
+                          type: String
+                          description: |
+                            The picture field parity assumed for the input interlaced video. The default is `auto`.
+                            Supported values: `tff`, `bff`, `auto`.
+                          default_from_api: true
+                        - name: deinterlaceAllFrames
+                          type: Boolean
+                          description: |
+                            Deinterlace all frames rather than just the frames identified as interlaced. The default is `false`.
       - name: editList
         type: Array
         description: |

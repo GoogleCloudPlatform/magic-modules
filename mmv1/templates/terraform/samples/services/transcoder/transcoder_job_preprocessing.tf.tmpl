@@ -1,0 +1,138 @@
+resource "google_storage_bucket" "default" {
+  name          = "{{index $.ResourceIdVars "bucket_name"}}"
+  location      = "US"
+  force_destroy = true
+
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+}
+
+resource "google_storage_bucket_object" "example_mp4_0" {
+  name   = "example0.mp4"
+  source = "./test-fixtures/example.mp4"
+  bucket = google_storage_bucket.default.name
+}
+
+resource "google_storage_bucket_object" "example_mp4_1" {
+  name   = "example1.mp4"
+  source = "./test-fixtures/example.mp4"
+  bucket = google_storage_bucket.default.name
+}
+
+resource "google_transcoder_job" "{{$.PrimaryResourceId}}" {
+  location = "us-central1"
+
+  config {
+    inputs {
+      key = "input0"
+      uri = "gs://${google_storage_bucket.default.name}/${google_storage_bucket_object.example_mp4_0.name}"
+      preprocessing_config {
+        color {
+          saturation = 0.5
+          contrast   = 0.2
+          brightness = 0.1
+        }
+        denoise {
+          strength = 0.5
+          tune     = "standard"
+        }
+        deblock {
+          strength = 0.5
+          enabled  = true
+        }
+        audio {
+          lufs       = -16
+          high_boost = true
+          low_boost  = true
+        }
+        crop {
+          top_pixels    = 4
+          bottom_pixels = 4
+          left_pixels   = 8
+          right_pixels  = 8
+        }
+        pad {
+          top_pixels    = 4
+          bottom_pixels = 4
+          left_pixels   = 8
+          right_pixels  = 8
+        }
+        deinterlace {
+          yadif {
+            mode                        = "send_field"
+            disable_spatial_interlacing = true
+            parity                      = "bff"
+            deinterlace_all_frames      = true
+          }
+        }
+      }
+    }
+
+    inputs {
+      key = "input1"
+      uri = "gs://${google_storage_bucket.default.name}/${google_storage_bucket_object.example_mp4_1.name}"
+      preprocessing_config {
+        denoise {
+          strength = 0.2
+          tune     = "grain"
+        }
+        deblock {
+          strength = 0.2
+          enabled  = false
+        }
+        audio {
+          lufs       = -14
+          high_boost = false
+          low_boost  = false
+        }
+        deinterlace {
+          bwdif {
+            mode                   = "send_field"
+            parity                 = "tff"
+            deinterlace_all_frames = true
+          }
+        }
+      }
+    }
+
+    edit_list {
+      key               = "atom0"
+      start_time_offset = "0s"
+      inputs            = ["input0"]
+    }
+
+    elementary_streams {
+      key = "video-stream0"
+      video_stream {
+        h264 {
+          width_pixels  = 640
+          height_pixels = 360
+          frame_rate    = 30
+          bitrate_bps   = 550000
+        }
+      }
+    }
+
+    elementary_streams {
+      key = "audio-stream0"
+      audio_stream {
+        codec             = "aac"
+        bitrate_bps       = 64000
+        channel_count     = 2
+        channel_layout    = ["fl", "fr"]
+        sample_rate_hertz = 48000
+      }
+    }
+
+    mux_streams {
+      key                = "sd"
+      file_name          = "sd.mp4"
+      container          = "mp4"
+      elementary_streams = ["video-stream0", "audio-stream0"]
+    }
+
+    output {
+      uri = "gs://${google_storage_bucket.default.name}/outputs/"
+    }
+  }
+}
