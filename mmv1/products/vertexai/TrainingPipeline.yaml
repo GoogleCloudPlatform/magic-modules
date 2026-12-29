@@ -388,6 +388,7 @@ samples:
       model_name: test-model-ps-inst
       model_id: test-model-id
       bucket_name: test-ps-inst-bucket
+    # Create returns before execution finishes, so these output-only status fields can change between apply and import.
     ignore_read_extra:
       - end_time
       - error
@@ -403,6 +404,7 @@ samples:
       model_name: test-model-ps-pred
       model_id: test-model-id
       bucket_name: test-ps-pred-bucket
+    # Create returns before execution finishes, so these output-only status fields can change between apply and import.
     ignore_read_extra:
       - end_time
       - error
@@ -624,7 +626,7 @@ properties:
       - name: metadata
         type: JsonValue
         description: |
-          An additional information about the Model; the schema of the metadata can be found in metadata_schema_uri. Unset if the Model does not have any additional information. This field uses JSON data as a string.
+          Additional information about the Model; the schema of the metadata can be found in `metadata_schema_uri`. Unset if the Model does not have any additional information. This field uses JSON data as a string.
       - name: artifactUri
         type: String
         description: The path to the directory containing the Model artifact and any of its supporting files.
