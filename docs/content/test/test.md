@@ -90,7 +90,7 @@ To check that a service package's acceptance tests populate every output-only fi
 TF_ACC=1 TF_ACC_CHECK_OUTPUT_FIELDS=1 go test ./google-beta/services/<product>
 ```
 
-Each field on the package's tested resources must be set by at least one test. Data sources, deprecated fields, booleans, and numbers are not checked. To exclude a field that legitimately stays unset or is flaky:
+Each field on the package's managed resources must be set by at least one test. Scalar bools and numbers (`TypeBool`, `TypeInt`, `TypeFloat`) and deprecated fields are not checked. Datasources, ephemeral resources, and other resource types are not checked. To exclude a field that legitimately stays unset or is flaky:
 
 - **MMv1 resources:** set [`ignore_output_check: true`]({{< ref "/reference/field#ignore_output_check" >}}) on the field.
 - **Handwritten resources:** call `acctest.ExcludeOutputFields("<resource_type>", "<field>")` from `init()` in a service `*_test.go` file. Use `block.*` to exclude a whole block.
