@@ -1908,6 +1908,29 @@ func ignoreReadFields(props []*Type) []string {
 	return fields
 }
 
+// IgnoreOutputCheckFields returns patterns for the fields marked with
+// `ignore_output_check: true`, using "block.*" for nested objects.
+func (r Resource) IgnoreOutputCheckFields() []string {
+	return ignoreOutputCheckFields(r.AllUserProperties())
+}
+
+func ignoreOutputCheckFields(props []*Type) []string {
+	var fields []string
+	for _, tp := range props {
+		nested := tp.NestedProperties()
+		field := strings.Join(tp.Lineage(), ".")
+		switch {
+		case !tp.IgnoreOutputCheck:
+			fields = append(fields, ignoreOutputCheckFields(nested)...)
+		case len(nested) > 0:
+			fields = append(fields, field+".*")
+		default:
+			fields = append(fields, field)
+		}
+	}
+	return fields
+}
+
 // Returns the id format of an object, or self_link_uri if none is explicitly defined
 // We prefer the long name of a resource as the id so that users can reference
 // resources in a standard way, and most APIs accept short name, long name or self_link

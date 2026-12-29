@@ -196,10 +196,10 @@ ignore_read: true
 ```
 
 ### `ignore_output_check`
-If true, excludes this `output: true` field (or nested output block and all of
-its descendants) from passive `TF_ACC_CHECK_OUTPUT_FIELDS` verification. Use
-only for output fields that legitimately remain unset or flaky across a service
-package's acceptance tests, with an adjacent YAML comment explaining why.
+If true, excludes this output field (and any fields nested in it) from
+`TF_ACC_CHECK_OUTPUT_FIELDS` checks. Use only for fields that legitimately stay
+unset or are flaky in acceptance tests. For `flatten_object` fields, set this on
+the nested fields instead.
 
 Example:
 

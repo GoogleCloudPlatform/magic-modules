@@ -25,18 +25,12 @@ import (
 )
 
 func TestMain(m *testing.M) {
-{{- $exclusions := $.OutputFieldExclusions }}
-{{- if $exclusions }}
-	os.Exit(acctest.RunPackageTestMain(m, "{{ lower $.Name }}", map[string][]string{
-{{- range $exclusions }}
-		"{{ .Resource }}": {
-{{- range .Fields }}
-			"{{ . }}",
+{{- range $object := $.Objects }}
+{{- if not $object.IsExcluded }}
+{{- range $object.IgnoreOutputCheckFields }}
+	acctest.ExcludeOutputFields("{{ $object.TerraformName }}", "{{ . }}")
 {{- end }}
-		},
 {{- end }}
-	}))
-{{- else }}
-	os.Exit(acctest.RunPackageTestMain(m, "{{ lower $.Name }}", nil))
 {{- end }}
+	os.Exit(acctest.RunPackageTestMain(m, "{{ lower $.Name }}"))
 }

@@ -183,21 +183,17 @@ func DatasourceMap() map[string]*schema.Resource {
 	return ret
 }
 
-// ResourceProductNames returns a map of registered managed resource names
-// (both SDKv2 and Plugin Framework) to their ProductName.
-func ResourceProductNames() map[string]string {
-	ret := make(map[string]string)
+// ResourceProductName returns the ProductName that the named SDKv2 or Plugin
+// Framework resource was registered with, or "" if it isn't registered.
+func ResourceProductName(name string) string {
 	schemas.RLock()
-	for k, v := range schemas.r {
-		ret[k] = v.ProductName
+	defer schemas.RUnlock()
+	if r, ok := schemas.r[name]; ok {
+		return r.ProductName
 	}
-	schemas.RUnlock()
 	framework.RLock()
-	for k, v := range framework.resource {
-		ret[k] = v.ProductName
-	}
-	framework.RUnlock()
-	return ret
+	defer framework.RUnlock()
+	return framework.resource[name].ProductName
 }
 
 type frameworkRegistry struct {

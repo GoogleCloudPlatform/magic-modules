@@ -261,8 +261,8 @@ type Type struct {
 	// like secrets where the returned API value is not helpful.
 	IgnoreRead bool `yaml:"ignore_read,omitempty"`
 
-	// Excludes this output-only field (or nested output subtree) from passive
-	// acceptance test output-field verification (propagated per product).
+	// Excludes this output field, and any fields nested in it, from
+	// TF_ACC_CHECK_OUTPUT_FIELDS checks in acceptance tests.
 	IgnoreOutputCheck bool `yaml:"ignore_output_check,omitempty"`
 
 	// Adds a ValidateFunc to the schema

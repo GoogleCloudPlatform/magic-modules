@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"time"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api"
@@ -18,15 +17,14 @@ var versionFlag = flag.String("version", "", "provider version to generate")
 var productNameFlag = flag.String("product_name", "", "name of the product referenced by --product")
 var productFlag = flag.String("product", "", "path to product.yaml input file")
 var productOverrideFlag = flag.String("product_override", "", "path to a product override input file")
-var resourceFlags stringSliceFlag
+var resourceFlag = flag.String("resource", "", "path to resource.yaml input file")
 var resourceOverrideFlag = flag.String("resource_override", "", "path to a resource override input file")
 var outputPathFlag = flag.String("output", "", "output path for generated files")
-var typeFlag = flag.String("type", "", "type of output to generate [product|product_test_main|resource|operation]")
+var typeFlag = flag.String("type", "", "type of output to generate [product|resource|operation]")
 var providerFlag = flag.String("provider", "", "target provider")
 var verboseFlag = flag.Bool("verbose", false, "enable verbose logging")
 
 func main() {
-	flag.Var(&resourceFlags, "resource", "path to resource.yaml input file (repeatable)")
 	flag.Parse()
 
 	google.VerboseLogging = *verboseFlag
@@ -50,21 +48,21 @@ func main() {
 	switch *typeFlag {
 	case "":
 		log.Fatal("--type is required")
-	case "product", "product_test_main":
+	case "product":
 	case "resource":
-		if len(resourceFlags) == 0 {
+		if *resourceFlag == "" {
 			log.Fatal("--resource is required with --type=resource")
 		}
 	case "metadata":
-		if len(resourceFlags) == 0 {
+		if *resourceFlag == "" {
 			log.Fatal("--resource is required with --type=metadata")
 		}
 	case "operation":
-		if len(resourceFlags) == 0 {
+		if *resourceFlag == "" {
 			log.Fatal("--resource is required with --type=operation")
 		}
 	case "sweeper":
-		if len(resourceFlags) == 0 {
+		if *resourceFlag == "" {
 			log.Fatal("--resource is required with --type=sweeper")
 		}
 	default:
@@ -83,9 +81,9 @@ func main() {
 	}
 	product.Version = product.VersionObjOrClosest(*versionFlag)
 
-	for _, resPath := range resourceFlags {
+	if *resourceFlag != "" {
 		var resource api.Resource
-		api.Compile(resPath, &resource)
+		api.Compile(*resourceFlag, &resource)
 		if *resourceOverrideFlag != "" {
 			var override api.Resource
 			api.Compile(*resourceOverrideFlag, &override)
@@ -95,8 +93,7 @@ func main() {
 		resource.SetDefault(&product)
 		resource.Properties = resource.AddExtraFields(resource.PropertiesWithExcluded(), nil)
 		resource.SetDefault(&product)
-		resource.ExcludeIfNotInVersion(product.Version)
-		product.Objects = append(product.Objects, &resource)
+		product.Objects = []*api.Resource{&resource}
 	}
 
 	product.Validate()
@@ -120,8 +117,6 @@ func main() {
 	switch *typeFlag {
 	case "product":
 		generator.GenerateProductFile(*outputPathFlag)
-	case "product_test_main":
-		generator.GenerateProductTestMainFile(*outputPathFlag)
 	case "resource":
 		generator.GenerateResourceFile(*product.Objects[0], *outputPathFlag)
 	case "metadata":
@@ -131,16 +126,4 @@ func main() {
 	case "sweeper":
 		generator.GenerateResourceSweeperFile(*product.Objects[0], *outputPathFlag)
 	}
-}
-
-// stringSliceFlag implements flag.Value for repeatable string flags (used by
-// --resource when generating product-level files that span multiple resources).
-type stringSliceFlag []string
-
-func (s *stringSliceFlag) String() string { return strings.Join(*s, ",") }
-func (s *stringSliceFlag) Set(v string) error {
-	if v != "" {
-		*s = append(*s, v)
-	}
-	return nil
 }

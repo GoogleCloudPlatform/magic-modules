@@ -2473,3 +2473,33 @@ func TestResource_TestSampleSetUp_RedundantConfigPath(t *testing.T) {
 		}
 	})
 }
+
+func TestResourceIgnoreOutputCheckFields(t *testing.T) {
+	t.Parallel()
+
+	r := api.Resource{
+		Name: "Widget",
+		Properties: []*api.Type{
+			{Name: "createTime", Type: "String", Output: true},
+			{Name: "destroyTime", Type: "String", Output: true, IgnoreOutputCheck: true},
+			{Name: "status", Type: "Array", Output: true, IgnoreOutputCheck: true, ItemType: &api.Type{
+				Type:       "NestedObject",
+				Properties: []*api.Type{{Name: "message", Type: "String", Output: true}},
+			}},
+			{Name: "config", Type: "NestedObject", Properties: []*api.Type{
+				{Name: "state", Type: "String", Output: true, IgnoreOutputCheck: true},
+			}},
+		},
+	}
+	r.SetDefault(&api.Product{Name: "Example"})
+
+	want := []string{"destroy_time", "status.*", "config.state"}
+	if got := r.IgnoreOutputCheckFields(); !reflect.DeepEqual(got, want) {
+		t.Errorf("IgnoreOutputCheckFields() = %v, want %v", got, want)
+	}
+
+	notOutput := api.Type{Name: "description", Type: "String", IgnoreOutputCheck: true, ResourceMetadata: &r}
+	if errs := notOutput.Validate("Widget"); len(errs) != 1 || !strings.Contains(errs[0].Error(), "ignore_output_check") {
+		t.Errorf("Validate() = %v, want an ignore_output_check error", errs)
+	}
+}

@@ -325,10 +325,6 @@ func VcrTest(t *testing.T, c resource.TestCase) {
 		c = extendWithTGCData(t, c)
 	}
 
-	if !isReleaseDiffEnabled() {
-		c = extendWithOutputFieldChecks(c)
-	}
-
 	// terraform_labels is a computed field to which "goog-terraform-provisioned": "true" is always
 	// added by the provider. ImportStateVerify "checks for strict equality and does not respect
 	// DiffSuppressFunc or CustomizeDiff" so any test using ImportStateVerify must ignore
@@ -356,6 +352,9 @@ func VcrTest(t *testing.T, c resource.TestCase) {
 		// in Terraform. Because it is a virtual attribute, it needs to be excluded from these ImportStateVerifys.
 		if s.ImportStateVerify && !slices.Contains(s.ImportStateVerifyIgnore, "deletion_policy") {
 			s.ImportStateVerifyIgnore = append(s.ImportStateVerifyIgnore, "deletion_policy")
+		}
+		if outputFields != nil {
+			s = outputFields.observeStep(s)
 		}
 		steps = append(steps, s)
 	}
