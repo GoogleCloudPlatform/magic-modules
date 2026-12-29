@@ -108,9 +108,9 @@ func TestComputeRegionInstanceTemplate_sourceInstanceSetLabelsDiff(t *testing.T)
 	impliedType := schemaBlock.ImpliedType()
 
 	providerConfig := &transport_tpg.Config{
-		Project:                                   "my-project",
-		Region:                                    "us-central1",
-		AddTerraformAttributionLabel:              true,
+		Project:                      "my-project",
+		Region:                       "us-central1",
+		AddTerraformAttributionLabel: true,
 		TerraformAttributionLabelAdditionStrategy: transport_tpg.ProactiveAttributionStrategy,
 		DefaultLabels: map[string]string{
 			"default_key": "default_val",
