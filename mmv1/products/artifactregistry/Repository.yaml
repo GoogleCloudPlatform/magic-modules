@@ -867,13 +867,10 @@ properties:
         custom_flatten: templates/terraform/custom_flatten/artifactregistry_rr_disable_upstream_validation.go.tmpl
         is_missing_in_cai: true
       - name: noCache
-        type: NestedObject
+        type: EmptyObject
         description: |-
           The repository will act as a non-caching proxy (connector mode).
         immutable: true
-        allow_empty_object: true
-        send_empty_value: true
-        properties: [] # Meant to be an empty object with no properties.
   - name: cleanupPolicyDryRun
     type: Boolean
     description: |-

@@ -285,19 +285,13 @@ properties:
     allow_empty_object: true
     properties:
       - name: notMandatory
-        type: NestedObject
+        type: EmptyObject
         description: |
           The justification is not mandatory but can be provided in any of the supported formats.
-        send_empty_value: true
-        allow_empty_object: true
-        properties: []
       - name: unstructured
-        type: NestedObject
+        type: EmptyObject
         description: |
           The requester has to provide a justification in the form of free flowing text.
-        send_empty_value: true
-        allow_empty_object: true
-        properties: []
   - name: additionalNotificationTargets
     type: NestedObject
     description: |

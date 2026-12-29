@@ -184,46 +184,28 @@ properties:
           type: NestedObject
           properties:
             - name: abuse
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Checks for abuse, which includes any requests sent to the API for
                 purposes other than what it is intended for, such as high volumes of
                 requests, data scraping, and abuse related to authorization.
-              allow_empty_object: true
-              send_empty_value: true
-              properties: []
             - name: mediation
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Checks to see if you have a mediation policy in place.
-              allow_empty_object: true
-              send_empty_value: true
-              properties: []
             - name: authorization
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Checks to see if you have an authorization policy in place.
-              allow_empty_object: true
-              send_empty_value: true
-              properties: []
             - name: threat
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Checks to see if you have a threat protection policy in place.
-              allow_empty_object: true
-              send_empty_value: true
-              properties: []
             - name: mtls
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Checks to see if you have configured mTLS for the target server.
-              allow_empty_object: true
-              send_empty_value: true
-              properties: []
             - name: cors
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Checks to see if you have a CORS policy in place.
-              allow_empty_object: true
-              send_empty_value: true
-              properties: []

@@ -134,26 +134,17 @@ properties:
                   The Doc AI processor type name.
         # select any one of the property types (integer, float, text, property, enum, dateTime, map, timestamp)
         - name: integerTypeOptions
-          type: NestedObject
+          type: EmptyObject
           description: |
             Integer property.
-          send_empty_value: true
-          allow_empty_object: true
-          properties: []
         - name: floatTypeOptions
-          type: NestedObject
+          type: EmptyObject
           description: |
             Float property.
-          send_empty_value: true
-          allow_empty_object: true
-          properties: []
         - name: textTypeOptions
-          type: NestedObject
+          type: EmptyObject
           description: |
             Text/string property.
-          send_empty_value: true
-          allow_empty_object: true
-          properties: []
         - name: propertyTypeOptions
           type: NestedObject
           description: |
@@ -223,26 +214,17 @@ properties:
                           description: |
                             The Doc AI processor type name.
                   - name: integerTypeOptions
-                    type: NestedObject
+                    type: EmptyObject
                     description: |
                       Integer property.
-                    send_empty_value: true
-                    allow_empty_object: true
-                    properties: []
                   - name: floatTypeOptions
-                    type: NestedObject
+                    type: EmptyObject
                     description: |
                       Float property.
-                    send_empty_value: true
-                    allow_empty_object: true
-                    properties: []
                   - name: textTypeOptions
-                    type: NestedObject
+                    type: EmptyObject
                     description: |
                       Text property.
-                    send_empty_value: true
-                    allow_empty_object: true
-                    properties: []
                   - name: enumTypeOptions
                     type: NestedObject
                     description: |
@@ -260,26 +242,17 @@ properties:
                         description: |
                           Make sure the enum property value provided in the document is in the possile value list during document creation. The validation check runs by default.
                   - name: dateTimeTypeOptions
-                    type: NestedObject
+                    type: EmptyObject
                     description: |
                       Date time property. Not supported by CMEK compliant deployment.
-                    send_empty_value: true
-                    allow_empty_object: true
-                    properties: []
                   - name: mapTypeOptions
-                    type: NestedObject
+                    type: EmptyObject
                     description: |
                       Map property.
-                    send_empty_value: true
-                    allow_empty_object: true
-                    properties: []
                   - name: timestampTypeOptions
-                    type: NestedObject
+                    type: EmptyObject
                     description: |
                       Timestamp property. Not supported by CMEK compliant deployment.
-                    send_empty_value: true
-                    allow_empty_object: true
-                    properties: []
         - name: enumTypeOptions
           type: NestedObject
           description: |
@@ -297,23 +270,14 @@ properties:
               description: |
                 Make sure the enum property value provided in the document is in the possile value list during document creation. The validation check runs by default.
         - name: dateTimeTypeOptions
-          type: NestedObject
+          type: EmptyObject
           description: |
             Date time property. Not supported by CMEK compliant deployment.
-          send_empty_value: true
-          allow_empty_object: true
-          properties: []
         - name: mapTypeOptions
-          type: NestedObject
+          type: EmptyObject
           description: |
             Map property.
-          send_empty_value: true
-          allow_empty_object: true
-          properties: []
         - name: timestampTypeOptions
-          type: NestedObject
+          type: EmptyObject
           description: |
             Timestamp property. Not supported by CMEK compliant deployment.
-          send_empty_value: true
-          allow_empty_object: true
-          properties: []

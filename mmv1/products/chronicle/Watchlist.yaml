@@ -122,12 +122,9 @@ properties:
     required: true
     properties:
       - name: manual
-        type: NestedObject
+        type: EmptyObject
         description: Entities are added manually.
         default_from_api: true
-        allow_empty_object: true
-        send_empty_value: true
-        properties: [] # Meant to be an empty object with no properties.
   - name: entityCount
     type: NestedObject
     description: Count of different types of entities in the watchlist.
