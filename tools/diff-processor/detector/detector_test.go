@@ -479,6 +479,78 @@ func TestDetectMissingDocs(t *testing.T) {
 			repo: "../testdata",
 			want: map[string]MissingDocDetails{},
 		},
+		{
+			name: "undocumented condition fields on non-IAM resource are reported",
+			schemaDiff: diff.SchemaDiff{
+				"a_resource": diff.ResourceDiff{
+					Fields: map[string]diff.FieldDiff{
+						"condition": {
+							New: &schema.Schema{},
+						},
+						"condition.title": {
+							New: &schema.Schema{},
+						},
+						"condition.expression": {
+							New: &schema.Schema{},
+						},
+					},
+				},
+			},
+			repo: "../testdata",
+			want: map[string]MissingDocDetails{
+				"a_resource": {
+					Name:     "a_resource",
+					FilePath: "/website/docs/r/a_resource.html.markdown",
+					Fields:   []string{"condition", "condition.expression", "condition.title"},
+				},
+			},
+		},
+		{
+			name: "condition fields on IAM resources are still ignored",
+			schemaDiff: diff.SchemaDiff{
+				"google_foo_iam_member": diff.ResourceDiff{
+					Fields: map[string]diff.FieldDiff{
+						"condition": {
+							New: &schema.Schema{},
+						},
+						"condition.title": {
+							New: &schema.Schema{},
+						},
+						"role": {
+							New: &schema.Schema{},
+						},
+					},
+				},
+				"google_foo_iam_binding": diff.ResourceDiff{
+					Fields: map[string]diff.FieldDiff{
+						"condition": {
+							New: &schema.Schema{},
+						},
+						"condition.expression": {
+							New: &schema.Schema{},
+						},
+					},
+				},
+				"google_foo_iam_policy": diff.ResourceDiff{
+					Fields: map[string]diff.FieldDiff{
+						"condition": {
+							New: &schema.Schema{},
+						},
+						"condition.description": {
+							New: &schema.Schema{},
+						},
+					},
+				},
+			},
+			repo: t.TempDir(),
+			want: map[string]MissingDocDetails{
+				"google_foo_iam_member": {
+					Name:     "google_foo_iam_member",
+					FilePath: "/website/docs/r/foo_iam_member.html.markdown",
+					Fields:   []string{"role"},
+				},
+			},
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			got, err := DetectMissingDocs(test.schemaDiff, test.repo)
