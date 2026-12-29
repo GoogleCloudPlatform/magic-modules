@@ -256,6 +256,7 @@ properties:
                 type: String
                 description: The password for the default ADMIN user.
                 required: true
+                sensitive: true
               - name: characterSet
                 type: String
                 description: The character set for the database. The default is AL32UTF8.
@@ -462,6 +463,7 @@ properties:
               - name: tdeWalletPassword
                 type: String
                 description: The TDE wallet password for the database.
+                sensitive: true
           - name: dbVersion
             type: String
             description: |-

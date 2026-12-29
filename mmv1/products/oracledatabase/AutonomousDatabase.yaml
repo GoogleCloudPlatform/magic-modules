@@ -194,6 +194,7 @@ properties:
     type: String
     description: 'The password for the default ADMIN user. '
     ignore_read: true
+    sensitive: true
   - name: properties
     type: NestedObject
     default_from_api: true
