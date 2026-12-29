@@ -1,0 +1,108 @@
+package cloudidentity
+
+import (
+	"reflect"
+	"testing"
+
+{{- if ne $.TargetVersionName "ga" }}
+	cloudidentity "google.golang.org/api/cloudidentity/v1beta1"
+{{- else }}
+	"google.golang.org/api/cloudidentity/v1"
+{{- end }}
+)
+
+func TestFlattenCloudIdentityGroupMembershipsRoles(t *testing.T) {
+	cases := []struct {
+		name  string
+		roles []*cloudidentity.MembershipRole
+		want  []interface{}
+	}{
+		{
+			name: "nil restriction evaluations",
+			roles: []*cloudidentity.MembershipRole{
+				{Name: "MEMBER"},
+			},
+			want: []interface{}{
+				map[string]interface{}{
+					"name":                    "MEMBER",
+					"restriction_evaluations": ([]interface{})(nil),
+				},
+			},
+		},
+		{
+			name: "empty restriction evaluations",
+			roles: []*cloudidentity.MembershipRole{
+				{
+					Name:                   "MEMBER",
+					RestrictionEvaluations: &cloudidentity.RestrictionEvaluations{},
+				},
+			},
+			want: []interface{}{
+				map[string]interface{}{
+					"name":                    "MEMBER",
+					"restriction_evaluations": ([]interface{})(nil),
+				},
+			},
+		},
+		{
+			name: "empty member restriction state",
+			roles: []*cloudidentity.MembershipRole{
+				{
+					Name: "MEMBER",
+					RestrictionEvaluations: &cloudidentity.RestrictionEvaluations{
+						MemberRestrictionEvaluation: &cloudidentity.MembershipRoleRestrictionEvaluation{},
+					},
+				},
+			},
+			want: []interface{}{
+				map[string]interface{}{
+					"name":                    "MEMBER",
+					"restriction_evaluations": ([]interface{})(nil),
+				},
+			},
+		},
+		{
+			name: "populated member restriction state",
+			roles: []*cloudidentity.MembershipRole{
+				{
+					Name: "MEMBER",
+					RestrictionEvaluations: &cloudidentity.RestrictionEvaluations{
+						MemberRestrictionEvaluation: &cloudidentity.MembershipRoleRestrictionEvaluation{
+							State: "COMPLIANT",
+						},
+					},
+				},
+				{
+					Name: "MANAGER",
+				},
+			},
+			want: []interface{}{
+				map[string]interface{}{
+					"name": "MEMBER",
+					"restriction_evaluations": []interface{}{
+						map[string]interface{}{
+							"member_restriction_evaluation": []interface{}{
+								map[string]interface{}{
+									"state": "COMPLIANT",
+								},
+							},
+						},
+					},
+				},
+				map[string]interface{}{
+					"name":                    "MANAGER",
+					"restriction_evaluations": ([]interface{})(nil),
+				},
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := flattenCloudIdentityGroupMembershipsRoles(tc.roles)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("flattenCloudIdentityGroupMembershipsRoles() = %#v, want %#v", got, tc.want)
+			}
+		})
+	}
+}
