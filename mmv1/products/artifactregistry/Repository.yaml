@@ -470,14 +470,14 @@ properties:
           - RELEASE
           - SNAPSHOT
   - name: mode
-    type: Enum
-    description: The mode configures the repository to serve artifacts from different sources.
+    type: String
+    description: |-
+      The mode configures the repository to serve artifacts from different sources.
+      Default value is `STANDARD_REPOSITORY`.
+      Possible values include `STANDARD_REPOSITORY`, `VIRTUAL_REPOSITORY`, `REMOTE_REPOSITORY`, and `ASSURED_OSS_REPOSITORY` (`AOSS_REPOSITORY`).
+      See the [Artifact Registry REST API documentation](https://cloud.google.com/artifact-registry/docs/reference/rest/v1/projects.locations.repositories#Mode) for all supported values.
     immutable: true
     default_value: STANDARD_REPOSITORY
-    enum_values:
-      - STANDARD_REPOSITORY
-      - VIRTUAL_REPOSITORY
-      - REMOTE_REPOSITORY
   - name: virtualRepositoryConfig
     type: NestedObject
     description: Configuration specific for a Virtual Repository.
