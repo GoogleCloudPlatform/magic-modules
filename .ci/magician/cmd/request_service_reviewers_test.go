@@ -74,6 +74,26 @@ func TestExecRequestServiceReviewersMembershipChecker(t *testing.T) {
 			teamMembers:             map[string][]string{"google-x": []string{"googler_team_member"}},
 			expectSpecificReviewers: []string{},
 		},
+		"active reviewers who previously reviewed will not be re-requested": {
+			pullRequest: github.PullRequest{
+				User:   github.User{Login: "googler_author"},
+				Labels: []github.Label{{Name: "service/google-x"}},
+			},
+			requestedReviewers:      []string{"googler_team_member"},
+			previousReviewers:       []string{"googler_team_member"},
+			teamMembers:             map[string][]string{"google-x": []string{"googler_team_member", "googler_team_member_2"}},
+			expectSpecificReviewers: []string{},
+		},
+		"active previous reviewer skipped while inactive previous reviewer is re-requested": {
+			pullRequest: github.PullRequest{
+				User:   github.User{Login: "googler_author"},
+				Labels: []github.Label{{Name: "service/google-x"}},
+			},
+			requestedReviewers:      []string{"googler_team_member"},
+			previousReviewers:       []string{"googler_team_member", "googler_team_member_2"},
+			teamMembers:             map[string][]string{"google-x": []string{"googler_team_member", "googler_team_member_2"}},
+			expectSpecificReviewers: []string{"googler_team_member_2"},
+		},
 		"authors will not be requested on their own PRs": {
 			pullRequest: github.PullRequest{
 				User:   github.User{Login: "googler_team_member"},

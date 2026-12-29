@@ -126,8 +126,7 @@ func execRequestServiceReviewers(prNumber string, gh GithubClient, enrolledTeams
 			// Don't re-request review if there's an active review request
 			if _, ok := requestedReviewersSet[member.Login]; ok {
 				hasReviewer = true
-			}
-			if _, ok := previousReviewersSet[member.Login]; ok {
+			} else if _, ok := previousReviewersSet[member.Login]; ok {
 				hasReviewer = true
 				reviewersToRequest = append(reviewersToRequest, member.Login)
 			}
