@@ -177,7 +177,6 @@ properties:
     write_only: true
     diff_suppress_func: 'SslCertificatePrivateKeyDiffSuppress'
     custom_flatten: 'templates/terraform/custom_flatten/sha256.tmpl'
-    is_missing_in_cai: true
     exactly_one_of:
       - 'private_key'
       - 'self_managed'
@@ -211,7 +210,6 @@ properties:
         sensitive: true
         write_only: true
         diff_suppress_func: 'SslCertificatePrivateKeyDiffSuppress'
-        is_missing_in_cai: true
   - name: 'subjectAlternativeNames'
     type: Array
     description: |

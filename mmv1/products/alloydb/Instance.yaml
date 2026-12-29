@@ -531,13 +531,11 @@ properties:
       - name: enabled
         type: Boolean
         description: Observability feature status for an instance.
-        include_empty_value_in_cai: true # Default value is false in CAI asset
         send_empty_value: true
         default_from_api: true
       - name: preserveComments
         type: Boolean
         description: Preserve comments in the query string.
-        include_empty_value_in_cai: true # Default value is false in CAI asset
         send_empty_value: true
         default_from_api: true
       - name: trackWaitEvents
@@ -557,7 +555,6 @@ properties:
       - name: recordApplicationTags
         type: Boolean
         description: Record application tags for an instance. This flag is turned "on" by default.
-        include_empty_value_in_cai: true # Default value is false in CAI asset
         send_empty_value: true
         default_from_api: true
       - name: queryPlansPerMinute
@@ -567,13 +564,11 @@ properties:
       - name: trackActiveQueries
         type: Boolean
         description: Track actively running queries. If not set, default value is "off".
-        include_empty_value_in_cai: true # Default value is false in CAI asset
         send_empty_value: true
         default_from_api: true
       - name: trackClientAddress
         type: Boolean
         description: Track client address for an instance. If not set, default value is "off".
-        include_empty_value_in_cai: true # Default value is false in CAI asset
         send_empty_value: true
         default_from_api: true
       - name: assistiveExperiencesEnabled

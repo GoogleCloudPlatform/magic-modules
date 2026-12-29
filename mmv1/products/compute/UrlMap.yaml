@@ -1391,14 +1391,12 @@ properties:
                   - name: 'dynamicCompressionPolicy'
                     type: NestedObject
                     min_version: beta
-                    is_missing_in_cai: true
                     description: |
                       Dynamic compression policy for this URL Map's route. Available only for
                       Global EXTERNAL_MANAGED load balancer schemes.
                     properties:
                       - name: 'compressionMode'
                         type: Enum
-                        is_missing_in_cai: true
                         description: |
                           Compress text responses using Brotli or gzip compression, based on
                           the client's Accept-Encoding header.
@@ -2541,14 +2539,12 @@ properties:
                   - name: 'dynamicCompressionPolicy'
                     type: NestedObject
                     min_version: beta
-                    is_missing_in_cai: true
                     description: |
                       Dynamic compression policy for this URL Map's route. Available only for
                       Global EXTERNAL_MANAGED load balancer schemes.
                     properties:
                       - name: 'compressionMode'
                         type: Enum
-                        is_missing_in_cai: true
                         description: |
                           Compress text responses using Brotli or gzip compression, based on
                           the client's Accept-Encoding header.
@@ -2686,7 +2682,6 @@ properties:
               - name: 'httpFilterConfigs'
                 type: Array
                 min_version: 'beta'
-                is_missing_in_cai: true
                 description: |
                   Outbound route specific configuration for networkservices.HttpFilter resources enabled by Traffic Director.
                   httpFilterConfigs only applies for load balancers with loadBalancingScheme set to INTERNAL_SELF_MANAGED.
@@ -2714,7 +2709,6 @@ properties:
               - name: 'httpFilterMetadata'
                 type: Array
                 min_version: 'beta'
-                is_missing_in_cai: true
                 description: |
                   Outbound route specific metadata supplied to networkservices.HttpFilter resources enabled by Traffic Director.
                   httpFilterMetadata only applies for load balancers with loadBalancingScheme set to INTERNAL_SELF_MANAGED.
@@ -3478,14 +3472,12 @@ properties:
             - name: 'dynamicCompressionPolicy'
               type: NestedObject
               min_version: beta
-              is_missing_in_cai: true
               description: |
                 Dynamic compression policy for this URL Map's route. Available only for
                 Global EXTERNAL_MANAGED load balancer schemes.
               properties:
                 - name: 'compressionMode'
                   type: Enum
-                  is_missing_in_cai: true
                   description: |
                     Compress text responses using Brotli or gzip compression, based on
                     the client's Accept-Encoding header.
@@ -4744,7 +4736,6 @@ properties:
       - name: 'dynamicCompressionPolicy'
         type: NestedObject
         min_version: beta
-        is_missing_in_cai: true
         description: |
           Dynamic compression policy for this URL Map's route. Available only for
           Global EXTERNAL_MANAGED load balancer schemes.
@@ -4762,7 +4753,6 @@ properties:
         properties:
           - name: 'compressionMode'
             type: Enum
-            is_missing_in_cai: true
             description: |
               Compress text responses using Brotli or gzip compression, based on
               the client's Accept-Encoding header.
