@@ -33,11 +33,35 @@ func CheckDataSourceStateMatchesResourceState(dataSourceName, resourceName strin
 	return CheckDataSourceStateMatchesResourceStateWithIgnores(dataSourceName, resourceName, []string{})
 }
 
+// isIgnored reports whether a flatmap state key k matches any entry in
+// ignoreFields (exact match) or ignorePrefixes (dot-delimited container
+// descendants such as .#, .0.*, and .%, without matching bare-prefix siblings).
+func isIgnored(k string, ignoreFields map[string]struct{}, ignorePrefixes []string) bool {
+	if _, ignored := ignoreFields[k]; ignored {
+		return true
+	}
+	for _, prefix := range ignorePrefixes {
+		if strings.HasPrefix(k, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 func CheckDataSourceStateMatchesResourceStateWithIgnores(dataSourceName, resourceName string, fieldsToIgnore []string) func(*terraform.State) error {
 	return func(s *terraform.State) error {
 		ignoreFields := make(map[string]struct{}, len(fieldsToIgnore))
+		ignorePrefixes := make([]string, 0, len(fieldsToIgnore))
 		for _, field := range fieldsToIgnore {
+			if field == "" {
+				continue
+			}
 			ignoreFields[field] = struct{}{}
+			if strings.HasSuffix(field, ".") {
+				ignorePrefixes = append(ignorePrefixes, field)
+			} else {
+				ignorePrefixes = append(ignorePrefixes, field+".")
+			}
 		}
 
 		ds, ok := s.RootModule().Resources[dataSourceName]
@@ -60,7 +84,7 @@ func CheckDataSourceStateMatchesResourceStateWithIgnores(dataSourceName, resourc
 		// If a field exists in the data source but not in the resource, its expected value should
 		// be checked separately.
 		for k := range rsAttr {
-			if _, ignored := ignoreFields[k]; ignored {
+			if isIgnored(k, ignoreFields, ignorePrefixes) {
 				continue
 			}
 

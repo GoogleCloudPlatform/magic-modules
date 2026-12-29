@@ -175,6 +175,14 @@ type Type struct {
 	// child, etc.).
 	Output bool `yaml:"output,omitempty"`
 
+	// If true, indicates an output-only field whose value may change on the
+	// server between refreshes without any user activity on this resource
+	// (for example, async job status fields or dataset metadata updated by
+	// child resources or external catalogs). Volatile fields are still read
+	// normally from API responses and are automatically added to
+	// ImportStateVerifyIgnore (and generated data source state ignores).
+	Volatile bool `yaml:"volatile,omitempty"`
+
 	// If set to true, changes in the field's value require recreating the
 	// resource.
 	// For nested fields, this only applies at the current level. This means
@@ -860,6 +868,7 @@ func (t *Type) Validate(rName string) (es []error) {
 	es = append(es, t.validateDefaultValue(fullFieldPath, rName)...)
 	es = append(es, t.validateEnumValues(fullFieldPath, rName)...)
 	es = append(es, t.validateRequiredConstraints(fullFieldPath, rName)...)
+	es = append(es, t.validateVolatile(fullFieldPath, rName)...)
 
 	t.validateLabelsField()
 
@@ -1052,19 +1061,24 @@ func (t *Type) containerElementKind() string {
 	return ""
 }
 
-// HasOutputAncestor reports whether any ancestor of t has Output set to true.
-func (t *Type) HasOutputAncestor() bool {
+// hasAncestor reports whether any ancestor of t satisfies pred.
+func (t *Type) hasAncestor(pred func(*Type) bool) bool {
 	if t == nil {
 		return false
 	}
 	seen := map[*Type]bool{t: true}
 	for p := t.ParentMetadata; p != nil && !seen[p]; p = p.ParentMetadata {
 		seen[p] = true
-		if p.Output {
+		if pred(p) {
 			return true
 		}
 	}
 	return false
+}
+
+// HasOutputAncestor reports whether any ancestor of t has Output set to true.
+func (t *Type) HasOutputAncestor() bool {
+	return t.hasAncestor(func(p *Type) bool { return p.Output })
 }
 
 // unhashedSetAncestor returns the nearest enclosing TypeSet (Array with is_set
@@ -1080,17 +1094,75 @@ func (t *Type) unhashedSetAncestor() *Type {
 
 // hasBetaAncestor reports whether any ancestor of t has MinVersion set to "beta".
 func (t *Type) hasBetaAncestor() bool {
-	if t == nil {
-		return false
+	return t.hasAncestor(func(p *Type) bool { return p.MinVersion == "beta" })
+}
+
+// hasArrayOrMapAncestor reports whether any ancestor of t is an Array or Map.
+func (t *Type) hasArrayOrMapAncestor() bool {
+	return t.hasAncestor(func(p *Type) bool { return p.IsA("Array") || p.IsA("Map") })
+}
+
+// hasVolatileAncestor reports whether any ancestor of t has Volatile set to true.
+func (t *Type) hasVolatileAncestor() bool {
+	return t.hasAncestor(func(p *Type) bool { return p.Volatile })
+}
+
+// hasIgnoredOrNonResponseAncestor reports whether any ancestor of t sets
+// IgnoreRead, ClientSide, or UrlParamOnly.
+func (t *Type) hasIgnoredOrNonResponseAncestor() bool {
+	return t.hasAncestor(func(p *Type) bool { return p.IgnoreRead || p.ClientSide || p.UrlParamOnly })
+}
+
+func (t *Type) validateVolatile(fullFieldPath, rName string) (es []error) {
+	if !t.Volatile {
+		return nil
 	}
-	seen := map[*Type]bool{t: true}
-	for p := t.ParentMetadata; p != nil && !seen[p]; p = p.ParentMetadata {
-		seen[p] = true
-		if p.MinVersion == "beta" {
-			return true
+
+	if !t.Output {
+		es = append(es, fmt.Errorf("property %s cannot set volatile without output: true in resource %s", fullFieldPath, rName))
+	}
+	if t.DefaultFromApi {
+		es = append(es, fmt.Errorf("property %s cannot set both volatile and default_from_api in resource %s", fullFieldPath, rName))
+	}
+	if t.IgnoreRead {
+		es = append(es, fmt.Errorf("property %s cannot set both volatile and ignore_read in resource %s", fullFieldPath, rName))
+	}
+	if t.ClientSide || t.UrlParamOnly {
+		es = append(es, fmt.Errorf("property %s cannot set volatile with client_side or url_param_only in resource %s", fullFieldPath, rName))
+	}
+	if t.FlattenObject {
+		es = append(es, fmt.Errorf("property %s cannot set volatile on a flatten_object NestedObject in resource %s; set volatile on its output child properties instead", fullFieldPath, rName))
+	}
+	if t.hasArrayOrMapAncestor() {
+		es = append(es, fmt.Errorf("property %s cannot set volatile inside an Array or Map in resource %s; set volatile on the enclosing Array or Map if the whole collection is volatile", fullFieldPath, rName))
+	}
+	if t.hasVolatileAncestor() {
+		es = append(es, fmt.Errorf("property %s has redundant volatile: true because an ancestor field already sets volatile: true in resource %s", fullFieldPath, rName))
+	}
+	if t.hasIgnoredOrNonResponseAncestor() {
+		es = append(es, fmt.Errorf("property %s cannot set volatile because an ancestor field sets ignore_read, client_side, or url_param_only in resource %s", fullFieldPath, rName))
+	}
+
+	return es
+}
+
+// volatileSchemaPath returns the Terraform flatmap attribute path for t
+// (e.g. "etag", "status.0.state", or "last_viewed_time" under flatten_object).
+func (t *Type) volatileSchemaPath() string {
+	var segments []string
+	seen := map[*Type]bool{}
+	for cur := t; cur != nil && !seen[cur]; cur = cur.ParentMetadata {
+		seen[cur] = true
+		if cur.FlattenObject {
+			continue
 		}
+		if cur.ParentMetadata != nil && (cur.ParentMetadata.IsA("Array") || cur.ParentMetadata.IsA("Map")) {
+			continue
+		}
+		segments = append(segments, google.Underscore(cur.Name))
 	}
-	return false
+	slices.Reverse(segments)
+	return strings.Join(segments, ".0.")
 }
 
 // TODO rewrite: add validations

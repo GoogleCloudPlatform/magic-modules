@@ -738,7 +738,82 @@ func (r *Resource) Validate() (es []error) {
 		}
 	}
 
+	if !r.Exclude {
+		es = append(es, r.validateVolatileIgnoreReadExtra()...)
+	}
+
 	es = append(es, r.validateExtraMetadataFields()...)
+
+	return es
+}
+
+func (r *Resource) validateVolatileIgnoreReadExtra() (es []error) {
+	volatilePaths := volatileFields(r.AllUserProperties())
+	if len(volatilePaths) == 0 {
+		return nil
+	}
+	slices.Sort(volatilePaths)
+
+	targetVersion := r.TargetVersionName
+	if targetVersion == "" && r.ProductMetadata != nil && r.ProductMetadata.Version != nil {
+		targetVersion = r.ProductMetadata.Version.Name
+	}
+	targetIdx := slices.Index(product.ORDER, targetVersion)
+
+	inVersion := func(minVersion string) bool {
+		if minVersion == "" || targetIdx < 0 {
+			return true
+		}
+		minIdx := slices.Index(product.ORDER, minVersion)
+		return minIdx < 0 || targetIdx >= minIdx
+	}
+
+	matchingVolatile := func(entry string) string {
+		for _, vp := range volatilePaths {
+			if entry == vp || strings.HasPrefix(entry, vp+".") {
+				return vp
+			}
+		}
+		return ""
+	}
+
+	for _, sample := range r.Samples {
+		if !inVersion(sample.MinVersion) {
+			continue
+		}
+		if sample.PrimaryResourceType != "" {
+			if r.LegacyName == "" && r.ProductMetadata == nil {
+				continue
+			}
+			if sample.PrimaryResourceType != r.TerraformName() {
+				continue
+			}
+		}
+
+		sampleEntries := make(map[string]bool, len(sample.IgnoreReadExtra))
+		for _, entry := range sample.IgnoreReadExtra {
+			sampleEntries[entry] = true
+			if vp := matchingVolatile(entry); vp != "" {
+				es = append(es, fmt.Errorf("ignore_read_extra entry %q on sample %q of resource %s is redundant because field %q is already marked volatile: true; remove it from ignore_read_extra", entry, sample.Name, r.Name, vp))
+			}
+		}
+
+		for _, st := range sample.Steps {
+			if !inVersion(st.MinVersion) {
+				continue
+			}
+			for _, entry := range st.IgnoreReadExtra {
+				// TestSampleSetUp copies sample.IgnoreReadExtra into each active step;
+				// avoid reporting inherited sample-level entries twice.
+				if sampleEntries[entry] {
+					continue
+				}
+				if vp := matchingVolatile(entry); vp != "" {
+					es = append(es, fmt.Errorf("ignore_read_extra entry %q on step %q in sample %q of resource %s is redundant because field %q is already marked volatile: true; remove it from ignore_read_extra", entry, st.Name, sample.Name, r.Name, vp))
+				}
+			}
+		}
+	}
 
 	return es
 }
@@ -1868,6 +1943,11 @@ func (r Resource) IgnoreReadProperties(s *resource.Step) []string {
 	props = append(props, s.IgnoreReadExtra...)
 	props = append(props, r.IgnoreReadLabelsFields(r.PropertiesWithExcluded())...)
 	props = append(props, ignoreReadFields(r.AllUserProperties())...)
+	for _, vp := range volatileFields(r.AllUserProperties()) {
+		if !slices.Contains(props, vp) {
+			props = append(props, vp)
+		}
+	}
 
 	slices.Sort(props)
 	return props
@@ -1899,6 +1979,21 @@ func ignoreReadFields(props []*Type) []string {
 			fields = append(fields, strings.Join(tp.Lineage(), ".0."))
 		} else if tp.IsA("NestedObject") && tp.AllProperties() != nil {
 			fields = append(fields, ignoreReadFields(tp.AllProperties())...)
+		}
+	}
+	return fields
+}
+
+func volatileFields(props []*Type) []string {
+	var fields []string
+	for _, tp := range props {
+		if tp.Exclude || tp.IgnoreRead || tp.ClientSide || tp.UrlParamOnly {
+			continue
+		}
+		if tp.Volatile {
+			fields = append(fields, tp.volatileSchemaPath())
+		} else if tp.IsA("NestedObject") {
+			fields = append(fields, volatileFields(tp.Properties)...)
 		}
 	}
 	return fields
