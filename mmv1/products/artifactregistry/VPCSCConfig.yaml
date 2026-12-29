@@ -45,6 +45,7 @@ async:
 exclude_delete: true
 custom_code:
   encoder: templates/terraform/encoders/location_from_region.go.tmpl
+  post_import: templates/terraform/post_import/location_from_region.go.tmpl
 samples:
   - name: artifact_registry_vpcsc_config
     primary_resource_id: my-config
@@ -57,6 +58,7 @@ parameters:
     type: String
     description: |
       The name of the location this config is located in.
+      If it is not provided, the provider region is used.
     url_param_only: true
     required: false
     immutable: true
