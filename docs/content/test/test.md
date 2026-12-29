@@ -95,7 +95,6 @@ Each field on the package's managed resources must be set by at least one test. 
 - **MMv1 resources:** set [`ignore_output_check: true`]({{< ref "/reference/field#ignore_output_check" >}}) on the field.
 - **Handwritten resources:** call `acctest.ExcludeOutputFields("<resource_type>", "<field>")` from `init()` in a service `*_test.go` file. Use `block.*` to exclude a whole block.
 - **All resources:** add the field to the `"*"` entry of `outputFieldExclusions` in `mmv1/third_party/terraform/acctest/output_fields.go`.
-- 
 
 The output check is prone to false positives, and there are legitimate output fields that can't easily be exercised (like failure statuses and maintenance info). This is a useful validation step, but not exhaustive or foolproof.
 
