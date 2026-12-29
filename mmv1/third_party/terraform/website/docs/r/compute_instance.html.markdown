@@ -835,8 +835,6 @@ This field is always inherited from its subnetwork.
 
 * `boot_disk.0.licenses` - Any valid publicly visible licenses.
 
-* `boot_disk.0.saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
-
 * `boot_disk.0.shielded_instance_initial_state` - Any shielded instance initial state. Structure is [documented below](#nested_disk_shielded_instance_initial_state).
 
 * `boot_disk.0.type` - Specifies the type of the disk, either `SCRATCH` or `PERSISTENT`.
@@ -851,13 +849,9 @@ This field is always inherited from its subnetwork.
 
 * `attached_disk.0.licenses` - Any valid publicly visible licenses.
 
-* `attached_disk.0.saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
-
 * `attached_disk.0.shielded_instance_initial_state` - Any shielded instance initial state. Structure is [documented below](#nested_disk_shielded_instance_initial_state).
 
 * `attached_disk.0.type` - Specifies the type of the disk, either `SCRATCH` or `PERSISTENT`.
-
-* `scratch_disk.0.architecture` - The architecture of the attached disk.
 
 * `scratch_disk.0.boot` - Indicates that this is a boot disk.
 
