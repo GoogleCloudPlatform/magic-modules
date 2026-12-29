@@ -17,7 +17,9 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
@@ -534,7 +536,7 @@ func (t *Type) setShallowDefaults(r *Resource) {
 		if t.Description == "" {
 			t.Description = "A nested object resource."
 		}
-		if t.autoSendEmptyValue && (t.Output || t.hasOutputAncestor()) {
+		if t.autoSendEmptyValue && (t.Output || t.HasOutputAncestor()) {
 			t.SendEmptyValue = false
 			t.autoSendEmptyValue = false
 		}
@@ -543,7 +545,7 @@ func (t *Type) setShallowDefaults(r *Resource) {
 			t.Description = "A nested object resource."
 		}
 		t.AllowEmptyObject = true
-		if !t.Output && !t.hasOutputAncestor() {
+		if !t.Output && !t.HasOutputAncestor() {
 			t.SendEmptyValue = true
 		}
 	case t.IsA("ResourceRef"):
@@ -603,7 +605,7 @@ func (t *Type) Validate(rName string) (es []error) {
 	}
 
 	// Check type is valid.
-	if !slices.Contains([]string{"Boolean", "Double", "Integer", "String", "Time", "Enum", "ResourceRef", "NestedObject", "EmptyObject", "Array", "KeyValuePairs", "KeyValueLabels", "KeyValueTerraformLabels", "KeyValueEffectiveLabels", "KeyValueAnnotations", "Map", "Fingerprint", "JsonValue"}, t.Type) {
+	if !slices.Contains([]string{"Boolean", "Double", "Integer", "String", "Time", "Duration", "Enum", "ResourceRef", "NestedObject", "EmptyObject", "Array", "KeyValuePairs", "KeyValueLabels", "KeyValueTerraformLabels", "KeyValueEffectiveLabels", "KeyValueAnnotations", "Map", "Fingerprint", "JsonValue"}, t.Type) {
 		es = append(es, fmt.Errorf("property %s unknown type %q in resource %s", fullFieldPath, t.Type, rName))
 	}
 
@@ -623,7 +625,7 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s cannot be output and required at the same time in resource %s.", fullFieldPath, rName))
 	}
 
-	if t.Required && t.hasOutputAncestor() {
+	if t.Required && t.HasOutputAncestor() {
 		es = append(es, fmt.Errorf("property %s cannot be required because it has an output ancestor in resource %s", fullFieldPath, rName))
 	}
 
@@ -734,7 +736,7 @@ func (t *Type) Validate(rName string) (es []error) {
 				if !t.AllowEmptyObject {
 					missing = append(missing, "allow_empty_object: true")
 				}
-				if !t.Output && !t.hasOutputAncestor() && !t.SendEmptyValue {
+				if !t.Output && !t.HasOutputAncestor() && !t.SendEmptyValue {
 					missing = append(missing, "send_empty_value: true")
 				}
 				if len(missing) > 0 && !slices.Contains(emptyNestedObjectAllowlist, t.allowlistKey(rName, fullFieldPath)) {
@@ -756,8 +758,20 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s resource and imports can only be set on ResourceRef fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
 	}
 
-	if t.IsA("Map") && t.ValueType != nil && t.ValueType.IsA("String") {
-		es = append(es, fmt.Errorf("property %s must use KeyValuePairs instead of Map with value_type: String in resource %s", fullFieldPath, rName))
+	if t.IsA("Duration") {
+		if t.DiffSuppressFunc == "tpgresource.DurationDiffSuppress" {
+			es = append(es, fmt.Errorf("property %s of type Duration must not set redundant diff_suppress_func: tpgresource.DurationDiffSuppress in resource %s", fullFieldPath, rName))
+		}
+		if !t.isExcluded() && !t.Output && !t.HasOutputAncestor() && t.containerElementKind() != "value_type" {
+			if setAnc := t.unhashedSetAncestor(); setAnc != nil {
+				setPath := strings.Join(setAnc.Lineage(), ".")
+				es = append(es, fmt.Errorf("property %s is a writable Duration inside TypeSet %s without set_hash_func in resource %s; set set_hash_func on %s because SDKv2 hashes raw strings before running DiffSuppressFunc", fullFieldPath, setPath, rName, setPath))
+			}
+		}
+	}
+
+	if t.IsA("Map") && t.ValueType != nil && (t.ValueType.IsA("String") || t.ValueType.IsA("Duration")) {
+		es = append(es, fmt.Errorf("property %s must use KeyValuePairs instead of Map with value_type: %s in resource %s", fullFieldPath, t.ValueType.Type, rName))
 	}
 
 	if t.WriteOnly && (t.DefaultFromApi || t.Output) {
@@ -948,8 +962,8 @@ func (t *Type) containerElementKind() string {
 	return ""
 }
 
-// hasOutputAncestor reports whether any ancestor of t has Output set to true.
-func (t *Type) hasOutputAncestor() bool {
+// HasOutputAncestor reports whether any ancestor of t has Output set to true.
+func (t *Type) HasOutputAncestor() bool {
 	if t == nil {
 		return false
 	}
@@ -961,6 +975,17 @@ func (t *Type) hasOutputAncestor() bool {
 		}
 	}
 	return false
+}
+
+// unhashedSetAncestor returns the nearest enclosing TypeSet (Array with is_set
+// or Map) that does not define set_hash_func, or nil if none exists.
+func (t *Type) unhashedSetAncestor() *Type {
+	for p := t.ParentMetadata; p != nil; p = p.ParentMetadata {
+		if ((p.IsA("Array") && p.IsSet) || p.IsA("Map")) && p.SetHashFunc == "" {
+			return p
+		}
+	}
+	return nil
 }
 
 // hasBetaAncestor reports whether any ancestor of t has MinVersion set to "beta".
@@ -1137,18 +1162,33 @@ func (t *Type) validateDefaultValue(fullFieldPath, rName string) (es []error) {
 		default:
 			es = append(es, fmt.Errorf("property %s has default_value %v of type %T, expected float64, int, or int64 for Double in resource %s", fullFieldPath, t.DefaultValue, t.DefaultValue, rName))
 		}
-	case t.IsA("String"), t.IsA("Enum"), t.IsA("ResourceRef"):
+	case t.IsA("String"), t.IsA("Duration"), t.IsA("Enum"), t.IsA("ResourceRef"):
 		val, ok := t.DefaultValue.(string)
 		if !ok {
 			es = append(es, fmt.Errorf("property %s has default_value %v of type %T, expected string for %s in resource %s", fullFieldPath, t.DefaultValue, t.DefaultValue, t.Type, rName))
 		} else if t.IsA("Enum") && len(t.EnumValues) > 0 && !slices.Contains(t.EnumValues, val) {
 			es = append(es, fmt.Errorf("property %s has default_value %q which is not in enum_values %v in resource %s", fullFieldPath, val, t.EnumValues, rName))
+		} else if t.IsA("Duration") && !isValidProtobufDuration(val) {
+			es = append(es, fmt.Errorf("property %s has invalid protobuf duration default_value %q in resource %s; expected seconds in [-315576000000, 315576000000] with no leading zeros, up to 9 fractional digits, and a trailing 's'", fullFieldPath, val, rName))
 		}
 	default:
 		es = append(es, fmt.Errorf("property %s cannot set default_value for type %s in resource %s", fullFieldPath, t.Type, rName))
 	}
 
 	return es
+}
+
+const maxProtobufDurationSeconds = 315576000000
+
+var protobufDurationRegexp = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]{1,9})?s$`)
+
+func isValidProtobufDuration(s string) bool {
+	m := protobufDurationRegexp.FindStringSubmatch(s)
+	if m == nil {
+		return false
+	}
+	secs, err := strconv.ParseInt(m[1], 10, 64)
+	return err == nil && secs <= maxProtobufDurationSeconds
 }
 
 func (t *Type) validateEnumValues(fullFieldPath, rName string) (es []error) {
@@ -1451,6 +1491,8 @@ func (t Type) TFType(s string) string {
 		return "schema.TypeString"
 	case "Time":
 		return "schema.TypeString"
+	case "Duration":
+		return "schema.TypeString"
 	case "Enum":
 		return "schema.TypeString"
 	case "ResourceRef":
@@ -1493,6 +1535,8 @@ func (t Type) GetFWType() string {
 	case "String":
 		return "String"
 	case "Time":
+		return "String"
+	case "Duration":
 		return "String"
 	case "Enum":
 		return "String"

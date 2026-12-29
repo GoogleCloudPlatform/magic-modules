@@ -63,7 +63,7 @@ However, when adding any new **handwritten Go test function** (`resource_PRODUCT
   - **API Empty-if-Default Flattener (`default_if_empty.tmpl`)**: If the API returns empty/nil when default value is sent, use `custom_flatten: 'templates/terraform/custom_flatten/default_if_empty.tmpl'` (or check `v == nil || IsEmptyValue` in handwritten flatteners).
   - **Diff Suppression (`diff_suppress_func`)**:
     - Use `tpgresource.CaseDiffSuppress` for capitalization normalization differences.
-    - Use `tpgresource.DurationDiffSuppress` for duration format differences ("60.0s" vs "60s" for `google.protobuf.Duration` fields).
+    - Use `type: Duration` in MMv1 YAML (or `tpgresource.DurationDiffSuppress` in handwritten resources or custom wrappers) for duration format differences ("60.0s" vs "60s" for `google.protobuf.Duration` fields).
     - Use `tpgresource.ProjectNumberDiffSuppress` for project ID vs project number diffs.
   - **Unreturned / Secret Fields (`ignore_read: true`)**: For fields never returned in GET responses (passwords, secrets), set `ignore_read: true` and `sensitive: true` in YAML. In handwritten tests, set flattened value from `d.Get(...)` and add the field to `ImportStateVerifyIgnore`.
   - **List/Array Element Reordering**: Use custom flatteners calling `tpgresource.SortStringsByConfigOrder` or `tpgresource.SortMapsByConfigOrder` so API response ordering matches user config order.

@@ -191,7 +191,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
   }
     {{- if $.SetHashFunc }}
   return schema.NewSet({{- $.SetHashFunc }}, v.([]interface{}))
-    {{- else if or ($.ItemType.IsA "String") ($.ItemType.IsA "Enum") }}
+    {{- else if or ($.ItemType.IsA "String") ($.ItemType.IsA "Enum") ($.ItemType.IsA "Duration") }}
   return schema.NewSet(schema.HashString, v.([]interface{}))
     {{- end }}
   {{- else if and ($.IsA "Boolean") ($.Required) }}
@@ -199,7 +199,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
 		return false
 	}
 	return v
-  {{- else if and ($.IsA "String") ($.Required) }}
+  {{- else if and (or ($.IsA "String") ($.IsA "Duration")) ($.Required) }}
 	if v == nil {
 		return "unknown"
 	}
@@ -208,7 +208,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
 		return "unknown"
 	}
 	return v
-  {{- else if and ($.IsA "String") (not $.Required) (not $.DefaultFromApi) (eq $.DefaultValue nil) (not $.SendEmptyValue) }}
+  {{- else if and (or ($.IsA "String") ($.IsA "Duration")) (not $.Required) (not $.DefaultFromApi) (eq $.DefaultValue nil) (not $.SendEmptyValue) }}
 	if v == nil {
 		return nil
 	}
