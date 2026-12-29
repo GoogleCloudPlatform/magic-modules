@@ -64,12 +64,15 @@ samples:
         resource_id_vars:
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
+          skip_grace_period: "false"
         test_vars_overrides:
-          pool_name: BootstrapSharedCaPoolInLocation(t, "us-central1")
-          pool_location: '"us-central1"'
           deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
+          deletion_protection: "false"
+          skip_grace_period: "true"
         ignore_read_extra:
           - deletion_protection
   - name: privateca_certificate_authority_basic_no_org
@@ -79,12 +82,15 @@ samples:
         resource_id_vars:
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
+          skip_grace_period: "false"
         test_vars_overrides:
-          pool_name: BootstrapSharedCaPoolInLocation(t, "us-central1")
-          pool_location: '"us-central1"'
           deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
+          deletion_protection: "false"
+          skip_grace_period: "true"
         ignore_read_extra:
           - deletion_protection
   # This example is meant to confirm that it's possible to make
@@ -97,12 +103,15 @@ samples:
         resource_id_vars:
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
+          skip_grace_period: "false"
         test_vars_overrides:
-          pool_name: BootstrapSharedCaPoolInLocation(t, "us-central1")
-          pool_location: '"us-central1"'
           deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
+          deletion_protection: "false"
+          skip_grace_period: "true"
         ignore_read_extra:
           - deletion_protection
           - subordinate_config.0.certificate_authority
@@ -121,13 +130,16 @@ samples:
           kms_key_name: projects/keys-project/locations/us-central1/keyRings/key-ring/cryptoKeys/crypto-key
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
+          skip_grace_period: "false"
         test_vars_overrides:
           kms_key_name: kms.BootstrapKMSKeyWithPurposeInLocation(t, "ASYMMETRIC_SIGN", "us-central1").CryptoKey.Name
-          pool_name: BootstrapSharedCaPoolInLocation(t, "us-central1")
-          pool_location: '"us-central1"'
           deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
+          deletion_protection: "false"
+          skip_grace_period: "true"
         ignore_read_extra:
           - deletion_protection
   - name: privateca_certificate_authority_custom_ski
@@ -142,13 +154,16 @@ samples:
           kms_key_name: projects/keys-project/locations/us-central1/keyRings/key-ring/cryptoKeys/crypto-key
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
+          skip_grace_period: "false"
         test_vars_overrides:
           kms_key_name: kms.BootstrapKMSKeyWithPurposeInLocation(t, "ASYMMETRIC_SIGN", "us-central1").CryptoKey.Name
-          pool_name: BootstrapSharedCaPoolInLocation(t, "us-central1")
-          pool_location: '"us-central1"'
           deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
+          deletion_protection: "false"
+          skip_grace_period: "true"
         ignore_read_extra:
           - deletion_protection
   - name: privateca_certificate_authority_basic_with_custom_cdp_aia_urls
@@ -158,12 +173,15 @@ samples:
         resource_id_vars:
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
+          skip_grace_period: "false"
         test_vars_overrides:
-          pool_name: BootstrapSharedCaPoolInLocation(t, "us-central1")
-          pool_location: '"us-central1"'
           deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
+          deletion_protection: "false"
+          skip_grace_period: "true"
         ignore_read_extra:
           - deletion_protection
 virtual_fields:
