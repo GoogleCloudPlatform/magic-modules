@@ -1553,11 +1553,6 @@ properties:
     update_url: 'projects/{{project}}/regions/{{region}}/backendServices/{{name}}/setSecurityPolicy'
     update_verb: 'POST'
     diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
-  - name: 'edgeSecurityPolicy'
-    type: String
-    description: |
-      The resource URL for the edge security policy associated with this backend service.
-    output: true
   - name: 'sessionAffinity'
     type: Enum
     description: |
