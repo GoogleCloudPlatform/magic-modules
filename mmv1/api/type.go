@@ -633,7 +633,7 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s cannot be required because it has an output ancestor in resource %s", fullFieldPath, rName))
 	}
 
-	if t.IgnoreOutputCheck && !t.Output && !t.hasOutputAncestor() {
+	if t.IgnoreOutputCheck && !t.Output && !t.HasOutputAncestor() {
 		es = append(es, fmt.Errorf("property %s sets ignore_output_check without output: true or an output ancestor in resource %s", fullFieldPath, rName))
 	}
 
