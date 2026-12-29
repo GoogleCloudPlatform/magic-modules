@@ -86,6 +86,9 @@ func (v nonnegativedurationValidator) ValidateString(ctx context.Context, reques
 	}
 }
 
+// NonNegativeDurationValidator validates a non-negative Go time.ParseDuration
+// string, not google.protobuf.Duration (which is seconds-only and normally
+// omits client-side validation).
 func NonNegativeDurationValidator() validator.String {
 	return nonnegativedurationValidator{}
 }
@@ -172,7 +175,9 @@ func (v ServiceAccountEmailValidator) ValidateString(ctx context.Context, req va
 	}
 }
 
-// Create a custom validator for duration
+// BoundedDuration validates a Go time.ParseDuration string within
+// [MinDuration, MaxDuration], not google.protobuf.Duration (which is
+// seconds-only and normally omits client-side validation).
 type BoundedDuration struct {
 	MinDuration time.Duration
 	MaxDuration time.Duration

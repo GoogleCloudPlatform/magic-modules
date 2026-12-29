@@ -62,6 +62,23 @@ func validateDuration(v interface{}, k string) (ws []string, errors []error) {
 	return
 }
 
+// Deprecated: Remove windowDurationDiffSuppress and switch
+// recurring_maintenance_window.window_duration back to
+// tpgresource.DurationDiffSuppress in the next major release once Go-duration
+// syntax support is dropped. Keeps legacy Go-duration configs (such as "4h")
+// from permadiffing against the API's seconds-only response.
+func windowDurationDiffSuppress(_, old, new string, _ *schema.ResourceData) bool {
+	oDuration, err := time.ParseDuration(old)
+	if err != nil {
+		return false
+	}
+	nDuration, err := time.ParseDuration(new)
+	if err != nil {
+		return false
+	}
+	return oDuration == nDuration
+}
+
 // Deprecated: Remove expandRecurringMaintenanceWindowDuration in the next major
 // release and pass rmw["window_duration"].(string) directly like other
 // google.protobuf.Duration fields in services/container/.
@@ -1359,7 +1376,7 @@ func ResourceContainerCluster() *schema.Resource {
 									"window_duration": {
 										Required:         true,
 										Type:             schema.TypeString,
-										DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+										DiffSuppressFunc: windowDurationDiffSuppress,
 										// Non-standard: kept temporarily to warn on deprecated Go-duration units
 										// until the next major release; other google.protobuf.Duration fields
 										// in services/container/ omit ValidateFunc.

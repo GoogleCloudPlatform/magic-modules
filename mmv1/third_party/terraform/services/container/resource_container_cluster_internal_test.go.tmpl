@@ -2120,4 +2120,24 @@ func TestUnitContainerCluster_recurringMaintenanceWindowDuration(t *testing.T) {
 			}
 		})
 	}
+
+	diffSuppressCases := map[string]struct {
+		old, new string
+		want     bool
+	}{
+		"deprecated hour unit matches seconds": {old: "14400s", new: "4h", want: true},
+		"equivalent fractional seconds":        {old: "3.5s", new: "3.500s", want: true},
+		"different values":                     {old: "60s", new: "65s", want: false},
+		"invalid old":                          {old: "not-a-duration", new: "60s", want: false},
+		"invalid new":                          {old: "60s", new: "not-a-duration", want: false},
+	}
+
+	for name, tc := range diffSuppressCases {
+		t.Run("diffSuppress/"+name, func(t *testing.T) {
+			t.Parallel()
+			if got := windowDurationDiffSuppress("window_duration", tc.old, tc.new, nil); got != tc.want {
+				t.Errorf("windowDurationDiffSuppress(%q, %q) = %t, want %t", tc.old, tc.new, got, tc.want)
+			}
+		})
+	}
 }

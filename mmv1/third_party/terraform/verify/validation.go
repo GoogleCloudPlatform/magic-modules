@@ -243,6 +243,9 @@ func ValidateProjectName() schema.SchemaValidateFunc {
 	}
 }
 
+// ValidateDuration validates Go time.ParseDuration syntax (such as "300ms",
+// "1.5h", or "2h45m"), not google.protobuf.Duration, which is seconds-only and
+// normally omits ValidateFunc.
 func ValidateDuration() schema.SchemaValidateFunc {
 	return func(i interface{}, k string) (s []string, es []error) {
 		v, ok := i.(string)
@@ -260,6 +263,9 @@ func ValidateDuration() schema.SchemaValidateFunc {
 	}
 }
 
+// ValidateNonNegativeDuration validates a non-negative Go time.ParseDuration
+// string, not google.protobuf.Duration, which is seconds-only and normally
+// omits ValidateFunc.
 func ValidateNonNegativeDuration() schema.SchemaValidateFunc {
 	return func(i interface{}, k string) (s []string, es []error) {
 		v, ok := i.(string)
