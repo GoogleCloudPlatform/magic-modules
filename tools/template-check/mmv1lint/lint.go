@@ -38,6 +38,7 @@ var allRules = []Rule{
 	unjustifiedSkipGoRule,
 	defaultLoggingMutationRule,
 	testFuncNamingRule,
+	directResourceTestRule,
 	fragmentPackageDeclRule,
 	duplicateConstantFuncRule,
 }

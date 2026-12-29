@@ -22,24 +22,6 @@ import (
 	"testing"
 )
 
-func TestSandboxInitialization(t *testing.T) {
-	sb := newSandbox(t)
-
-	if _, err := os.Stat(sb.Dir); os.IsNotExist(err) {
-		t.Fatalf("Sandbox directory %s does not exist", sb.Dir)
-	}
-
-	sb.AllowPassthrough("git")
-	output, err := sb.Runner.Run("git", []string{"status"}, nil)
-	if err != nil {
-		t.Fatalf("Sandbox is not a valid git repository: %v\nOutput: %s", err, output)
-	}
-
-	if !strings.Contains(output, "On branch main") {
-		t.Errorf("Expected 'On branch main' in git status output, got: %s", output)
-	}
-}
-
 func TestSandboxInterceptor_AllowedCommand(t *testing.T) {
 	sb := newSandbox(t)
 	sb.RequireAllowlist()

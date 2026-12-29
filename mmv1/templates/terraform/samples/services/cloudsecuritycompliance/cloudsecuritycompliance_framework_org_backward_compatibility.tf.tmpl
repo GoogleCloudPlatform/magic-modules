@@ -1,0 +1,20 @@
+resource "google_cloud_security_compliance_framework" "{{$.PrimaryResourceId}}" {
+  organization = "{{index $.TestEnvVars "org_id"}}"
+  location     = "global"
+  framework_id = "{{index $.ResourceIdVars "framework_name"}}"
+  
+  display_name = "Terraform Framework Name Org Compat"
+  description  = "A Terraform description for the framework using organization for backward compatibility"
+  
+  cloud_control_details {
+		name              = "organizations/{{index $.TestEnvVars "org_id"}}/locations/global/cloudControls/builtin-assess-resource-availability"
+		major_revision_id = "2"
+    
+    parameters {
+      name = "location"
+      parameter_value {
+        string_value = "us-central1"
+      }
+    }
+  }
+}

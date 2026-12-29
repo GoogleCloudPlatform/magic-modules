@@ -41,6 +41,17 @@ samples:
           dashboard_name: '"dashboard" + randomSuffix'
         test_env_vars:
           chronicle_id: 'CHRONICLE_ID'
+  - name: chronicle_nativedashboard_update
+    primary_resource_id: my_dashboard
+    exclude_basic_doc: true
+    test_env_vars:
+      chronicle_id: CHRONICLE_ID
+    ignore_read_extra:
+      # Server-managed timestamp updated on view/read, matching existing sample.
+      - last_viewed_time
+    steps:
+      - name: chronicle_nativedashboard_update_basic
+      - name: chronicle_nativedashboard_update
 autogen_status: TmF0aXZlRGFzaGJvYXJk
 parameters:
   - name: location

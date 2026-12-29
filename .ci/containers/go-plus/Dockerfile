@@ -1,5 +1,5 @@
 # Stage 1: Download go module cache for builds
-FROM golang:1.26.10-trixie@sha256:909771fef53e3dcb0950255f0c9a8b4728c3b841e61509c7b29b098de7ee02d4 AS builder
+FROM golang:1.26.12-trixie@sha256:5a35c26212eb84c9a259227f65257b26cd50aa3a6bcf6365de9d74da362019eb AS builder
 ENV GOCACHE=/go/cache
 
 RUN apt-get update && apt-get install -y unzip
@@ -18,7 +18,7 @@ WORKDIR /app1/magic-modules-main/tools/diff-processor
 RUN go mod download
 
 # Stage 2: Creating the final image
-FROM golang:1.26.10-trixie@sha256:909771fef53e3dcb0950255f0c9a8b4728c3b841e61509c7b29b098de7ee02d4
+FROM golang:1.26.12-trixie@sha256:5a35c26212eb84c9a259227f65257b26cd50aa3a6bcf6365de9d74da362019eb
 SHELL ["/bin/bash", "-c"]
 ENV GOCACHE=/go/cache
 

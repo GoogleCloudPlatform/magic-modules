@@ -97,6 +97,28 @@ samples:
       - name: dataproc_session_templates_spark_connect_full
       - name: dataproc_session_templates_spark_connect_full_update
       - name: dataproc_session_templates_spark_connect_full_unset
+  - name: dataproc_session_templates_jupyter_update
+    primary_resource_id: dataproc_session_templates_jupyter_update
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@dataproc-accounts.iam.gserviceaccount.com"
+        role: "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+    resource_id_vars:
+      name: jupyter-session-template
+      subnetwork_name: default
+      kms_key_name: example-key
+      bucket_name: dataproc-bucket
+    test_env_vars:
+      project_name: PROJECT_NAME
+    test_vars_overrides:
+      subnetwork_name: BootstrapSubnetWithFirewallForDataprocBatches(t, "jupyer-session-test-network", "jupyter-session-test-subnetwork")
+      kms_key_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east1", "tf-bootstrap-dataproc-session-template-key1").CryptoKey.Name
+    ignore_read_extra:
+      # API injects default Spark properties alongside user-configured properties.
+      - runtime_config.0.properties
+    steps:
+      - name: dataproc_session_templates_jupyter_preupdate
+      - name: dataproc_session_templates_jupyter_update
 parameters:
   - name: location
     type: String

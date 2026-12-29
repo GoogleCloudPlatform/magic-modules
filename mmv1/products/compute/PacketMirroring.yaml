@@ -54,6 +54,23 @@ samples:
           mirroring_name: 'my-mirroring'
           ilb_rule_name: 'my-ilb'
           network_name: 'my-network'
+  - name: 'compute_packet_mirroring_update'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: 'my-instance'
+      network_name: 'my-network'
+      subnetwork_name: 'my-subnetwork'
+      service_name: 'my-service'
+      hc_name: 'my-healthcheck'
+      ilb_rule_name: 'my-ilb'
+      mirroring_name: 'my-mirroring'
+    steps:
+      - name: 'compute_packet_mirroring_update_start'
+        config_path: 'templates/terraform/samples/services/compute/compute_packet_mirroring_full.tf.tmpl'
+      - name: 'compute_packet_mirroring_update'
+      - name: 'compute_packet_mirroring_update_start'
+        config_path: 'templates/terraform/samples/services/compute/compute_packet_mirroring_full.tf.tmpl'
 parameters:
 properties:
   - name: 'name'

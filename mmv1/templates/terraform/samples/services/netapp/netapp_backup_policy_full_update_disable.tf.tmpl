@@ -1,0 +1,8 @@
+resource "google_netapp_backup_policy" "{{$.PrimaryResourceId}}" {
+  name                 = "{{index $.ResourceIdVars "backup_policy_full_name"}}"
+  location             = "us-east4"
+  daily_backup_limit   = 2
+  weekly_backup_limit  = 1
+  monthly_backup_limit = 1
+  enabled              = false
+}

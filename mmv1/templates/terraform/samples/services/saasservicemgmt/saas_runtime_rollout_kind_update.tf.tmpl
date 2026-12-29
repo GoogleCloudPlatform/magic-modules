@@ -1,0 +1,33 @@
+resource "google_saas_runtime_saas" "example_saas" {
+  saas_id  = "{{index $.ResourceIdVars "example_saas"}}"
+  location = "global"
+
+  locations {
+    name = "us-central1"
+  }
+}
+
+resource "google_saas_runtime_unit_kind" "example_unitkind" {
+  location     = "global"
+  unit_kind_id = "{{index $.ResourceIdVars "example_unitkind"}}"
+  saas         = google_saas_runtime_saas.example_saas.id
+}
+
+resource "google_saas_runtime_rollout_kind" "{{$.PrimaryResourceId}}" {
+  location          = "global"
+  rollout_kind_id   = "{{index $.ResourceIdVars "example_rolloutkind"}}"
+  unit_kind         = google_saas_runtime_unit_kind.example_unitkind.id
+
+  rollout_orchestration_strategy = "Google.Cloud.Simple.AllAtOnce"
+  error_budget {
+    allowed_percentage = 10
+  }
+  unit_filter = "unit.labels['key2'] == 'value2'"
+  update_unit_kind_strategy = "UPDATE_UNIT_KIND_STRATEGY_NEVER"
+  labels = {
+    updated = "true"
+  }
+  annotations = {
+    "annotation-one": "bar"
+  }
+}

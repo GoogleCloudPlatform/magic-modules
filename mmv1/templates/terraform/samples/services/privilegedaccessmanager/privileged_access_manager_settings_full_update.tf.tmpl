@@ -1,0 +1,45 @@
+resource "google_folder" "folder" {
+  provider            = google-beta
+  display_name        = "{{index $.ResourceIdVars "folder_name"}}"
+  parent              = "organizations/{{index $.TestEnvVars "org_id"}}"
+  deletion_protection = false
+}
+
+resource "time_sleep" "wait_120s" {
+  depends_on      = [google_folder.folder]
+  create_duration = "120s"
+}
+
+resource "google_privileged_access_manager_settings" "{{$.PrimaryResourceId}}" {
+  provider = google-beta
+  location = "global"
+  parent   = "folders/${google_folder.folder.folder_id}"
+  service_account_approver_settings {
+    enabled = false
+  }
+  email_notification_settings {
+    custom_notification_behavior {
+      requester_notifications {
+        entitlement_assigned      = "ENABLED"
+        grant_activated           = "ENABLED"
+        grant_denied              = "DISABLED"
+        grant_expired             = "ENABLED"
+        grant_ended               = "ENABLED"
+        grant_revoked             = "ENABLED"
+        grant_externally_modified = "ENABLED"
+        grant_activation_failed   = "ENABLED"
+      }
+      admin_notifications {
+        grant_activated           = "DISABLED"
+        grant_ended               = "DISABLED"
+        grant_externally_modified = "DISABLED"
+        grant_activation_failed   = "ENABLED"
+      }
+      approver_notifications {
+        pending_approval = "DISABLED"
+      }
+    }
+  }
+
+  depends_on = [time_sleep.wait_120s]
+}

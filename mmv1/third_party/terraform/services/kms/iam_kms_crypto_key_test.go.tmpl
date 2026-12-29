@@ -662,6 +662,9 @@ resource "google_kms_crypto_key_iam_policy" "foo" {
 
 data "google_kms_crypto_key_iam_policy" "foo" {
   crypto_key_id = google_kms_crypto_key.crypto_key.id
+  depends_on = [
+    google_kms_crypto_key_iam_policy.foo
+  ]
 }
 `, projectId, orgId, billingAccount, account, keyRingName, cryptoKeyName, roleId)
 }

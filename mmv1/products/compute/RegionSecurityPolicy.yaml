@@ -14,6 +14,8 @@
 ---
 name: 'RegionSecurityPolicy'
 api_resource_type_kind: SecurityPolicy
+api_variant_patterns:
+  - 'projects/{project}/regions/{region}/securityPolicies/{securityPolicy}'
 description: |
   Represents a Region Cloud Armor Security Policy resource.
 references:
@@ -53,6 +55,7 @@ sweeper:
     - region: "us-west1"
     - region: "asia-southeast1"
     - region: "europe-west1"
+    - region: "europe-west4"
     - region: "southamerica-west1"
     - region: "southamerica-east1"
     - region: "us-central1"

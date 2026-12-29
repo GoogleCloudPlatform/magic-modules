@@ -59,6 +59,25 @@ samples:
           deployment_group_id: example-dg
           endpoint_group_id: example-eg
           endpoint_group_association_id: example-ega
+  - name: network_security_intercept_endpoint_group_association_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      producer_network_name: example-prod-network
+      consumer_network_name: example-cons-network
+      deployment_group_id: example-dg
+      endpoint_group_id: example-eg
+      association_id: example-ega
+    steps:
+      - name: network_security_intercept_endpoint_group_association_update
+        vars:
+          label_foo: bar
+      - name: network_security_intercept_endpoint_group_association_update
+        vars:
+          label_foo: goo
+        ignore_read_extra:
+          # update_time can refresh asynchronously after PATCH before import.
+          - update_time
 parameters:
   - name: location
     type: String

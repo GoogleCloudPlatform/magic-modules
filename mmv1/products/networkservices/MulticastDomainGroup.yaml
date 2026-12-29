@@ -57,6 +57,14 @@ samples:
           network_name: test-mdg-network
           domain_a_name: test-mdg-domain-a
           domain_b_name: test-mdg-domain-b
+  - name: network_services_multicast_domain_group_update
+    primary_resource_id: mdg_test
+    exclude_basic_doc: true
+    resource_id_vars:
+      domain_group_name: test-mdg-resource
+    steps:
+      - name: network_services_multicast_domain_group_update_start
+      - name: network_services_multicast_domain_group_update
 parameters:
   - name: location
     type: String

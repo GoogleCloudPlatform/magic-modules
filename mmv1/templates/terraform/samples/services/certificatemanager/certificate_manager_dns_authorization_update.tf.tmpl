@@ -1,0 +1,8 @@
+resource "google_certificate_manager_dns_authorization" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "dns_auth"}}"
+  description = "The default dnss2"
+	labels = {
+		a = "b"
+	}
+  domain      = "{{index $.ResourceIdVars "suffix"}}.hashicorptest.com"
+}

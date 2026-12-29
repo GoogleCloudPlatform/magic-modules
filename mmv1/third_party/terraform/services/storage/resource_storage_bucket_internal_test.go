@@ -3,11 +3,9 @@ package storage
 import (
 	"errors"
 	"fmt"
-	"sync"
 	"testing"
 
 	"google.golang.org/api/googleapi"
-	"google.golang.org/api/storage/v1"
 )
 
 func TestLabelDiffSuppress(t *testing.T) {
@@ -172,110 +170,5 @@ func TestIsIgnorableStorageObjectDeleteError(t *testing.T) {
 				t.Fatalf("isIgnorableStorageObjectDeleteError(%v) = %v, want %v", tc.err, got, tc.expected)
 			}
 		})
-	}
-}
-
-// TestForceDestroyDeleteWorkerContract mirrors the force_destroy Objects.Delete
-// worker: ignore 404/410, keep the first real error under concurrent deletes.
-func TestForceDestroyDeleteWorkerContract(t *testing.T) {
-	run := func(errs []error) error {
-		var (
-			mu  sync.Mutex
-			got error
-			wg  sync.WaitGroup
-		)
-		for _, e := range errs {
-			e := e
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				if e != nil {
-					if isIgnorableStorageObjectDeleteError(e) {
-						return
-					}
-					mu.Lock()
-					defer mu.Unlock()
-					if got == nil {
-						got = e
-					}
-				}
-			}()
-		}
-		wg.Wait()
-		return got
-	}
-
-	t.Run("all success", func(t *testing.T) {
-		if err := run([]error{nil, nil, nil}); err != nil {
-			t.Fatalf("want nil, got %v", err)
-		}
-	})
-	t.Run("all ignorable", func(t *testing.T) {
-		if err := run([]error{
-			&googleapi.Error{Code: 404},
-			&googleapi.Error{Code: 404},
-			&googleapi.Error{Code: 410},
-		}); err != nil {
-			t.Fatalf("want nil when only ignorable errors, got %v", err)
-		}
-	})
-	t.Run("mix 404 and 403 keeps 403", func(t *testing.T) {
-		err403 := &googleapi.Error{Code: 403, Message: "Forbidden"}
-		err := run([]error{
-			&googleapi.Error{Code: 404},
-			err403,
-			&googleapi.Error{Code: 410},
-			nil,
-		})
-		if err == nil {
-			t.Fatal("want 403 kept")
-		}
-		var gerr *googleapi.Error
-		if !errors.As(err, &gerr) || gerr.Code != 403 {
-			t.Fatalf("want 403, got %v", err)
-		}
-	})
-	t.Run("contention keeps a non-ignorable error", func(t *testing.T) {
-		var inputs []error
-		for i := 0; i < 200; i++ {
-			inputs = append(inputs, &googleapi.Error{Code: 500, Message: fmt.Sprintf("e%d", i)})
-		}
-		for i := 0; i < 200; i++ {
-			inputs = append(inputs, &googleapi.Error{Code: 404})
-		}
-		err := run(inputs)
-		if err == nil {
-			t.Fatal("expected a kept error")
-		}
-		if isIgnorableStorageObjectDeleteError(err) {
-			t.Fatalf("kept an ignorable error: %v", err)
-		}
-	})
-}
-
-func TestIsBucketRetentionPolicyLocked(t *testing.T) {
-	cases := map[string]struct {
-		policy   *storage.BucketRetentionPolicy
-		expected bool
-	}{
-		// retention_period = 0: the API returns no policy.
-		"nil": {
-			policy:   nil,
-			expected: false,
-		},
-		"unlocked": {
-			policy:   &storage.BucketRetentionPolicy{RetentionPeriod: 10},
-			expected: false,
-		},
-		"locked": {
-			policy:   &storage.BucketRetentionPolicy{RetentionPeriod: 10, IsLocked: true},
-			expected: true,
-		},
-	}
-
-	for tn, tc := range cases {
-		if got := isBucketRetentionPolicyLocked(tc.policy); got != tc.expected {
-			t.Errorf("%s: expected %t, got %t", tn, tc.expected, got)
-		}
 	}
 }

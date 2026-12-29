@@ -50,11 +50,6 @@ async:
   include_project: true
 autogen_async: true
 include_in_tgc_next: true
-tgc_tests:
-  - name: 'TestAccNetworkSecurityFirewallEndpoints_endpointSettings'
-    skip: 'Multi-step update test fails due to CAI asset propagation lag between steps'
-  - name: 'TestAccNetworkSecurityFirewallEndpoints_wildfireSettings'
-    skip: 'Multi-step update test fails due to CAI asset propagation lag between steps'
 custom_code:
 sweeper:
   dependencies:
@@ -86,6 +81,77 @@ samples:
           resource_name: my-firewall-endpoint
         test_env_vars:
           project: PROJECT_NAME
+  - name: network_security_firewall_endpoint_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: my-firewall-endpoint
+    test_env_vars:
+      org_id: ORG_ID
+      project: PROJECT_NAME
+    steps:
+      - name: network_security_firewall_endpoint_update
+        vars:
+          label_foo: bar
+      - name: network_security_firewall_endpoint_update
+        vars:
+          label_foo: bar-updated
+  - name: network_security_firewall_endpoint_enable_jumbo_frames
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: my-firewall-endpoint
+    test_env_vars:
+      org_id: ORG_ID
+      project: PROJECT_NAME
+  - name: network_security_firewall_endpoint_endpoint_settings
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    tgc_skip_test: Multi-step update test fails due to CAI asset propagation lag between steps
+    resource_id_vars:
+      resource_name: my-firewall-endpoint
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: network_security_firewall_endpoint_endpoint_settings
+        vars:
+          content_cloud_region: US_CENTRAL
+          http_partial_response_blocked: true
+      - name: network_security_firewall_endpoint_endpoint_settings
+        vars:
+          content_cloud_region: CANADA
+          http_partial_response_blocked: false
+  - name: network_security_firewall_endpoint_wildfire_settings
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    tgc_skip_test: Multi-step update test fails due to CAI asset propagation lag between steps
+    resource_id_vars:
+      resource_name: my-firewall-endpoint
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: network_security_firewall_endpoint_wildfire_settings_unset
+      - name: network_security_firewall_endpoint_wildfire_settings
+        vars:
+          enabled: true
+          wildfire_region: UNITED_STATES
+          lookup_duration: 1s
+          lookup_timeout_action: ALLOW
+          max_analysis_duration: 30s
+          inline_timeout_action: ALLOW
+          logging_disabled: true
+          label_foo: bar
+      - name: network_security_firewall_endpoint_wildfire_settings
+        vars:
+          enabled: false
+          wildfire_region: CANADA
+          lookup_duration: 0.5s
+          lookup_timeout_action: DENY
+          max_analysis_duration: 60.5s
+          inline_timeout_action: DENY
+          logging_disabled: false
+          label_foo: bar-updated
+      - name: network_security_firewall_endpoint_wildfire_settings_unset
 parameters:
   - name: name
     type: String

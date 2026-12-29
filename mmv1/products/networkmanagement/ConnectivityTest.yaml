@@ -76,6 +76,12 @@ samples:
           source_fqdn: null
           source_redis_instance: null
           source_redis_cluster: null
+          dest_app_engine_version_uri: apps/test-project/services/default/versions/name
+          dest_cloud_function_uri: projects/test-project/locations/us-central1/functions/name
+          dest_cloud_run_revision_uri: projects/test-project/locations/us-central1/revisions/name
+          dest_cloud_run_job: projects/test-project/locations/us-central1/jobs/name
+          dest_datastream_private_connection: projects/test-project/locations/us-central1/privateConnections/name
+          dest_dms_private_connection: projects/test-project/locations/us-central1/privateConnections/name
       - name: network_management_connectivity_test_endpoints_update
         vars:
           source_cloud_run_job: projects/test-project/locations/us-central1/jobs/name-updated
@@ -86,6 +92,12 @@ samples:
           source_fqdn: name.us-central1.gke.goog
           source_redis_instance: projects/test-project/locations/us-central1/instances/name
           source_redis_cluster: projects/test-project/locations/us-central1/clusters/name
+          dest_app_engine_version_uri: apps/test-project/services/default/versions/name-updated
+          dest_cloud_function_uri: projects/test-project/locations/us-central1/functions/name-updated
+          dest_cloud_run_revision_uri: projects/test-project/locations/us-central1/revisions/name-updated
+          dest_cloud_run_job: projects/test-project/locations/us-central1/jobs/name-updated
+          dest_datastream_private_connection: projects/test-project/locations/us-central1/privateConnections/name-updated
+          dest_dms_private_connection: projects/test-project/locations/us-central1/privateConnections/name-updated
       - name: network_management_connectivity_test_endpoints_update_dest_only
         vars:
           source_cloud_run_job: null
@@ -96,7 +108,14 @@ samples:
           source_fqdn: name-updated.us-central1.gke.goog
           source_redis_instance: projects/test-project/locations/us-central1/instances/name-updated
           source_redis_cluster: projects/test-project/locations/us-central1/clusters/name-updated
+          dest_app_engine_version_uri: apps/test-project/services/default/versions/name-updated
+          dest_cloud_function_uri: projects/test-project/locations/us-central1/functions/name-updated
+          dest_cloud_run_revision_uri: projects/test-project/locations/us-central1/revisions/name-updated
+          dest_cloud_run_job: projects/test-project/locations/us-central1/jobs/name-updated
+          dest_datastream_private_connection: projects/test-project/locations/us-central1/privateConnections/name-updated
+          dest_dms_private_connection: projects/test-project/locations/us-central1/privateConnections/name-updated
       - name: network_management_connectivity_test_endpoints_unset
+        config_path: templates/terraform/samples/services/networkmanagement/network_management_connectivity_test_endpoints_unset.tf.tmpl
         vars:
           source_cloud_run_job: null
           source_datastream_private_connection: null
@@ -112,6 +131,19 @@ samples:
       - name: network_management_connectivity_test_gke_pod
         resource_id_vars:
           primary_resource_name: conn-test-pod
+  - name: network_management_connectivity_test_update
+    primary_resource_id: conn-test
+    exclude_basic_doc: true
+    resource_id_vars:
+      addr: "addr"
+      connet: "connet"
+      connnet: "connnet"
+      conntest: "conntest"
+      src_vm: "src-vm"
+      vm_dest: "vm-dest"
+    steps:
+      - name: network_management_connectivity_test_update_basic
+      - name: network_management_connectivity_test_update
 properties:
   - name: name
     type: String
@@ -323,6 +355,12 @@ properties:
       - destination.cloudSqlInstance
       - destination.redisInstance
       - destination.redisCluster
+      - destination.dmsPrivateConnection
+      - destination.datastreamPrivateConnection
+      - destination.cloudFunction
+      - destination.appEngineVersion
+      - destination.cloudRunRevision
+      - destination.cloudRunJob
       - destination.network
       - destination.projectId
     properties:
@@ -342,6 +380,25 @@ properties:
         description: |-
           Forwarding rule URI. Forwarding rules are frontends for load balancers,
           PSC endpoints, and Protocol Forwarding.
+      - name: forwardingRuleTarget
+        type: String
+        output: true
+        description: |-
+          Specifies the type of the target of the forwarding rule.
+          Possible values: `INSTANCE`, `LOAD_BALANCER`, `VPN_GATEWAY`, `PSC`.
+          See the [API documentation](https://cloud.google.com/network-intelligence-center/docs/connectivity-tests/reference/networkmanagement/rest/v1/projects.locations.global.connectivityTests#ForwardingRuleTarget) for details.
+      - name: loadBalancerId
+        type: String
+        output: true
+        description: |-
+          ID of the load balancer the forwarding rule points to. Empty for forwarding
+          rules not related to load balancers.
+      - name: loadBalancerType
+        type: String
+        output: true
+        description: |-
+          Type of the load balancer the forwarding rule points to.
+          See the [API documentation](https://cloud.google.com/network-intelligence-center/docs/connectivity-tests/reference/networkmanagement/rest/v1/projects.locations.global.connectivityTests#LoadBalancerType) for possible values.
       - name: gkeMasterCluster
         type: String
         description: A cluster URI for Google Kubernetes Engine cluster control plane.
@@ -385,6 +442,60 @@ properties:
           - GCP_NETWORK
           - NON_GCP_NETWORK
           - INTERNET
+      - name: dmsPrivateConnection
+        type: String
+        description: |-
+          A [Database Migration Service private connection](https://cloud.google.com/database-migration/docs/reference/rest/v1/projects.locations.privateConnections)
+          name. Format:
+          `projects/{project}/locations/{location}/privateConnections/{private_connection}`
+      - name: datastreamPrivateConnection
+        type: String
+        description: |-
+          A [Datastream private connection](https://cloud.google.com/datastream/docs/reference/rest/v1/projects.locations.privateConnections)
+          name. Format:
+          `projects/{project}/locations/{location}/privateConnections/{private_connection}`
+      - name: cloudFunction
+        type: NestedObject
+        description: A [Cloud Run function (1st gen)](https://cloud.google.com/functions). Applicable only to source endpoint.
+        properties:
+          - name: uri
+            type: String
+            description: A [Cloud Run function (1st gen)](https://cloud.google.com/functions) name.
+      - name: appEngineVersion
+        type: NestedObject
+        description: |-
+          An [App Engine](https://cloud.google.com/appengine) [service version](https://cloud.google.com/appengine/docs/admin-api/reference/rest/v1/apps.services.versions).
+          Applicable only to source endpoint.
+        properties:
+          - name: uri
+            type: String
+            description: |-
+              An [App Engine](https://cloud.google.com/appengine) [service version](https://cloud.google.com/appengine/docs/admin-api/reference/rest/v1/apps.services.versions) name.
+      - name: cloudRunRevision
+        type: NestedObject
+        description: |-
+          A [Cloud Run](https://cloud.google.com/run) [revision](https://cloud.google.com/run/docs/reference/rest/v1/namespaces.revisions/get).
+          Applicable to source endpoints for Cloud Run service and worker pool
+          revisions, and to destination endpoints for Cloud Run worker pool
+          revisions.
+        properties:
+          - name: uri
+            type: String
+            description: |-
+              A [Cloud Run](https://cloud.google.com/run) [revision](https://cloud.google.com/run/docs/reference/rest/v1/namespaces.revisions/get) URI.
+              Format: `projects/{project}/locations/{location}/revisions/{revision}`
+          - name: serviceUri
+            type: String
+            output: true
+            description: |-
+              The URI of the Cloud Run service that the revision belongs to. Format:
+              `projects/{project}/locations/{location}/services/{service}`.
+      - name: cloudRunJob
+        type: String
+        description: |-
+          A [Cloud Run](https://cloud.google.com/run) [job](https://cloud.google.com/run/docs/reference/rest/v2/projects.locations.jobs#Job)
+          URI. Applicable only to source endpoint. Format:
+          `projects/{project}/locations/{location}/jobs/{job}`
   - name: protocol
     type: String
     default_value: TCP

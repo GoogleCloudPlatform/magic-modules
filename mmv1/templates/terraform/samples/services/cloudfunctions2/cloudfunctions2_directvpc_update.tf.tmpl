@@ -1,0 +1,44 @@
+locals {
+  project = "{{index $.TestEnvVars "project"}}"
+}
+
+resource "google_storage_bucket" "bucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}-${local.project}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_object" "object" {
+  name   = "function-source.zip"
+  bucket = google_storage_bucket.bucket.name
+  source = "../../test-fixtures/function-source.zip"
+}
+
+resource "google_cloudfunctions2_function" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "function"}}"
+  location    = "us-central1"
+  description = "a new function"
+
+  build_config {
+    runtime     = "nodejs24"
+    entry_point = "helloHttp"
+    source {
+      storage_source {
+        bucket = google_storage_bucket.bucket.name
+        object = google_storage_bucket_object.object.name
+      }
+    }
+  }
+
+  service_config {
+    max_instance_count = 1
+    available_memory   = "256M"
+    timeout_seconds    = 60
+    direct_vpc_network_interface {
+      network    = "default"
+      subnetwork = "default"
+      tags       = ["{{index $.Vars "tag1"}}", "{{index $.Vars "tag2"}}"]
+    }
+    direct_vpc_egress = "{{index $.Vars "direct_vpc_egress"}}"
+  }
+}

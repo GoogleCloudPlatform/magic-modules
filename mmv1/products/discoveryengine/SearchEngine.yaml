@@ -69,6 +69,21 @@ samples:
         resource_id_vars:
           engine_id: example-engine-id
           data_store_id: example-datastore-id
+  - name: discoveryengine_searchengine_basic_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      example2_datastore: "example2-datastore"
+      example_datastore: "example-datastore"
+      example_engine_id: "example-engine-id"
+    # The API may return data_store_ids in a different order than configured on import.
+    ignore_read_extra:
+      - data_store_ids
+    steps:
+      - name: discoveryengine_searchengine_basic_update_basic
+      - name: discoveryengine_searchengine_basic_update_step2
+      - name: discoveryengine_searchengine_basic_update_step3
+      - name: discoveryengine_searchengine_basic_update
 parameters:
   - name: engineId
     type: String

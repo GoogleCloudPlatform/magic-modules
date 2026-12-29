@@ -1,0 +1,41 @@
+resource "google_compute_region_health_aggregation_policy" "hap" {
+  name        = "{{index $.ResourceIdVars "hap_name"}}"
+  description = "health aggregation policy for health source"
+  region      = "us-central1"
+}
+
+resource "google_compute_health_check" "default" {
+  name = "{{index $.ResourceIdVars "hc_name"}}"
+  http_health_check {
+    port = 80
+  }
+}
+
+resource "google_compute_region_backend_service" "default" {
+  name                  = "{{index $.ResourceIdVars "bs_name"}}"
+  region                = "us-central1"
+  health_checks         = [google_compute_health_check.default.id]
+  load_balancing_scheme = "INTERNAL"
+}
+
+resource "google_compute_region_health_aggregation_policy" "hap2" {
+  name        = "{{index $.ResourceIdVars "hap2_name"}}"
+  description = "health aggregation policy for health source 2"
+  region      = "us-central1"
+}
+
+resource "google_compute_region_backend_service" "default2" {
+  name                  = "{{index $.ResourceIdVars "bs2_name"}}"
+  region                = "us-central1"
+  health_checks         = [google_compute_health_check.default.id]
+  load_balancing_scheme = "INTERNAL"
+}
+
+resource "google_compute_region_health_source" "{{$.PrimaryResourceId}}" {
+  name                      = "{{index $.ResourceIdVars "health_source_name"}}"
+  description               = "Updated description"
+  region                    = "us-central1"
+  source_type               = "BACKEND_SERVICE"
+  sources                   = [google_compute_region_backend_service.default2.id]
+  health_aggregation_policy = google_compute_region_health_aggregation_policy.hap2.id
+}

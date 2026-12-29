@@ -55,6 +55,15 @@ samples:
         resource_id_vars:
           name: my-nodepool
           cluster: my-cluster
+  - name: gkeonprem_vmware_node_pool_update
+    primary_resource_id: nodepool
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: nodepool-
+      cluster: cluster-
+    steps:
+      - name: gkeonprem_vmware_node_pool_update_start
+      - name: gkeonprem_vmware_node_pool_update
 parameters:
   - name: name
     type: String

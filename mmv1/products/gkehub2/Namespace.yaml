@@ -51,6 +51,16 @@ samples:
       - name: gkehub_namespace_basic
         ignore_read_extra:
           - scope
+  - name: gkehub_namespace_update
+    primary_resource_id: namespace
+    exclude_basic_doc: true
+    ignore_read_extra:
+      # The API returns scope with the project number while config uses the project
+      # ID (see ProjectNumberDiffSuppress), so the imported value differs.
+      - scope
+    steps:
+      - name: gkehub_namespace_update_basic
+      - name: gkehub_namespace_update
 parameters:
   - name: scope_id
     type: String

@@ -77,19 +77,26 @@ samples:
           - build_config.0.source.0.storage_source.0.bucket
   - name: cloudfunctions2_full
     primary_resource_id: function
+    resource_id_vars:
+      bucket_name: gcf-source
+      service_account: gcf-sa
+      topic: functions2-topic
+      function: gcf-function
+      channel_1: gcf-channel-1
+      channel_2: gcf-channel-2
+    test_env_vars:
+      project: PROJECT_NAME
+    # ignore these fields during import step
+    ignore_read_extra:
+      - build_config.0.source.0.storage_source.0.object
+      - build_config.0.source.0.storage_source.0.bucket
+      # generation is populated by the API from the resolved storage object and is not set in config
+      - build_config.0.source.0.storage_source.0.generation
     steps:
       - name: cloudfunctions2_full
-        resource_id_vars:
-          bucket_name: gcf-source
-          service_account: gcf-sa
-          topic: functions2-topic
-          function: gcf-function
-        test_env_vars:
-          project: PROJECT_NAME
-        # ignore these fields during import step
-        ignore_read_extra:
-          - build_config.0.source.0.storage_source.0.object
-          - build_config.0.source.0.storage_source.0.bucket
+      - name: cloudfunctions2_full_channel_set
+      - name: cloudfunctions2_full_channel_update
+      - name: cloudfunctions2_full
   - name: cloudfunctions2_scheduler_auth
     primary_resource_id: function
     exclude_test: true
@@ -313,6 +320,45 @@ samples:
         ignore_read_extra:
           - build_config.0.source.0.storage_source.0.object
           - build_config.0.source.0.storage_source.0.bucket
+  - name: cloudfunctions2_abiu_update
+    primary_resource_id: terraform-test2
+    exclude_basic_doc: true
+    resource_id_vars:
+      bucket_name: cloudfunctions2-function-bucket
+      function_name: test-function
+    ignore_read_extra:
+      # API rewrites storage_source bucket, object, and generation to the internal staging source on read
+      - build_config.0.source.0.storage_source.0.object
+      - build_config.0.source.0.storage_source.0.generation
+      - build_config.0.source.0.storage_source.0.bucket
+    steps:
+      - name: cloudfunctions2_abiu_basic
+      - name: cloudfunctions2_abiu_on_deploy
+      - name: cloudfunctions2_abiu_none
+  - name: cloudfunctions2_directvpc_update
+    primary_resource_id: function
+    exclude_basic_doc: true
+    resource_id_vars:
+      bucket_name: gcf-source
+      function: function-v2
+    test_env_vars:
+      project: PROJECT_NAME
+    ignore_read_extra:
+      # API rewrites storage_source bucket and object to the internal staging source on read
+      - build_config.0.source.0.storage_source.0.bucket
+      - build_config.0.source.0.storage_source.0.object
+    steps:
+      - vars:
+          tag1: tag1
+          tag2: tag2
+          direct_vpc_egress: VPC_EGRESS_ALL_TRAFFIC
+      - vars:
+          tag1: tag3
+          tag2: tag4
+          direct_vpc_egress: VPC_EGRESS_PRIVATE_RANGES_ONLY
+        ignore_read_extra:
+          # API rewrites storage_source generation to the internal staging source after update
+          - build_config.0.source.0.storage_source.0.generation
 parameters:
   - name: location
     type: String
@@ -424,6 +470,79 @@ properties:
                 description: |
                   Only trigger a build if the revision regex does
                   NOT match the revision regex.
+      - name: sourceProvenance
+        type: NestedObject
+        description: |
+          A permanent fixed identifier for source.
+        output: true
+        properties:
+          - name: resolvedStorageSource
+            type: NestedObject
+            description: |
+              A copy of the build's `source.storage_source`, if exists, with any
+              generations resolved.
+            output: true
+            properties:
+              - name: bucket
+                type: String
+                description: Google Cloud Storage bucket containing the source.
+                output: true
+              - name: object
+                type: String
+                description: Google Cloud Storage object containing the source.
+                output: true
+              - name: generation
+                type: Integer
+                description: |
+                  Google Cloud Storage generation for the object. If the generation
+                  is omitted, the latest generation will be used.
+                output: true
+              - name: sourceUploadUrl
+                type: String
+                description: |
+                  When the specified storage bucket is a 1st gen function upload url bucket,
+                  this field should be set as the generated upload url for 1st gen deployment.
+                output: true
+          - name: resolvedRepoSource
+            type: NestedObject
+            description: |
+              A copy of the build's `source.repo_source`, if exists, with any
+              revisions resolved.
+            output: true
+            properties:
+              - name: projectId
+                type: String
+                description: |
+                  ID of the project that owns the Cloud Source Repository. If omitted, the
+                  project ID requesting the build is assumed.
+                output: true
+              - name: repoName
+                type: String
+                description: Name of the Cloud Source Repository.
+                output: true
+              - name: branchName
+                type: String
+                description: Regex matching branches to build.
+                output: true
+              - name: tagName
+                type: String
+                description: Regex matching tags to build.
+                output: true
+              - name: commitSha
+                type: String
+                description: Explicit commit SHA to build.
+                output: true
+              - name: dir
+                type: String
+                description: |
+                  Directory, relative to the source root, in which to run the build.
+                output: true
+          - name: gitUri
+            type: String
+            description: |
+              A copy of the build's `source.git_uri`, if exists, with any commits
+              resolved.
+            output: true
       - name: workerPool
         type: String
         description: Name of the Cloud Build Custom Worker Pool that should be used to build the function.
@@ -642,6 +761,10 @@ properties:
         type: String
         description: |
           The binary authorization policy to be checked when deploying the Cloud Run service.
+      - name: revision
+        type: String
+        description: The name of service revision.
+        output: true
   - name: eventTrigger
     type: NestedObject
     description: |
@@ -714,6 +837,12 @@ properties:
           - RETRY_POLICY_UNSPECIFIED
           - RETRY_POLICY_DO_NOT_RETRY
           - RETRY_POLICY_RETRY
+      - name: channel
+        type: String
+        description: |
+          The name of the channel associated with the trigger in
+          `projects/{project}/locations/{location}/channels/{channel}` format.
+          You must provide a channel to receive events from Eventarc SaaS partners.
   - name: updateTime
     type: String
     description: The last update timestamp of a Cloud Function.

@@ -207,6 +207,94 @@ samples:
           - project
           - etag
           - deletion_policy
+  - name: firestore_database_tags_test
+    primary_resource_id: database
+    exclude_basic_doc: true
+    steps:
+      - name: firestore_database_tags_test
+        config_path: templates/terraform/samples/services/firestore/firestore_database_with_tags.tf.tmpl
+        resource_id_vars:
+          database_id: database-
+          delete_protection_state: DELETE_PROTECTION_DISABLED
+          tag_key_id: tag-key-id
+          tag_value_id: tag-value-id
+        test_env_vars:
+          project_id: PROJECT_NAME
+        test_vars_overrides:
+          delete_protection_state: '"DELETE_PROTECTION_DISABLED"'
+          tag_key_id: envvar.GetTestProjectFromEnv() + "/" + tags.BootstrapSharedTestProjectTagKey(t, "firestore-databases-tagkey", map[string]interface{}{})
+          tag_value_id: tags.BootstrapSharedTestProjectTagValue(t, "firestore-databases-tagvalue", tags.BootstrapSharedTestProjectTagKey(t, "firestore-databases-tagkey", map[string]interface{}{}))
+        ignore_read_extra:
+          # project is omitted in some configs; etag changes on server updates; deletion_policy is client-side only.
+          - project
+          - etag
+          - deletion_policy
+  - name: firestore_database_update_concurrency_mode
+    primary_resource_id: database
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/firestore/firestore_database_update_concurrency_mode.tf.tmpl
+    test_env_vars:
+      project_id: PROJECT_NAME
+    resource_id_vars:
+      database_id: db-
+    test_vars_overrides:
+      # Match original handwritten test naming ("tf-test-" + randomSuffix).
+      database_id: '"tf-test-" + randomSuffix'
+    ignore_read_extra:
+      # etag changes on server updates; project is provider-defaulted and matches existing samples.
+      - etag
+      - project
+    steps:
+      - name: firestore_database_update_concurrency_mode_optimistic
+        vars:
+          concurrency_mode: OPTIMISTIC
+      - name: firestore_database_update_concurrency_mode_pessimistic
+        vars:
+          concurrency_mode: PESSIMISTIC
+  - name: firestore_database_update_pitr_enablement
+    primary_resource_id: database
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/firestore/firestore_database_update_pitr_enablement.tf.tmpl
+    test_env_vars:
+      project_id: PROJECT_NAME
+    resource_id_vars:
+      database_id: db-
+    test_vars_overrides:
+      # Match original handwritten test naming ("tf-test-" + randomSuffix).
+      database_id: '"tf-test-" + randomSuffix'
+    ignore_read_extra:
+      # etag changes on server updates; project is provider-defaulted and matches existing samples.
+      - etag
+      - project
+    steps:
+      - name: firestore_database_update_pitr_enablement_enabled
+        vars:
+          point_in_time_recovery_enablement: POINT_IN_TIME_RECOVERY_ENABLED
+      - name: firestore_database_update_pitr_enablement_disabled
+        vars:
+          point_in_time_recovery_enablement: POINT_IN_TIME_RECOVERY_DISABLED
+  - name: firestore_database_update_delete_protection_state
+    primary_resource_id: database
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/firestore/firestore_database_update_delete_protection_state.tf.tmpl
+    test_env_vars:
+      project_id: PROJECT_NAME
+    resource_id_vars:
+      database_id: db-
+    test_vars_overrides:
+      # Match original handwritten test naming ("tf-test-" + randomSuffix).
+      database_id: '"tf-test-" + randomSuffix'
+    ignore_read_extra:
+      # etag changes on server updates; project is provider-defaulted and matches existing samples.
+      - etag
+      - project
+    steps:
+      - name: firestore_database_update_delete_protection_state_enabled
+        vars:
+          delete_protection_state: DELETE_PROTECTION_ENABLED
+      - name: firestore_database_update_delete_protection_state_disabled
+        vars:
+          delete_protection_state: DELETE_PROTECTION_DISABLED
 parameters:
 properties:
   - name: name

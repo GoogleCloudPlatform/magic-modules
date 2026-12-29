@@ -1,0 +1,34 @@
+resource "google_discovery_engine_data_store" "basic" {
+  location   = "global"
+  data_store_id = "{{index $.ResourceIdVars "data_store_id"}}"
+  display_name = "{{index $.ResourceIdVars "data_store"}}"
+  industry_vertical = "GENERIC"
+  content_config = "NO_CONTENT"
+  solution_types = ["SOLUTION_TYPE_SEARCH"]
+}
+
+resource "google_discovery_engine_search_engine" "basic" {
+  location = google_discovery_engine_data_store.basic.location
+  engine_id = "{{index $.ResourceIdVars "engine_id"}}"
+  collection_id = "default_collection"
+  display_name = "{{index $.ResourceIdVars "engine"}}"
+  industry_vertical = google_discovery_engine_data_store.basic.industry_vertical
+  data_store_ids = [google_discovery_engine_data_store.basic.data_store_id]
+  search_engine_config {
+    search_tier = "SEARCH_TIER_STANDARD"
+    search_add_ons = ["SEARCH_ADD_ON_LLM"]
+  }
+}
+
+resource "google_discovery_engine_control" "{{$.PrimaryResourceId}}" {
+  location = google_discovery_engine_search_engine.basic.location
+	collection_id = google_discovery_engine_search_engine.basic.collection_id
+  engine_id = google_discovery_engine_search_engine.basic.engine_id
+  control_id = "{{index $.ResourceIdVars "control_id"}}"
+  display_name = "{{index $.ResourceIdVars "control"}}"
+  solution_type = "SOLUTION_TYPE_SEARCH"
+  use_cases = ["SEARCH_USE_CASE_SEARCH"]
+  synonyms_action {
+    synonyms = ["test", "experiment"]
+  }
+}

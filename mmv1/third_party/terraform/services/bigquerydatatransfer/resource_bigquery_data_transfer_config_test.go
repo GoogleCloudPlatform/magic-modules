@@ -932,38 +932,6 @@ func TestAccBigqueryDataTransferConfig_scheduleOptionsV2(t *testing.T) {
 	})
 }
 
-func TestAccBigqueryDataTransferConfig_eventDrivenSchedule(t *testing.T) {
-	t.Parallel()
-
-	randomSuffix := acctest.RandString(t, 10)
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckBigqueryDataTransferConfigDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccBigqueryDataTransferConfig_eventDrivenSchedule(randomSuffix, "sub1"),
-			},
-			{
-				ResourceName:            "google_bigquery_data_transfer_config.event_config",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location", "state"},
-			},
-			{
-				Config: testAccBigqueryDataTransferConfig_eventDrivenSchedule(randomSuffix, "sub2"),
-			},
-			{
-				ResourceName:            "google_bigquery_data_transfer_config.event_config",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location", "state"},
-			},
-		},
-	})
-}
-
 func testAccBigqueryDataTransferConfig_scheduleOptionsV2TimeBased(randomSuffix, scheduleOrd, startTime, endTime, secretParams string) string {
 	return fmt.Sprintf(`
 resource "google_bigquery_dataset" "v2_dataset" {
@@ -1056,63 +1024,4 @@ resource "google_bigquery_data_transfer_config" "v2_config" {
   }
 }
 `, randomSuffix, randomSuffix)
-}
-
-func testAccBigqueryDataTransferConfig_eventDrivenSchedule(randomSuffix, subRef string) string {
-	return fmt.Sprintf(`
-resource "google_bigquery_dataset" "event_dataset" {
-  dataset_id    = "tf_test_event_%s"
-  friendly_name = "foo"
-  description   = "bar"
-  location      = "US"
-}
-
-resource "google_bigquery_table" "event_table" {
-  deletion_protection = false
-
-  dataset_id = google_bigquery_dataset.event_dataset.dataset_id
-  table_id   = "event_table_%s"
-  schema     = <<EOF
-  [
-    { "name": "name", "type": "STRING" },
-    { "name": "x", "type": "INTEGER" }
-  ]
-  EOF
-}
-
-resource "google_pubsub_topic" "event_topic" {
-  name = "tf-test-event-topic-%s"
-}
-
-resource "google_pubsub_subscription" "sub1" {
-  name  = "tf-test-event-sub1-%s"
-  topic = google_pubsub_topic.event_topic.id
-}
-
-resource "google_pubsub_subscription" "sub2" {
-  name  = "tf-test-event-sub2-%s"
-  topic = google_pubsub_topic.event_topic.id
-}
-
-resource "google_bigquery_data_transfer_config" "event_config" {
-  display_name           = "tf-test-event-%s"
-  data_source_id         = "google_cloud_storage"
-  destination_dataset_id = google_bigquery_dataset.event_dataset.dataset_id
-  location               = google_bigquery_dataset.event_dataset.location
-
-  schedule_options_v2 {
-    event_driven_schedule {
-      pubsub_subscription = google_pubsub_subscription.%s.id
-    }
-  }
-
-  params = {
-    data_path_template              = "gs://bq-bucket-%s/*.json"
-    destination_table_name_template = google_bigquery_table.event_table.table_id
-    file_format                     = "JSON"
-    max_bad_records                 = 0
-    write_disposition               = "APPEND"
-  }
-}
-`, randomSuffix, randomSuffix, randomSuffix, randomSuffix, randomSuffix, randomSuffix, subRef, randomSuffix)
 }

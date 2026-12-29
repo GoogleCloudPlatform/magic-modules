@@ -1,0 +1,23 @@
+resource "google_clouddeploy_custom_target_type" "{{$.PrimaryResourceId}}" {
+  location    = "us-central1"
+  name        = "{{index $.ResourceIdVars "custom_target_type_name"}}"
+  description = "My custom target type updated"
+  tasks {
+    render {
+      container {
+        image   = "gcr.io/my-project/my-render-image"
+        command = ["/bin/render"]
+        args    = ["--arg1", "val1"]
+        env = {
+          ENV_VAR = "val"
+        }
+      }
+    }
+    deploy {
+      container {
+        image   = "gcr.io/my-project/my-deploy-image"
+        command = ["/bin/deploy"]
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+resource "google_cloudbuildv2_connection" "{{$.PrimaryResourceId}}" {
+  location = "us-west1"
+  name     = "tf-test-connection%{random_suffix}"
+
+  bitbucket_data_center_config {
+    authorizer_credential {
+      user_token_secret_version = "projects/407304063574/secrets/bbdc-api-token/versions/latest"
+    }
+
+    read_authorizer_credential {
+      user_token_secret_version = "projects/407304063574/secrets/bbdc-read-token/versions/latest"
+    }
+
+    webhook_secret_secret_version = "projects/407304063574/secrets/bbdc-webhook-secret/versions/latest"
+    host_uri                      = "https://bitbucket-us-central.gcb-test.com"
+  }
+
+  project     = "{{index $.TestEnvVars "project_name"}}"
+  annotations = {}
+}

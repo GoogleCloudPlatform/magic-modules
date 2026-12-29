@@ -85,6 +85,21 @@ samples:
           feature_group_name: example_feature_group
         vars:
           point_of_contact: null
+  - name: vertex_ai_feature_group_feature_update
+    primary_resource_id: feature_group_feature
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: example_feature
+      feature_group_name: example_feature_group
+      job_id: job_load
+      version_v1: example_feature_v1
+      version_v2: example_feature_v2
+    test_vars_overrides:
+      version_v1: '"tf_test_example_feature_v1_" + randomSuffix'
+      version_v2: '"tf_test_example_feature_v2_" + randomSuffix'
+    steps:
+      - name: vertex_ai_feature_group_feature_update_initial
+      - name: vertex_ai_feature_group_feature_update
 parameters:
   - name: featureGroup
     type: String

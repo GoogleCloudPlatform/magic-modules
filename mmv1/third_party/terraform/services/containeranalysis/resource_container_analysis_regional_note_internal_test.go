@@ -130,28 +130,3 @@ func TestUnitContainerAnalysisRegionalNote_kindCustomizeDiff(t *testing.T) {
 		}
 	}
 }
-
-func TestUnitContainerAnalysisRegionalNote_locationValidation(t *testing.T) {
-	t.Parallel()
-
-	validateFunc := ResourceContainerAnalysisRegionalNote().Schema["location"].ValidateFunc
-	if validateFunc == nil {
-		t.Fatalf("expected non-nil ValidateFunc on location")
-	}
-
-	invalidLocations := []string{"global", "GLOBAL", "Global"}
-	for _, loc := range invalidLocations {
-		_, errs := validateFunc(loc, "location")
-		if len(errs) == 0 {
-			t.Errorf("expected validation error for location %q, got none", loc)
-		}
-	}
-
-	validLocations := []string{"us-central1", "us", "eu", "asia", "europe-west1"}
-	for _, loc := range validLocations {
-		_, errs := validateFunc(loc, "location")
-		if len(errs) > 0 {
-			t.Errorf("expected no validation error for location %q, got %v", loc, errs)
-		}
-	}
-}

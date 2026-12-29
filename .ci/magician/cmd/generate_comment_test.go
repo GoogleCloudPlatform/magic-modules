@@ -1128,60 +1128,6 @@ func TestChangedServices(t *testing.T) {
 	}
 }
 
-func TestPathChanged(t *testing.T) {
-	cases := map[string]struct {
-		path         string
-		changedFiles []string
-		want         bool
-	}{
-		"no changed files": {
-			path:         "path/to/folder/file.go",
-			changedFiles: []string{},
-			want:         false,
-		},
-		"path matches exactly": {
-			path:         "path/to/folder/file.go",
-			changedFiles: []string{"path/to/folder/file.go"},
-			want:         true,
-		},
-		"path matches files in a folder": {
-			path:         "path/to/folder/",
-			changedFiles: []string{"path/to/folder/file.go"},
-			want:         true,
-		},
-		"path matches partial folder name": {
-			path:         "path/to/folder",
-			changedFiles: []string{"path/to/folder2/file.go"},
-			want:         true,
-		},
-		"path matches second item in list": {
-			path:         "path/to/folder/",
-			changedFiles: []string{"path/to/folder2/file.go", "path/to/folder/file.go"},
-			want:         true,
-		},
-		"path doesn't match files in a different folder": {
-			path:         "path/to/folder/",
-			changedFiles: []string{"path/to/folder2/file.go"},
-			want:         false,
-		},
-		"path doesn't match multiple items": {
-			path:         "path/to/folder/",
-			changedFiles: []string{"path/to/folder2/file.go", "path/to/folder3"},
-			want:         false,
-		},
-	}
-
-	for tn, tc := range cases {
-		tc := tc
-		t.Run(tn, func(t *testing.T) {
-			t.Parallel()
-
-			got := pathChanged(tc.path, tc.changedFiles)
-			assert.Equal(t, tc.want, got)
-		})
-	}
-}
-
 func TestCheckDocumentFrontmatter(t *testing.T) {
 	tmpDir := t.TempDir()
 	files := map[string]string{

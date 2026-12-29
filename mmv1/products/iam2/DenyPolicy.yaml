@@ -52,6 +52,35 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+  - name: iam_deny_policy_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      project_id: my-project
+      policy_name: my-deny-policy
+      account_id: deny-account
+    test_vars_overrides:
+      project_id: '"tf-test" + randomSuffix'
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: iam_deny_policy_update
+      - name: iam_deny_policy_update_second
+      - name: iam_deny_policy_update
+  - name: iam_deny_policy_folder_parent
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      policy_name: my-deny-policy
+      folder_name: my-folder
+    test_vars_overrides:
+      folder_name: '"tf-test-" + randomSuffix'
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: iam_deny_policy_folder_parent
+      - name: iam_deny_policy_folder_parent_update
 parameters:
 properties:
   - name: name

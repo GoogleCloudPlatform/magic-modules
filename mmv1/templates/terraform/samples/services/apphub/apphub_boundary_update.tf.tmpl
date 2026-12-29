@@ -1,0 +1,4 @@
+resource "google_apphub_boundary" "{{$.PrimaryResourceId}}" {
+  location = "global"
+  crm_node = "{{index $.Vars "crm_node"}}"
+}

@@ -251,6 +251,43 @@ samples:
           datascan_name: dataquality-template
         test_env_vars:
           project_name: PROJECT_NAME
+  - name: dataplex_datascan_full_quality_update
+    primary_resource_id: full_quality
+    exclude_basic_doc: true
+    resource_id_vars:
+      group_id: group-id
+      entry_id: entry-id
+      dataset_id: dataset_id
+      table_id: table_id
+      datascan_name: dataquality-full
+    test_vars_overrides:
+      group_id: '"tf-test-group-" + randomSuffix'
+      entry_id: '"tf-test-entry-" + randomSuffix'
+      dataset_id: '"tf_test_dataset_id_" + randomSuffix'
+      table_id: '"tf_test_table_id_" + randomSuffix'
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: dataplex_datascan_full_quality_update_initial
+      - name: dataplex_datascan_full_quality_update
+  - name: dataplex_datascan_full_profile_update
+    primary_resource_id: full_profile
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: dataset_id
+      table_id: table_id
+      datascan_name: dataprofile-full-test
+      export_table_id: profile_export
+    test_vars_overrides:
+      dataset_id: '"tf_test_dataset_id_" + randomSuffix'
+      table_id: '"tf_test_table_id_" + randomSuffix'
+      export_table_id: '"profile_export_" + randomSuffix'
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: dataplex_datascan_full_profile_update_initial
+      - name: dataplex_datascan_full_profile_update
+      - name: dataplex_datascan_full_profile_update_lightweight
 parameters:
   - name: location
     type: String

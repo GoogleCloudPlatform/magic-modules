@@ -1,0 +1,11 @@
+resource "google_iam_oauth_client" "{{$.PrimaryResourceId}}" {
+  oauth_client_id       = "{{index $.ResourceIdVars "oauth_client_id"}}"
+  display_name          = "Updated displayName"
+  description           = "Updated description"
+  location              = "global"
+  disabled              = true
+  allowed_grant_types   = ["AUTHORIZATION_CODE_GRANT"]
+  allowed_redirect_uris = ["https://www.update.com"]
+  allowed_scopes        = ["https://www.googleapis.com/auth/cloud-platform", "openid"]
+  client_type           = "CONFIDENTIAL_CLIENT"
+}

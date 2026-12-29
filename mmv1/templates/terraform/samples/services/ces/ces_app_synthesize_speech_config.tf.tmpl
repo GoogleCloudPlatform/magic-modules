@@ -1,0 +1,34 @@
+resource "google_ces_app" "{{$.PrimaryResourceId}}" {
+  app_id       = "{{index $.ResourceIdVars "app_tts"}}"
+  location     = "us"
+  description  = "CES App with updated Gemini TTS model and instruction"
+  display_name = "{{index $.ResourceIdVars "my_app_tts"}}"
+
+  language_settings {
+    default_language_code       = "en-US"
+    supported_language_codes    = ["es-ES"]
+    enable_multilingual_support = true
+    fallback_action             = "escalate"
+  }
+
+  audio_processing_config {
+    synthesize_speech_configs {
+      language_code = "en-US"
+      voice         = "en-US-Standard-A"
+      speaking_rate = 1.05
+      model         = "gemini-3.1-flash-tts-preview"
+      instruction   = "Speak in an updated friendly tone."
+    }
+    synthesize_speech_configs {
+      language_code = "es-ES"
+      voice         = "es-ES-Standard-A"
+      speaking_rate = 1.0
+      model         = "gemini-3.1-flash-tts-preview"
+      instruction   = "Habla con tono amigable."
+    }
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+}

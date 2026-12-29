@@ -13,6 +13,8 @@
 
 ---
 name: InboundSsoAssignment
+api_variant_patterns:
+  - inboundSsoAssignments/{assignment}
 description: |
   Assigns an inbound SSO behavior (SSO off, a SAML SSO profile or an OIDC SSO profile) to a
   Google Group or an Org Unit of a Google enterprise customer.

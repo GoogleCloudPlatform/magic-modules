@@ -1,0 +1,50 @@
+resource "google_cloud_run_v2_worker_pool" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "cloud_run_worker_pool_name"}}"
+  description = "description creating"
+  location = "us-central1"
+  launch_stage = "BETA"
+  annotations = {
+    generated-by = "magic-modules"
+  }
+
+  labels = {
+    label-1 = "value-1"
+  }
+  client = "client-1"
+  client_version = "client-version-1"
+  template {
+    labels = {
+      label-1 = "value-1"
+    }
+    service_account = google_service_account.service_account.email
+    annotations = {
+      generated-by = "magic-modules"
+    }
+    client = "template-client"
+    client_version = "template-client-version"
+    containers {
+      name = "container-1"
+      image = "us-docker.pkg.dev/cloudrun/container/worker-pool"
+      sandbox_launcher = true
+      env {
+        name = "SOURCE"
+        value = "remote"
+      }
+      env {
+        name = "TARGET"
+        value = "home"
+      }
+      resources {
+        limits = {
+          cpu = "4"
+          memory = "2Gi"
+        }
+      }
+    }
+  }
+}
+
+resource "google_service_account" "service_account" {
+  account_id   = "{{index $.ResourceIdVars "account_id"}}"
+  display_name = "Test Service Account"
+}

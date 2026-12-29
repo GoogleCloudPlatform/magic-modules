@@ -75,6 +75,14 @@ samples:
         min_version: beta
         resource_id_vars:
           resource_name: my-grpc-route
+  - name: network_services_grpc_route_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      grpc_route_name: grpc-route-
+    steps:
+      - name: network_services_grpc_route_update_start
+      - name: network_services_grpc_route_update
 parameters:
   - name: name
     type: String

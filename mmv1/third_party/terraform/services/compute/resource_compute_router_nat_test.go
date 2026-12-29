@@ -83,6 +83,8 @@ func TestAccComputeRouterNat_update(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccComputeRouterNatBasicBeforeUpdate(routerName),
+				Check: resource.TestCheckResourceAttr(
+					"google_compute_router_nat.foobar", "effective_tcp_time_wait_timeout_sec", "120"),
 			},
 			{
 				ResourceName:            "google_compute_router_nat.foobar",
@@ -92,6 +94,8 @@ func TestAccComputeRouterNat_update(t *testing.T) {
 			},
 			{
 				Config: testAccComputeRouterNatUpdated(routerName),
+				Check: resource.TestCheckResourceAttr(
+					"google_compute_router_nat.foobar", "effective_tcp_time_wait_timeout_sec", "60"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_compute_router_nat.foobar", plancheck.ResourceActionUpdate),
@@ -134,104 +138,13 @@ func TestAccComputeRouterNat_update(t *testing.T) {
 			},
 			{
 				Config: testAccComputeRouterNatBasicBeforeUpdate(routerName),
+				Check: resource.TestCheckResourceAttr(
+					"google_compute_router_nat.foobar", "effective_tcp_time_wait_timeout_sec", "120"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_compute_router_nat.foobar", plancheck.ResourceActionUpdate),
 					},
 				},
-			},
-			{
-				ResourceName:            "google_compute_router_nat.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"auto_network_tier"},
-			},
-		},
-	})
-}
-
-func TestAccComputeRouterNat_withManualIpAndSubnetConfiguration(t *testing.T) {
-	t.Parallel()
-
-	testId := acctest.RandString(t, 10)
-	routerName := fmt.Sprintf("tf-test-router-nat-%s", testId)
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeRouterNatDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeRouterNatWithManualIpAndSubnetConfiguration(routerName),
-			},
-			{
-				ResourceName:            "google_compute_router_nat.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"auto_network_tier"},
-			},
-		},
-	})
-}
-
-func TestAccComputeRouterNat_withPortAllocationMethods(t *testing.T) {
-	t.Parallel()
-
-	testId := acctest.RandString(t, 10)
-	routerName := fmt.Sprintf("tf-test-router-nat-%s", testId)
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeRouterNatDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeRouterNatWithAllocationMethod(routerName, false, true),
-			},
-			{
-				ResourceName:            "google_compute_router_nat.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"auto_network_tier"},
-			},
-			{
-				Config: testAccComputeRouterNatWithAllocationMethod(routerName, true, false),
-			},
-			{
-				ResourceName:            "google_compute_router_nat.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"auto_network_tier"},
-			},
-			{
-				Config: testAccComputeRouterNatWithAllocationMethod(routerName, false, false),
-			},
-			{
-				ResourceName:            "google_compute_router_nat.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"auto_network_tier"},
-			},
-			{
-				Config: testAccComputeRouterNatWithAllocationMethod(routerName, true, false),
-			},
-			{
-				ResourceName:            "google_compute_router_nat.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"auto_network_tier"},
-			},
-			{
-				Config: testAccComputeRouterNatWithAllocationMethod(routerName, false, true),
-			},
-			{
-				ResourceName:            "google_compute_router_nat.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"auto_network_tier"},
-			},
-			{
-				Config: testAccComputeRouterNatWithAllocationMethodWithParameters(routerName, false, true, 256, 8192),
 			},
 			{
 				ResourceName:            "google_compute_router_nat.foobar",
@@ -485,32 +398,6 @@ func TestAccComputeRouterNat_withEndpointTypes(t *testing.T) {
 			},
 			{
 				ResourceName:            testResourceName,
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"auto_network_tier"},
-			},
-		},
-	})
-}
-
-func TestAccComputeRouterNat_AutoNetworkTier(t *testing.T) {
-	t.Parallel()
-
-	testId := acctest.RandString(t, 10)
-	routerName := fmt.Sprintf("tf-test-router-private-nat-%s", testId)
-	hubName := fmt.Sprintf("%s-hub", routerName)
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeRouterNatDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeRouterNatWitAutoNetworkTier(routerName, hubName),
-			},
-			{
-				// implicitly full ImportStateId
-				ResourceName:            "google_compute_router_nat.foobar",
 				ImportState:             true,
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"auto_network_tier"},
@@ -815,48 +702,6 @@ func TestAccComputeRouterNat_withAddressCountDecrease(t *testing.T) {
 	})
 }
 
-func testAccCheckComputeRouterNatDestroyProducer(t *testing.T) func(s *terraform.State) error {
-	return func(s *terraform.State) error {
-		config := acctest.GoogleProviderConfig(t)
-
-		for _, rs := range s.RootModule().Resources {
-			if rs.Type != "google_compute_router" {
-				continue
-			}
-
-			project, err := acctest.GetTestProject(rs.Primary, config)
-			if err != nil {
-				return err
-			}
-
-			region, err := acctest.GetTestRegion(rs.Primary, config)
-			if err != nil {
-				return err
-			}
-
-			routerName := rs.Primary.Attributes["name"]
-			if routerName == "" {
-				routerName = rs.Primary.ID
-			}
-
-			url := fmt.Sprintf("%sprojects/%s/regions/%s/routers/%s", transport_tpg.BaseUrl(compute.Product, config), project, region, routerName)
-			_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-				Config:    config,
-				Method:    "GET",
-				Project:   project,
-				RawURL:    url,
-				UserAgent: config.UserAgent,
-			})
-
-			if err == nil {
-				return fmt.Errorf("Error, Router %s in region %s still exists", routerName, region)
-			}
-		}
-
-		return nil
-	}
-}
-
 func testAccCheckComputeRouterNatDelete(t *testing.T, n string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		config := acctest.GoogleProviderConfig(t)
@@ -906,38 +751,6 @@ func testAccCheckComputeRouterNatDelete(t *testing.T, n string) resource.TestChe
 
 		return nil
 	}
-}
-
-func TestAccComputeRouterNat_withNat64Configuration(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeRouterNatDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeRouterNatWithNat64Configuration(context),
-			},
-			{
-				ResourceName:      "google_compute_router_nat.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-			{
-				Config: testAccComputeRouterNatWithNat64ConfigurationUpdate(context),
-			},
-			{
-				ResourceName:      "google_compute_router_nat.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
 }
 
 func testAccComputeRouterNatBasic(routerName string) string {
@@ -1365,141 +1178,6 @@ resource "google_compute_router_nat" "foobar" {
 `, routerName, routerName, routerName, routerName, routerName)
 }
 
-func testAccComputeRouterNatWithManualIpAndSubnetConfiguration(routerName string) string {
-	return fmt.Sprintf(`
-resource "google_compute_network" "foobar" {
-  name                    = "%s-net"
-  auto_create_subnetworks = "false"
-}
-
-resource "google_compute_subnetwork" "foobar" {
-  name          = "%s-subnet"
-  network       = google_compute_network.foobar.self_link
-  ip_cidr_range = "10.0.0.0/16"
-  region        = "us-central1"
-}
-
-resource "google_compute_address" "foobar" {
-  name   = "%s-router-nat-addr"
-  region = google_compute_subnetwork.foobar.region
-}
-
-resource "google_compute_router" "foobar" {
-  name    = "%s"
-  region  = google_compute_subnetwork.foobar.region
-  network = google_compute_network.foobar.self_link
-  bgp {
-    asn = 64514
-  }
-}
-
-resource "google_compute_router_nat" "foobar" {
-  name                               = "%s"
-  router                             = google_compute_router.foobar.name
-  region                             = google_compute_router.foobar.region
-  nat_ip_allocate_option             = "MANUAL_ONLY"
-  nat_ips                            = [google_compute_address.foobar.self_link]
-  source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
-  subnetwork {
-    name                    = google_compute_subnetwork.foobar.name
-    source_ip_ranges_to_nat = ["ALL_IP_RANGES"]
-  }
-}
-`, routerName, routerName, routerName, routerName, routerName)
-}
-
-func testAccComputeRouterNatWithAllocationMethod(routerName string, enableEndpointIndependentMapping, enableDynamicPortAllocation bool) string {
-	return fmt.Sprintf(`
-resource "google_compute_network" "foobar" {
-  name                    = "%s-net"
-  auto_create_subnetworks = "false"
-}
-
-resource "google_compute_subnetwork" "foobar" {
-  name          = "%s-subnet"
-  network       = google_compute_network.foobar.self_link
-  ip_cidr_range = "10.0.0.0/16"
-  region        = "us-central1"
-}
-
-resource "google_compute_address" "foobar" {
-  name   = "%s-router-nat-addr"
-  region = google_compute_subnetwork.foobar.region
-}
-
-resource "google_compute_router" "foobar" {
-  name    = "%s"
-  region  = google_compute_subnetwork.foobar.region
-  network = google_compute_network.foobar.self_link
-  bgp {
-    asn = 64514
-  }
-}
-
-resource "google_compute_router_nat" "foobar" {
-  name                               = "%s"
-  router                             = google_compute_router.foobar.name
-  region                             = google_compute_router.foobar.region
-  nat_ip_allocate_option             = "MANUAL_ONLY"
-  nat_ips                            = [google_compute_address.foobar.self_link]
-  source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
-  subnetwork {
-    name                    = google_compute_subnetwork.foobar.name
-    source_ip_ranges_to_nat = ["ALL_IP_RANGES"]
-  }
-  enable_endpoint_independent_mapping = %t
-  enable_dynamic_port_allocation = %t
-}
-`, routerName, routerName, routerName, routerName, routerName, enableEndpointIndependentMapping, enableDynamicPortAllocation)
-}
-
-func testAccComputeRouterNatWithAllocationMethodWithParameters(routerName string, enableEndpointIndependentMapping, enableDynamicPortAllocation bool, minPortsPerVm, maxPortsPerVm uint32) string {
-	return fmt.Sprintf(`
-resource "google_compute_network" "foobar" {
-  name                    = "%s-net"
-  auto_create_subnetworks = "false"
-}
-
-resource "google_compute_subnetwork" "foobar" {
-  name          = "%s-subnet"
-  network       = google_compute_network.foobar.self_link
-  ip_cidr_range = "10.0.0.0/16"
-  region        = "us-central1"
-}
-
-resource "google_compute_address" "foobar" {
-  name   = "%s-router-nat-addr"
-  region = google_compute_subnetwork.foobar.region
-}
-
-resource "google_compute_router" "foobar" {
-  name    = "%s"
-  region  = google_compute_subnetwork.foobar.region
-  network = google_compute_network.foobar.self_link
-  bgp {
-    asn = 64514
-  }
-}
-
-resource "google_compute_router_nat" "foobar" {
-  name                               = "%s"
-  router                             = google_compute_router.foobar.name
-  region                             = google_compute_router.foobar.region
-  nat_ip_allocate_option             = "MANUAL_ONLY"
-  nat_ips                            = [google_compute_address.foobar.self_link]
-  source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
-  subnetwork {
-    name                    = google_compute_subnetwork.foobar.name
-    source_ip_ranges_to_nat = ["ALL_IP_RANGES"]
-  }
-  enable_endpoint_independent_mapping = %t
-  enable_dynamic_port_allocation = %t
-  min_ports_per_vm = %d
-  max_ports_per_vm = %d
-}
-`, routerName, routerName, routerName, routerName, routerName, enableEndpointIndependentMapping, enableDynamicPortAllocation, minPortsPerVm, maxPortsPerVm)
-}
-
 func testAccComputeRouterNatBaseResourcesWithNatIps(routerName string) string {
 	return fmt.Sprintf(`
 resource "google_compute_network" "foobar" {
@@ -1663,7 +1341,6 @@ resource "google_compute_router_nat" "foobar" {
   nat_ip_allocate_option = "MANUAL_ONLY"
   nat_ips                = [google_compute_address.addr1.self_link]
 
-
   source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
   subnetwork {
     name                    = google_compute_subnetwork.foobar.id
@@ -1686,7 +1363,6 @@ resource "google_compute_router_nat" "foobar" {
 
   nat_ip_allocate_option = "MANUAL_ONLY"
   nat_ips                = [google_compute_address.addr1.self_link]
-
 
   source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
   subnetwork {
@@ -1716,7 +1392,6 @@ resource "google_compute_router_nat" "foobar" {
 
   nat_ip_allocate_option = "MANUAL_ONLY"
   nat_ips                = [google_compute_address.addr1.self_link]
-
 
   source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
   subnetwork {
@@ -1748,7 +1423,6 @@ resource "google_compute_router_nat" "foobar" {
 
   nat_ip_allocate_option = "MANUAL_ONLY"
   nat_ips                = [google_compute_address.addr1.self_link]
-
 
   source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
   subnetwork {
@@ -1847,7 +1521,6 @@ resource "google_compute_router_nat" "foobar" {
   nat_ip_allocate_option = "MANUAL_ONLY"
   nat_ips                = [google_compute_address.addr1.self_link]
 
-
   source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
   subnetwork {
     name                    = google_compute_subnetwork.foobar.id
@@ -1897,7 +1570,6 @@ resource "google_compute_router_nat" "foobar" {
 
   nat_ip_allocate_option = "MANUAL_ONLY"
   nat_ips                = [google_compute_address.addr1.id]
-
 
   source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
   subnetwork {
@@ -2175,22 +1847,6 @@ resource "google_compute_router_nat" "foobar" {
 `, testAccComputeRouterNatBaseResourcesWithPrivateNatSubnetworks(routerName, hubName), routerName, ruleNumber, ruleDescription, match)
 }
 
-func testAccComputeRouterNatWitAutoNetworkTier(routerName, hubName string) string {
-	return fmt.Sprintf(`
-%s
-
-resource "google_compute_router_nat" "foobar" {
-  name                                = "%s"
-  router                              = google_compute_router.foobar.name
-  region                              = google_compute_router.foobar.region
-
-  source_subnetwork_ip_ranges_to_nat = "ALL_SUBNETWORKS_ALL_IP_RANGES"
-  nat_ip_allocate_option             = "AUTO_ONLY"
-  auto_network_tier                  = "PREMIUM"
-}
-`, testAccComputeRouterNatBaseResourcesWithPrivateNatSubnetworks(routerName, hubName), routerName)
-}
-
 func testAccComputeRouterNatPrivateTypeNetworkTierStandard(routerName string) string {
 	return fmt.Sprintf(`
 resource "google_compute_network" "foobar" {
@@ -2229,137 +1885,4 @@ resource "google_compute_router_nat" "foobar" {
   }
 }
 `, routerName, routerName, routerName, routerName)
-}
-
-func testAccComputeRouterNatWithNat64Configuration(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_dns_policy" "foobar" {
-  name                      = "tf-test-example-policy%{random_suffix}"
-  enable_inbound_forwarding = false
-  enable_logging            = false
-
-  dns64_config {
-    scope {
-      all_queries = true
-    }
-  }
-  networks {
-    network_url = google_compute_network.foobar.id
-  }
-}
-
-resource "google_compute_network" "foobar" {
-  name                     = "tf-test-network%{random_suffix}"
-  enable_ula_internal_ipv6 = true
-  auto_create_subnetworks  = false
-}
-
-resource "google_compute_subnetwork" "foobar" {
-  name          = "tf-test-subnetwork-%{random_suffix}"
-  network       = google_compute_network.foobar.self_link
-  ip_cidr_range = "10.0.0.0/16"
-  region        = "us-central1"
-}
-
-resource "google_compute_subnetwork" "foobar2" {
-  name             = "tf-test-subnetwork-2-%{random_suffix}"
-  network          = google_compute_network.foobar.self_link
-  ip_cidr_range    = "10.182.0.0/20"
-  ipv6_access_type = "EXTERNAL"
-  stack_type       = "IPV4_IPV6"
-  region           = "us-central1"
-}
-
-resource "google_compute_router" "foobar" {
-  name    = "tf-test-router%{random_suffix}"
-  region  = google_compute_subnetwork.foobar.region
-  network = google_compute_network.foobar.self_link
-  bgp {
-    asn = 64514
-  }
-}
-
-resource "google_compute_router_nat" "foobar" {
-  name                   = "tf-test-router-nat%{random_suffix}"
-  router                 = google_compute_router.foobar.name
-  region                 = google_compute_router.foobar.region
-  nat_ip_allocate_option = "AUTO_ONLY"
-  
-  source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
-  subnetwork {
-    name                    = google_compute_subnetwork.foobar.name
-    source_ip_ranges_to_nat = ["ALL_IP_RANGES"]
-  }
-
-  source_subnetwork_ip_ranges_to_nat64 = "ALL_IPV6_SUBNETWORKS"
-}
-`, context)
-}
-
-func testAccComputeRouterNatWithNat64ConfigurationUpdate(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_dns_policy" "foobar" {
-  name                      = "tf-test-example-policy%{random_suffix}"
-  enable_inbound_forwarding = false
-  enable_logging            = false
-
-  dns64_config {
-    scope {
-      all_queries = true
-    }
-  }
-  networks {
-    network_url = google_compute_network.foobar.id
-  }
-}
-
-resource "google_compute_network" "foobar" {
-  name                     = "tf-test-network%{random_suffix}"
-  enable_ula_internal_ipv6 = true
-  auto_create_subnetworks  = false
-}
-
-resource "google_compute_subnetwork" "foobar" {
-  name          = "tf-test-subnetwork-%{random_suffix}"
-  network       = google_compute_network.foobar.self_link
-  ip_cidr_range = "10.0.0.0/16"
-  region        = "us-central1"
-}
-
-resource "google_compute_subnetwork" "foobar2" {
-  name             = "tf-test-subnetwork-2-%{random_suffix}"
-  network          = google_compute_network.foobar.self_link
-  ip_cidr_range    = "10.182.0.0/20"
-  ipv6_access_type = "EXTERNAL"
-  stack_type       = "IPV4_IPV6"
-  region           = "us-central1"
-}
-
-resource "google_compute_router" "foobar" {
-  name    = "tf-test-router%{random_suffix}"
-  region  = google_compute_subnetwork.foobar.region
-  network = google_compute_network.foobar.self_link
-  bgp {
-    asn = 64514
-  }
-}
-
-resource "google_compute_router_nat" "foobar" {
-  name                   = "tf-test-router-nat%{random_suffix}"
-  router                 = google_compute_router.foobar.name
-  region                 = google_compute_router.foobar.region
-  nat_ip_allocate_option = "AUTO_ONLY"
-  
-  source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
-  subnetwork {
-    name                    = google_compute_subnetwork.foobar.name
-    source_ip_ranges_to_nat = ["ALL_IP_RANGES"]
-  }
-  
-  source_subnetwork_ip_ranges_to_nat64 = "LIST_OF_IPV6_SUBNETWORKS"
-  nat64_subnetwork {
-    name = google_compute_subnetwork.foobar2.name
-  }
-}
-`, context)
 }

@@ -104,6 +104,89 @@ samples:
           app_id: app-id
           guardrail_display_name: my-guardrail
           guardrail_id: guardrail-id
+  - name: ces_guardrail_basic_update
+    primary_resource_id: ces_guardrail_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      guardrail_id: "guardrail-id"
+      my_app: "my-app"
+      my_guardrail: "my-guardrail"
+    steps:
+      - name: ces_guardrail_basic_update_basic
+      - name: ces_guardrail_basic_update
+  - name: ces_guardrail_code_callback_update
+    primary_resource_id: ces_guardrail_code_callback
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      guardrail_id: "guardrail-id"
+      my_app: "my-app"
+      my_guardrail: "my-guardrail"
+    steps:
+      - name: ces_guardrail_code_callback_update_basic
+      - name: ces_guardrail_code_callback_update
+  - name: ces_guardrail_generative_answer_llm_prompt_security_update
+    primary_resource_id: ces_guardrail_generative_answer_llm_prompt_security
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      guardrail_id: "guardrail-id"
+      my_app: "my-app"
+      my_guardrail: "my-guardrail"
+    steps:
+      - name: ces_guardrail_generative_answer_llm_prompt_security_update_basic
+      - name: ces_guardrail_generative_answer_llm_prompt_security_update
+  - name: ces_guardrail_llm_policy_update
+    primary_resource_id: ces_guardrail_llm_policy
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      guardrail_id: "guardrail-id"
+      my_app: "my-app"
+      my_guardrail: "my-guardrail"
+    steps:
+      - name: ces_guardrail_llm_policy_update_basic
+      - name: ces_guardrail_llm_policy_update
+  - name: ces_guardrail_llm_prompt_security_fail_open_update
+    primary_resource_id: ces_guardrail_llm_prompt_security_fail_open
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      guardrail_id: "guardrail-id"
+      my_app: "my-app"
+      my_guardrail: "my-guardrail"
+    steps:
+      - name: ces_guardrail_llm_prompt_security_fail_open_update_basic
+      - name: ces_guardrail_llm_prompt_security_fail_open_update
+  - name: ces_guardrail_supervisor_update
+    primary_resource_id: ces_guardrail_supervisor
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      guardrail_id: "guardrail-id"
+      app_display_name: "my-app"
+      guardrail_display_name: "my-guardrail"
+    steps:
+      - name: ces_guardrail_supervisor
+      - name: ces_guardrail_supervisor_update_step2
+      - name: ces_guardrail_supervisor_update_step3
+      - name: ces_guardrail_supervisor_update_step4
+      - name: ces_guardrail_supervisor_update
+  - name: ces_guardrail_transfer_agent_content_filter_update
+    primary_resource_id: ces_guardrail_transfer_agent_content_filter
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      guardrail_id: "guardrail-id"
+      my_app: "my-app"
+      my_guardrail: "my-guardrail"
+    steps:
+      - name: ces_guardrail_transfer_agent_content_filter_update_basic
+      - name: ces_guardrail_transfer_agent_content_filter_update_step2
+      - name: ces_guardrail_transfer_agent_content_filter_update_step3
+      - name: ces_guardrail_transfer_agent_content_filter_update_step4
+      - name: ces_guardrail_transfer_agent_content_filter_update
 parameters:
   - name: location
     type: String

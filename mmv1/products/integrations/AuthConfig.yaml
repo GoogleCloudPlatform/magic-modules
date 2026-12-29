@@ -192,6 +192,30 @@ samples:
           location: us-east4
         test_vars_overrides:
           location: BootstrapIntegrationsClient(t, "us-east4").Region
+  - name: integrations_auth_config_update
+    primary_resource_id: update_example
+    exclude_basic_doc: true
+    steps:
+      - name: integrations_auth_config_update_initial
+        resource_id_vars:
+          auth_config_name: test-authconfig
+      - name: integrations_auth_config_update
+        resource_id_vars:
+          auth_config_name: test-authconfig-update
+  - name: integrations_auth_config_oauth2_auth_code_update
+    primary_resource_id: oauth2_auth_code_update
+    exclude_basic_doc: true
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
+    steps:
+      - name: integrations_auth_config_oauth2_auth_code_update_initial
+        resource_id_vars:
+          auth_config_name: authconfig-oauth2-ac
+      - name: integrations_auth_config_oauth2_auth_code_update
+        resource_id_vars:
+          auth_config_name: authconfig-oauth2-ac-upd
 parameters:
   - name: location
     type: String

@@ -46,11 +46,7 @@ async:
 autogen_async: true
 include_in_tgc_next: true
 tgc_tests:
-  - name: TestAccDatafusionInstance_tags
-    skip: fix it after patch_revision is released in v7.18.0
   - name: TestAccDataFusionInstance_update
-    skip: fix it after patch_revision is released in v7.18.0
-  - name: TestAccDataFusionInstanceEnterprise_update
     skip: fix it after patch_revision is released in v7.18.0
 custom_code:
   constants: templates/terraform/constants/data_fusion_instance_option.go.tmpl
@@ -133,6 +129,31 @@ samples:
       - name: data_fusion_instance_patch_revision
         resource_id_vars:
           instance_name: my-instance
+  - name: data_fusion_instance_enterprise_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    tgc_skip_test: fix it after patch_revision is released in v7.18.0
+    resource_id_vars:
+      instance_name: my-instance
+    test_vars_overrides:
+      instance_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: data_fusion_instance_enterprise_update_initial
+      - name: data_fusion_instance_enterprise_update
+  - name: data_fusion_instance_tags
+    primary_resource_id: instance
+    exclude_basic_doc: true
+    tgc_skip_test: fix it after patch_revision is released in v7.18.0
+    resource_id_vars:
+      instance_name: my-instance
+      tag_key: my-tag-key
+      tag_value: my-tag-value
+    test_vars_overrides:
+      instance_name: '"tf-test-my-instance-" + randomSuffix'
+      tag_key: 'tags.BootstrapSharedTestOrganizationTagKey(t, "datafusion-instances-tagkey", nil)'
+      tag_value: 'tags.BootstrapSharedTestOrganizationTagValue(t, "datafusion-instances-tagvalue", tags.BootstrapSharedTestOrganizationTagKey(t, "datafusion-instances-tagkey", nil))'
+    test_env_vars:
+      org: ORG_ID
 parameters:
   - name: region
     type: String

@@ -43,9 +43,6 @@ async:
     resource_inside_response: false
 collection_url_key: 'items'
 include_in_tgc_next: true
-tgc_tests:
-  - name: 'TestAccComputeForwardingRule_allowGlobalAccessUpdate_Internal'
-    skip: 'Test data issue'
 custom_code:
   constants: 'templates/terraform/constants/compute_forwarding_rule.go.tmpl'
   pre_create: 'templates/terraform/pre_create/compute_forwarding_rule.go.tmpl'
@@ -263,6 +260,45 @@ samples:
         ignore_read_extra:
           - 'port_range'
           - 'target'
+  - name: 'forwarding_rule_allow_global_access_internal_update'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    tgc_skip_test: 'Test data issue'
+    resource_id_vars:
+      rule_name: 'forwarding-rule'
+    test_vars_overrides:
+      rule_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'forwarding_rule_allow_global_access_internal_update'
+        vars:
+          allow_global_access: 'false'
+      - name: 'forwarding_rule_allow_global_access_internal_update'
+        vars:
+          allow_global_access: 'true'
+  - name: 'forwarding_rule_network_tier'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      pool_name: 'target-pool'
+      rule_name: 'forwarding-rule'
+    test_vars_overrides:
+      pool_name: '"tf-test-" + randomSuffix'
+      rule_name: '"tf-test-" + acctest.RandString(t, 10)'
+  - name: 'forwarding_rule_service_directory_registrations'
+    primary_resource_id: 'foobar'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    # Key ordering preserves acctest.RandString call order for VCR replay.
+    resource_id_vars:
+      id_1_rule_name: 'forwarding-rule'
+      id_2_namespace_id: 'sd-namespace'
+      id_3_service_id: 'sd-service'
+      pool_name: 'target-pool'
+    test_vars_overrides:
+      id_1_rule_name: '"tf-test-" + acctest.RandString(t, 10)'
+      id_2_namespace_id: '"tf-test-" + acctest.RandString(t, 10)'
+      id_3_service_id: '"tf-test-" + acctest.RandString(t, 10)'
+      pool_name: '"tf-test-" + randomSuffix'
 virtual_fields:
   - name: 'recreate_closed_psc'
     description: This is used in PSC consumer ForwardingRule to make terraform recreate the ForwardingRule when the status is closed

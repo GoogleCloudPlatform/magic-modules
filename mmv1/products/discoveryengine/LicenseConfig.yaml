@@ -33,7 +33,8 @@ exclude_delete: true
 samples:
   - name: discoveryengine_licenseconfig_basic
     primary_resource_id: basic
-    # License Config creation has been deprecated at the project level for Gemini Enterprise
+    # Covered by handwritten TestAccDiscoveryEngineLicenseConfig_discoveryengineLicenseconfigBasicExample_update
+    # to avoid accumulating extra undeletable LicenseConfig resources per test run.
     exclude_test: true
     steps:
       - name: discoveryengine_licenseconfig_basic
@@ -82,6 +83,15 @@ properties:
       See the [API documentation](https://cloud.google.com/generative-ai-app-builder/docs/reference/rest/v1/SubscriptionTier)
       for the full list of supported values.
     required: true
+  - name: state
+    type: String
+    description: |
+      The state of the license config.
+      Possible values include: `STATE_UNSPECIFIED`, `ACTIVE`, `EXPIRED`,
+      `NOT_STARTED`, `WITHDRAWN`, and `DEACTIVATING`.
+      See the [API documentation](https://cloud.google.com/generative-ai-app-builder/docs/reference/rest/v1/projects.locations.licenseConfigs#State)
+      for the full list of supported values.
+    output: true
   - name: autoRenew
     type: Boolean
     description: |
@@ -132,6 +142,34 @@ properties:
     type: Boolean
     description: |
       Whether the license config is for free trial.
+  - name: geminiBundle
+    type: Boolean
+    description: |
+      Whether the license config is for Gemini bundle.
+    output: true
+  - name: earlyTerminated
+    type: Boolean
+    description: |
+      Indication of whether the subscription is terminated earlier than the expiration date.
+    output: true
+  - name: earlyTerminationDate
+    type: NestedObject
+    description: |
+      The date when the subscription is terminated earlier than the expiration date.
+    output: true
+    properties:
+      - name: year
+        type: Integer
+        description: Year of the date. Must be from 1 to 9999, or 0 to specify a date without a year.
+        output: true
+      - name: month
+        type: Integer
+        description: Month of a year. Must be from 1 to 12, or 0 to specify a year without a month and day.
+        output: true
+      - name: day
+        type: Integer
+        description: Day of a month. Must be from 1 to 31 and valid for the year and month, or 0 to specify a year by itself or a year and month where the day isn't significant.
+        output: true
   - name: lastUserUpdateTime
     type: Time
     description: |

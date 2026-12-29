@@ -63,6 +63,21 @@ samples:
           kms_key_name: kms-key
         test_vars_overrides:
           kms_key_name: kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name
+  - name: filestore_backup_tags
+    primary_resource_id: backup
+    exclude_basic_doc: true
+    steps:
+      - name: filestore_backup_tags
+        resource_id_vars:
+          backup_name: fs-bkup-
+          instance_name: fs-inst-
+          tag_key: tag-key
+          tag_value: tag-value
+        test_env_vars:
+          org: ORG_ID
+        test_vars_overrides:
+          tag_key: tags.BootstrapSharedTestOrganizationTagKey(t, "filestore-backups-tagkey", nil)
+          tag_value: tags.BootstrapSharedTestOrganizationTagValue(t, "filestore-backups-tagvalue", tags.BootstrapSharedTestOrganizationTagKey(t, "filestore-backups-tagkey", nil))
 parameters:
   - name: location
     type: String

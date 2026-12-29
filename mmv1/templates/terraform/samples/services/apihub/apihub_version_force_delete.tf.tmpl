@@ -1,0 +1,34 @@
+resource "google_apihub_api" "example" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  api_id       = "{{index $.ResourceIdVars "api_id"}}"
+  display_name = "Example API"
+}
+
+resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
+  project         = "{{index $.Vars "project"}}"
+  location        = "us-central1"
+  api             = google_apihub_api.example.api_id
+  version_id      = "{{index $.ResourceIdVars "version_id"}}"
+  display_name    = "v1.0.0"
+  deletion_policy = "{{index $.Vars "deletion_policy"}}"
+}
+
+resource "google_apihub_spec" "example" {
+  project         = "{{index $.Vars "project"}}"
+  location        = "us-central1"
+  api             = google_apihub_api.example.api_id
+  version         = google_apihub_version.{{$.PrimaryResourceId}}.version_id
+  spec_id         = "{{index $.ResourceIdVars "spec_id"}}"
+  display_name    = "Example Spec"
+  source_uri      = "https://example.com/v1/openapi.yaml"
+  deletion_policy = "ABANDON"
+
+  spec_type {
+    enum_values {
+      values {
+        id = "openapi"
+      }
+    }
+  }
+}

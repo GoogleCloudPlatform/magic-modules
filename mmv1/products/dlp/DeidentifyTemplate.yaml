@@ -100,6 +100,83 @@ samples:
           bucket_1_string_value: HIGH
       - name: dlp_deidentify_template_with_template_id_record
         config_path: templates/terraform/samples/services/dlp/dlp_deidentify_template_with_template_id_record.tf.tmpl
+  - name: dlp_deidentify_template_image_transformations_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      organization: ORG_ID
+    steps:
+      - name: dlp_deidentify_template_image_transformations_basic
+      - name: dlp_deidentify_template_image_transformations_update
+  - name: dlp_deidentify_template_info_type_transformations_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_env_vars:
+      organization: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKey(t).CryptoKey.Name
+    steps:
+      - name: dlp_deidentify_template_info_type_transformations_start
+      - name: dlp_deidentify_template_info_type_transformations_update
+  - name: dlp_deidentify_template_primitive_transformations_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_env_vars:
+      organization: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKey(t).CryptoKey.Name
+    steps:
+      - name: dlp_deidentify_template_primitive_transformations_start
+      - name: dlp_deidentify_template_primitive_transformations_update
+  - name: dlp_deidentify_template_bucketing_config_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    test_env_vars:
+      organization: ORG_ID
+    steps:
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_integer_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_float_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_timestamp_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_time_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_date_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_day_of_week_value
+  - name: dlp_deidentify_template_date_shift_config_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_env_vars:
+      organization: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKey(t).CryptoKey.Name
+    steps:
+      - name: dlp_deidentify_template_primitive_transformations_date_shift_config_transient
+      - name: dlp_deidentify_template_primitive_transformations_date_shift_config_unwrapped
+      - name: dlp_deidentify_template_primitive_transformations_date_shift_config_kms_wrapped
+  - name: dlp_deidentify_template_fixed_size_bucketing_config_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    test_env_vars:
+      organization: ORG_ID
+    steps:
+      - name: dlp_deidentify_template_primitive_transformations_fixed_size_bucketing_config_integer_value
+      - name: dlp_deidentify_template_primitive_transformations_fixed_size_bucketing_config_float_value
+  - name: dlp_deidentify_template_record_transformations_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_env_vars:
+      organization: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKey(t).CryptoKey.Name
+    steps:
+      - name: dlp_deidentify_template_record_transformations_start
+      - name: dlp_deidentify_template_record_transformations_update
 parameters:
   - name: parent
     type: String

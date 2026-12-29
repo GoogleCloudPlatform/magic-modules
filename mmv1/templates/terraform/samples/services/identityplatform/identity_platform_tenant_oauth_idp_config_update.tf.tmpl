@@ -1,0 +1,17 @@
+resource "google_identity_platform_tenant" "tenant" {
+  display_name  = "tf-test-tenant"
+}
+
+resource "google_identity_platform_tenant_oauth_idp_config" "{{$.PrimaryResourceId}}" {
+  name          = "{{index $.ResourceIdVars "name"}}"
+  tenant        = google_identity_platform_tenant.tenant.name
+  display_name  = "My Display"
+  client_id     = "different-client"
+  issuer        = "issuer2"
+  enabled       = false
+  client_secret = "supersecret"
+  response_type {
+    id_token = false
+    code = true
+  }
+}

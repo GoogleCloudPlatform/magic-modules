@@ -1,0 +1,13 @@
+resource "google_bigquery_dataset" "{{$.PrimaryResourceId}}" {
+  dataset_id    = "{{index $.ResourceIdVars "dataset_id"}}"
+  friendly_name = "test"
+  description   = "This is a test description"
+  location      = "US"
+
+  external_catalog_dataset_options {
+    parameters = {
+      "{{index $.Vars "parameter"}}" = "{{index $.Vars "parameter"}}"
+    }
+    default_storage_location_uri = "{{index $.Vars "default_storage_location_uri"}}"
+  }
+}

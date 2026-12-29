@@ -59,6 +59,17 @@ samples:
           project_id: PROJECT_NAME
         test_vars_overrides:
           location: '"us-central1"'
+  - name: firebase_extensions_instance_resize_image_update
+    primary_resource_id: resize_image
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance-id: storage-resize-images
+      bucket_id: bucket-id
+    test_env_vars:
+      project_id: PROJECT_NAME
+    steps:
+      - name: firebase_extensions_instance_resize_image_update_before
+      - name: firebase_extensions_instance_resize_image_update_after
 parameters:
   - name: instance_id
     type: String

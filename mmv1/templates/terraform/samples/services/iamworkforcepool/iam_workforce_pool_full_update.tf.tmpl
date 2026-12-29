@@ -1,0 +1,15 @@
+resource "google_iam_workforce_pool" "{{$.PrimaryResourceId}}" {
+  workforce_pool_id = "{{index $.ResourceIdVars "workforce_pool_id"}}"
+  parent            = "organizations/{{index $.TestEnvVars "org_id"}}"
+  location          = "global"
+  display_name      = "New display name"
+  description       = "A sample workforce pool with updated description."
+  disabled          = true
+  session_duration  = "3600s"
+  access_restrictions {
+    allowed_services {
+      domain = "backstory.chronicle.security"
+    }
+    disable_programmatic_signin = false
+  }
+}

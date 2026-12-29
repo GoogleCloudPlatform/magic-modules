@@ -56,6 +56,24 @@ samples:
       - name: dns_response_policy_labels
       - name: dns_response_policy_labels_update
       - name: dns_response_policy_labels_unset
+  - name: dns_response_policy_update
+    primary_resource_id: example-response-policy
+    min_version: beta
+    exclude_basic_doc: true
+    resource_id_vars:
+      response_policy_name: response-policy-
+      network_1_name: network-1-
+      network_2_name: network-2-
+      cluster_1_name: cluster-1-
+    steps:
+      - name: dns_response_policy_update
+        vars:
+          network: google_compute_network.network-1.self_link
+      - name: dns_response_policy_update_network
+        config_path: templates/terraform/samples/services/dns/dns_response_policy_update.tf.tmpl
+        vars:
+          network: google_compute_network.network-2.self_link
+      - name: dns_response_policy_update_remove_networks
 parameters:
 properties:
   - name: responsePolicyName

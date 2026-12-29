@@ -74,6 +74,19 @@ samples:
           global_address_name: 'global-psc-ir-ip'
           internal_range_name: 'psc-internal-range'
           network_name: 'my-network-name'
+  - name: 'global_address_internal'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: 'address-'
+      address_name: 'address-'
+    test_vars_overrides:
+      address_name: '"tf-test-address-" + acctest.RandString(t, 10)'
+  - name: 'global_address_ipv6'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      address_name: 'address-'
 parameters:
 properties:
   - name: 'address'

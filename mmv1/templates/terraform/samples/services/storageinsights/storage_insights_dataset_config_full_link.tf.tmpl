@@ -1,0 +1,12 @@
+resource "google_storage_insights_dataset_config" "{{$.PrimaryResourceId}}" {
+  location              = "us-central1"
+  dataset_config_id     = "{{index $.ResourceIdVars "dataset_config_id"}}"
+  retention_period_days = 1
+  organization_scope    = true
+  identity {
+    type = "IDENTITY_TYPE_PER_CONFIG"
+  }
+  link_dataset        = true
+  organization_number = "{{index $.TestEnvVars "org_id"}}"
+  project             = "{{index $.TestEnvVars "project_id"}}"
+}

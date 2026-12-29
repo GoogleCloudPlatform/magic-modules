@@ -13,6 +13,8 @@
 
 ---
 name: 'UrlMap'
+api_variant_patterns:
+  - 'projects/{project}/global/urlMaps/{urlMap}'
 kind: 'compute#urlMap'
 description: |
   UrlMaps are used to route requests to a backend service based on rules

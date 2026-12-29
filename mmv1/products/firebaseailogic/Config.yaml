@@ -69,6 +69,34 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+  - name: firebaseailogic_config_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    # Need the time_sleep resource
+    external_providers: [time]
+    resource_id_vars:
+      project_id: update
+    test_vars_overrides:
+      # Preserve legacy project id format to match recorded VCR cassette.
+      project_id: '"update" + randomSuffix'
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: firebaseailogic_config_update_initial
+        vars:
+          telemetry_mode: ALL
+          sampling_rate: '0.5'
+      - name: firebaseailogic_config_update
+        vars:
+          telemetry_mode: NONE
+          sampling_rate: '1'
+          template_only: true
+      - name: firebaseailogic_config_update
+        vars:
+          telemetry_mode: ALL
+          sampling_rate: '1'
+          template_only: false
 parameters:
   - name: location
     type: String
