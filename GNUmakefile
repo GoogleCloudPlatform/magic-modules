@@ -107,23 +107,23 @@ clean-provider: check_safe_build
 		) && echo "clean-provider target finished successfully."; \
 	fi
 
-clean-tgc:
-	cd $(OUTPUT_PATH);\
-		rm -rf ./tfplan2cai/testdata/templates/;\
-		rm -rf ./tfplan2cai/testdata/generatedconvert/;\
-		rm -rf ./tfplan2cai/converters/google/provider;\
-		rm -rf ./tfplan2cai/converters/google/resources;\
-		rm -rf ./cai2hcl/*;\
-		rm -rf ./tfplan2cai/test/*;\
-		rm -rf ./pkg/*;\
-		rm -rf ./test/*;\
-		rm -rf ./cmd/*;\
+clean-tgc: check_safe_build
+	cd "$(OUTPUT_PATH)" && \
+		rm -rf ./tfplan2cai/testdata/templates/ && \
+		rm -rf ./tfplan2cai/testdata/generatedconvert/ && \
+		rm -rf ./tfplan2cai/converters/google/provider && \
+		rm -rf ./tfplan2cai/converters/google/resources && \
+		rm -rf ./cai2hcl/* && \
+		rm -rf ./tfplan2cai/test/* && \
+		rm -rf ./pkg/* && \
+		rm -rf ./test/* && \
+		rm -rf ./cmd/*
 
-tgc: mm_binary
-	@cd mmv1;\
-		$(MM_BINARY) --version beta --provider tgc --output $(OUTPUT_PATH)/tfplan2cai $(mmv1_args)\
-		&& $(MM_BINARY) --version ga --provider tgc_cai2hcl --output $(OUTPUT_PATH)/cai2hcl $(mmv1_args)\
-		&& $(MM_BINARY) --version ga --provider tgc_next --output $(OUTPUT_PATH) $(mmv1_args);\
+tgc: check_safe_build mm_binary
+	@cd mmv1 && \
+		$(MM_BINARY) --version beta --provider tgc --output "$(OUTPUT_PATH)/tfplan2cai" $(mmv1_args) \
+		&& $(MM_BINARY) --version ga --provider tgc_cai2hcl --output "$(OUTPUT_PATH)/cai2hcl" $(mmv1_args) \
+		&& $(MM_BINARY) --version ga --provider tgc_next --output "$(OUTPUT_PATH)" $(mmv1_args)
 
 tf-oics: mm_binary
 	@cd mmv1;\
@@ -166,4 +166,4 @@ format-yaml:
 lint-yaml:
 	go -C gotools tool yamlfmt -conf ../.yamlfmt -lint ../mmv1/products
 
-.PHONY: mmv1 test clean-provider validate_environment doctor check format-yaml lint-yaml
+.PHONY: mmv1 test clean-provider clean-tgc tgc validate_environment doctor check format-yaml lint-yaml

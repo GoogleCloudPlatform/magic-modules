@@ -48,6 +48,17 @@ samples:
     exclude_test: true
     steps:
       - name: gkehub_fleet_basic
+  - name: gkehub_fleet_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    external_providers: [time]
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: gkehub_fleet_update_basic
+      - name: gkehub_fleet_update
+      - name: gkehub_fleet_update_no_default_cluster_config
 parameters:
 properties:
   - name: displayName

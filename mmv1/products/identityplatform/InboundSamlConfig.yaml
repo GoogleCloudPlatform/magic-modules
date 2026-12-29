@@ -48,6 +48,21 @@ samples:
           sp_entity_id: tf-sp
         test_vars_overrides:
           name: '"saml.tf-config-" + acctest.RandString(t, 10)'
+  - name: identity_platform_inbound_saml_config_update
+    primary_resource_id: saml_config
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: saml.tf-config
+      idp_entity_id: tf-idp
+      sp_entity_id: tf-sp
+    test_vars_overrides:
+      # Preserve legacy naming to match recorded VCR cassette.
+      name: '"saml.tf-config" + randomSuffix'
+      idp_entity_id: '"tf-idp" + randomSuffix'
+      sp_entity_id: '"tf-sp" + randomSuffix'
+    steps:
+      - name: identity_platform_inbound_saml_config_update_initial
+      - name: identity_platform_inbound_saml_config_update
 parameters:
 properties:
   - name: name

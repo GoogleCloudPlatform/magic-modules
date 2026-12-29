@@ -70,6 +70,14 @@ samples:
           secret_name: secret-name
         ignore_read_extra:
           - timeout
+  - name: network_services_edge_cache_origin_update
+    primary_resource_id: instance
+    exclude_basic_doc: true
+    resource_id_vars:
+      origin_name: origin-
+    steps:
+      - name: network_services_edge_cache_origin_update_start
+      - name: network_services_edge_cache_origin_update
 parameters:
   - name: name
     type: String

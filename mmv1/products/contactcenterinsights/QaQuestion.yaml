@@ -29,6 +29,14 @@ samples:
       - name: contact_center_insights_qa_question_basic
         resource_id_vars:
           scorecard_id: qa-scorecard
+  - name: contact_center_insights_qa_question_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      scorecard_id: "qa-scorecard"
+    steps:
+      - name: contact_center_insights_qa_question_basic
+      - name: contact_center_insights_qa_question_update
 parameters:
   - name: location
     type: String

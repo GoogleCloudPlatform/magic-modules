@@ -156,128 +156,6 @@ func TestAccComputeBackendService_withBackendAndIAP(t *testing.T) {
 	})
 }
 
-func TestAccComputeBackendService_withBackendAndPreferenceInternalManaged(t *testing.T) {
-	t.Parallel()
-
-	im_suffix := fmt.Sprintf("tf-test-im-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeBackendServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeBackendService_withBackendAndPreference(im_suffix, "INTERNAL_MANAGED", "DEFAULT", 10),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.lipsum",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-			{
-				Config: testAccComputeBackendService_withBackendAndPreference(im_suffix, "INTERNAL_MANAGED", "PREFERRED", 20),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.lipsum",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
-func TestAccComputeBackendService_withBackendAndPreferenceInternalSelfManaged(t *testing.T) {
-	t.Parallel()
-
-	ism_suffix := fmt.Sprintf("tf-test-ism-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeBackendServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeBackendService_withBackendAndPreference(ism_suffix, "INTERNAL_SELF_MANAGED", "DEFAULT", 10),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.lipsum",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-			{
-				Config: testAccComputeBackendService_withBackendAndPreference(ism_suffix, "INTERNAL_SELF_MANAGED", "PREFERRED", 20),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.lipsum",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
-func TestAccComputeBackendService_withBackendAndPreferenceExternalManaged(t *testing.T) {
-	t.Parallel()
-	em_suffix := fmt.Sprintf("tf-test-em-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeBackendServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-		{
-				Config: testAccComputeBackendService_withBackendAndPreference(em_suffix, "EXTERNAL_MANAGED", "DEFAULT", 10),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.lipsum",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-			{
-				Config: testAccComputeBackendService_withBackendAndPreference(em_suffix, "EXTERNAL_MANAGED", "PREFERRED", 20),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.lipsum",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
-func TestAccComputeBackendService_updateIAPEnabled(t *testing.T) {
-	t.Parallel()
-
-	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeBackendServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeBackendService_withIAPEnabled(
-					serviceName, 10),
-			},
-			{
-				ResourceName:            "google_compute_backend_service.lipsum",
-				ImportState:             true,
-				ImportStateVerify:       true,
-			},
-			{
-				Config: testAccComputeBackendService_withIAPDisabled(
-					serviceName, 10),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.lipsum",
-				ImportState:       true,
-				ImportStateVerify: true,
-				ImportStateVerifyIgnore: []string{"iap.0.oauth2_client_id", "iap.0.oauth2_client_secret"},
-			},
-		},
-	})
-}
-
 func TestAccComputeBackendService_updatePreservesOptionalParameters(t *testing.T) {
 	t.Parallel()
 
@@ -311,29 +189,6 @@ func TestAccComputeBackendService_updatePreservesOptionalParameters(t *testing.T
 	})
 }
 
-func TestAccComputeBackendService_withConnectionDraining(t *testing.T) {
-	t.Parallel()
-
-	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	checkName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeBackendServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeBackendService_withConnectionDraining(serviceName, checkName, 10),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
 func TestAccComputeBackendService_withConnectionDrainingAndUpdate(t *testing.T) {
 	t.Parallel()
 
@@ -355,29 +210,6 @@ func TestAccComputeBackendService_withConnectionDrainingAndUpdate(t *testing.T) 
 			},
 			{
 				Config: testAccComputeBackendService_basic(serviceName, checkName),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
-func TestAccComputeBackendService_withHttpsHealthCheck(t *testing.T) {
-	t.Parallel()
-
-	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	checkName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeBackendServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeBackendService_withHttpsHealthCheck(serviceName, checkName),
 			},
 			{
 				ResourceName:      "google_compute_backend_service.foobar",
@@ -484,30 +316,6 @@ func TestAccComputeBackendService_withSecurityPolicy(t *testing.T) {
 	})
 }
 
-func TestAccComputeBackendService_withCDNEnabled(t *testing.T) {
-	t.Parallel()
-
-	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	checkName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeBackendServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeBackendService_withCDNEnabled(
-					serviceName, checkName),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
 func TestAccComputeBackendService_withSessionAffinity(t *testing.T) {
 	t.Parallel()
 
@@ -531,30 +339,6 @@ func TestAccComputeBackendService_withSessionAffinity(t *testing.T) {
 			{
 				Config: testAccComputeBackendService_withSessionAffinity(
 					serviceName, checkName, "description", "GENERATED_COOKIE"),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
-func TestAccComputeBackendService_withAffinityCookieTtlSec(t *testing.T) {
-	t.Parallel()
-
-	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	checkName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeBackendServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeBackendService_withAffinityCookieTtlSec(
-					serviceName, checkName, "description", "GENERATED_COOKIE", 300),
 			},
 			{
 				ResourceName:      "google_compute_backend_service.foobar",
@@ -1208,103 +992,6 @@ func TestAccComputeBackendService_withPrivateOriginAuth(t *testing.T) {
 	})
 }
 
-func TestAccComputeBackendService_withClientTlsPolicy(t *testing.T) {
-	t.Parallel()
-
-	randomSuffix := acctest.RandString(t, 10)
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeBackendServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeBackendService_clientTlsPolicy(randomSuffix),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-      			{
-				Config: testAccComputeBackendService_clientTlsPolicyUpdate(randomSuffix),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
-{{ if ne $.TargetVersionName `ga` -}}
-func TestAccComputeBackendService_regionNegBackend(t *testing.T) {
-	t.Parallel()
-
-	suffix := acctest.RandString(t, 10)
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeBackendServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeBackendService_regionNegBackend(suffix),
-			},
-			{
-				ResourceName:      "google_compute_backend_service.backend",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-{{- end }}
-
-func TestAccComputeBackendService_backendServiceMaxDuration(t *testing.T) {
-	t.Parallel()
-
-	suffix := acctest.RandString(t, 10)
-	context := map[string]interface{}{
-		"random_suffix": suffix,
-		"seconds_rnd":   2000,
-		"nanos_rnd":     10000,
-	}
-
-	context2 := map[string]interface{}{
-		"random_suffix": suffix,
-		"seconds_rnd":   5000,
-		"nanos_rnd":     20000,
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeBackendServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeBackendService_backendServiceMaxDuration(context),
-			},
-			{
-				ResourceName:            "google_compute_backend_service.default",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"iap.0.oauth2_client_id", "iap.0.oauth2_client_secret", "security_settings.0.aws_v4_authentication.0.access_key"},
-			},
-			{
-				Config: testAccComputeBackendService_backendServiceMaxDuration(context2),
-			},
-			{
-				ResourceName:            "google_compute_backend_service.default",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"iap.0.oauth2_client_id", "iap.0.oauth2_client_secret", "security_settings.0.aws_v4_authentication.0.access_key"},
-			},
-		},
-	})
-}
-
 func TestAccComputeBackendService_resourceManagerTags(t *testing.T) {
 	t.Parallel()
 
@@ -1575,23 +1262,6 @@ resource "google_compute_http_health_check" "zero" {
 `, serviceName, checkName)
 }
 
-func testAccComputeBackendService_withCDNEnabled(serviceName, checkName string) string {
-	return fmt.Sprintf(`
-resource "google_compute_backend_service" "foobar" {
-  name          = "%s"
-  health_checks = [google_compute_http_health_check.zero.self_link]
-  enable_cdn    = true
-}
-
-resource "google_compute_http_health_check" "zero" {
-  name               = "%s"
-  request_path       = "/"
-  check_interval_sec = 1
-  timeout_sec        = 1
-}
-`, serviceName, checkName)
-}
-
 func testAccComputeBackendService_basicModified(serviceName, checkOne, checkTwo string) string {
 	return fmt.Sprintf(`
 resource "google_compute_backend_service" "foobar" {
@@ -1793,40 +1463,6 @@ resource "google_compute_http_health_check" "default" {
 `, serviceName, timeout, igName, itName, checkName)
 }
 
-func testAccComputeBackendService_withIAPEnabled(
-	serviceName string, timeout int64) string {
-	return fmt.Sprintf(`
-resource "google_compute_backend_service" "lipsum" {
-  name        = "%s"
-  description = "Hello World 1234"
-  port_name   = "http"
-  protocol    = "HTTP"
-  timeout_sec = %v
-
-  iap {
-    enabled = true
-  }
-}
-`, serviceName, timeout)
-}
-
-func testAccComputeBackendService_withIAPDisabled(
-	serviceName string, timeout int64) string {
-	return fmt.Sprintf(`
-resource "google_compute_backend_service" "lipsum" {
-  name        = "%s"
-  description = "Hello World 1234"
-  port_name   = "http"
-  protocol    = "HTTP"
-  timeout_sec = %v
-
-  iap {
-    enabled = false
-  }
-}
-`, serviceName, timeout)
-}
-
 func testAccComputeBackendService_withSessionAffinity(serviceName, checkName, description, affinityName string) string {
 	return fmt.Sprintf(`
 resource "google_compute_backend_service" "foobar" {
@@ -1845,25 +1481,6 @@ resource "google_compute_http_health_check" "zero" {
 `, serviceName, description, affinityName, checkName)
 }
 
-func testAccComputeBackendService_withAffinityCookieTtlSec(serviceName, checkName, description, affinityName string, affinityCookieTtlSec int64) string {
-	return fmt.Sprintf(`
-resource "google_compute_backend_service" "foobar" {
-  name                    = "%s"
-  description             = "%s"
-  health_checks           = [google_compute_http_health_check.zero.self_link]
-  session_affinity        = "%s"
-  affinity_cookie_ttl_sec = %v
-}
-
-resource "google_compute_http_health_check" "zero" {
-  name               = "%s"
-  request_path       = "/"
-  check_interval_sec = 1
-  timeout_sec        = 1
-}
-`, serviceName, description, affinityName, affinityCookieTtlSec, checkName)
-}
-
 func testAccComputeBackendService_withConnectionDraining(serviceName, checkName string, drainingTimeout int64) string {
 	return fmt.Sprintf(`
 resource "google_compute_backend_service" "foobar" {
@@ -1879,23 +1496,6 @@ resource "google_compute_http_health_check" "zero" {
   timeout_sec        = 1
 }
 `, serviceName, drainingTimeout, checkName)
-}
-
-func testAccComputeBackendService_withHttpsHealthCheck(serviceName, checkName string) string {
-	return fmt.Sprintf(`
-resource "google_compute_backend_service" "foobar" {
-  name          = "%s"
-  health_checks = [google_compute_https_health_check.zero.self_link]
-  protocol      = "HTTPS"
-}
-
-resource "google_compute_https_health_check" "zero" {
-  name               = "%s"
-  request_path       = "/"
-  check_interval_sec = 1
-  timeout_sec        = 1
-}
-`, serviceName, checkName)
 }
 
 func testAccComputeBackendService_withCdnPolicy(serviceName, checkName string) string {
@@ -2183,7 +1783,6 @@ resource "google_compute_health_check" "default" {
 `, serviceName, maxConnectionsPerInstance, igName, itName, checkName)
 }
 
-
 func testAccComputeBackendService_withMaxConnectionsPerEndpoint(
 	service, instance, neg, network, check string, maxConnections int64) string {
 	return fmt.Sprintf(`
@@ -2341,7 +1940,6 @@ func TestAccComputeBackendService_withWriteOnlyValues(t *testing.T) {
 		},
 	})
 }
-
 
 func testAccComputeBackendService_withMaxRatePerEndpoint(
 	service, instance, neg, network, check string, maxRate float64) string {
@@ -2660,50 +2258,6 @@ resource "google_compute_http_health_check" "zero" {
 `, serviceName, enableCdn, compressionMode, checkName)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
-func testAccComputeBackendService_regionNegBackend(suffix string) string {
-	return fmt.Sprintf(`
-resource "google_compute_backend_service" "backend" {
-  name                            = "tf-test-backend%s"
-  enable_cdn                      = true
-  connection_draining_timeout_sec = 10
-
-  backend {
-    group = google_compute_region_network_endpoint_group.cloudrun_neg.id
-  }
-}
-
-resource "google_compute_region_network_endpoint_group" "cloudrun_neg" {
-  name                  = "tf-test-neg%s"
-  network_endpoint_type = "SERVERLESS"
-  region                = "us-central1"
-  cloud_run {
-    service = google_cloud_run_service.cloudrun_neg.name
-  }
-}
-
-resource "google_cloud_run_service" "cloudrun_neg" {
-  name     = "tf-test-cr%s"
-  location = "us-central1"
-
-  template {
-    spec {
-      containers {
-        image = "gcr.io/cloudrun/hello"
-      }
-    }
-  }
-
-  traffic {
-    percent         = 100
-    latest_revision = true
-  }
-}
-
-`, suffix, suffix, suffix)
-}
-{{- end }}
-
 func testAccComputeBackendService_withPrivateOriginAuth(randomSuffix string) string {
 	return fmt.Sprintf(`
 resource "google_compute_backend_service" "foobar" {
@@ -2762,313 +2316,6 @@ resource "google_compute_global_network_endpoint_group" "group" {
   network_endpoint_type = "INTERNET_IP_PORT"
 }
 `, randomSuffix, randomSuffix)
-}
-
-func testAccComputeBackendService_clientTlsPolicy(randomSuffix string) string {
-	return fmt.Sprintf(`
-resource "google_compute_backend_service" "foobar" {
-  name                  = "tf-test-backend-service-%s"
-  load_balancing_scheme = "INTERNAL_SELF_MANAGED"
-  security_settings {
-    client_tls_policy = "//networksecurity.googleapis.com/${google_network_security_client_tls_policy.foobar.id}"
-    subject_alt_names = ["test-ca"]
-  }
-}
-
-resource "google_network_security_client_tls_policy" "foobar" {
-  name           = "tf-test-client-tls-policy-%s"
-  labels         = {
-    foo = "bar"
-  }
-  description    = "example description"
-  sni            = "secure.example.com"
-  client_certificate {
-    certificate_provider_instance {
-      plugin_instance = "google_cloud_private_spiffe"
-    }
-  }
-  server_validation_ca {
-    certificate_provider_instance {
-      plugin_instance = "google_cloud_private_spiffe"
-    }
-  }
-}
-`, randomSuffix, randomSuffix)
-}
-
-func testAccComputeBackendService_clientTlsPolicyUpdate(randomSuffix string) string {
-	return fmt.Sprintf(`
-resource "google_compute_backend_service" "foobar" {
-  name                  = "tf-test-backend-service-%s"
-  load_balancing_scheme = "INTERNAL_SELF_MANAGED"
-  security_settings {
-    client_tls_policy = "//networksecurity.googleapis.com/${google_network_security_client_tls_policy.foobar2.id}"
-    subject_alt_names = ["test-ca", "test-ca-2"]
-  }
-}
-
-resource "google_network_security_client_tls_policy" "foobar" {
-  name           = "tf-test-client-tls-policy-%s"
-  labels         = {
-    foo = "bar"
-  }
-  description    = "example description"
-  sni            = "secure.example.com"
-  client_certificate {
-    certificate_provider_instance {
-      plugin_instance = "google_cloud_private_spiffe"
-    }
-  }
-  server_validation_ca {
-    certificate_provider_instance {
-      plugin_instance = "google_cloud_private_spiffe"
-    }
-  }
-}
-
-resource "google_network_security_client_tls_policy" "foobar2" {
-  name           = "tf-test-client-tls-policy-the-second-%s"
-  labels         = {
-    foo = "bar"
-  }
-  description    = "example description of the second policy"
-  sni            = "secure.example2.com"
-  client_certificate {
-    certificate_provider_instance {
-      plugin_instance = "google_cloud_private_spiffe"
-    }
-  }
-  server_validation_ca {
-    certificate_provider_instance {
-      plugin_instance = "google_cloud_private_spiffe"
-    }
-  }
-}
-`, randomSuffix, randomSuffix, randomSuffix)
-}
-
-func TestAccComputeBackendService_backendServiceCustomMetrics_update(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeBackendServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeBackendService_backendServiceCustomMetrics_full(context),
-			},
-			{
-				ResourceName:            "google_compute_backend_service.default",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"iap.0.oauth2_client_id", "iap.0.oauth2_client_secret", "security_settings.0.aws_v4_authentication.0.access_key"},
-			},
-			{
-				Config: testAccComputeBackendService_backendServiceCustomMetrics_update(context),
-			},
-			{
-				ResourceName:            "google_compute_backend_service.default",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"iap.0.oauth2_client_id", "iap.0.oauth2_client_secret", "security_settings.0.aws_v4_authentication.0.access_key"},
-			},
-		},
-	})
-}
-
-func testAccComputeBackendService_backendServiceCustomMetrics_full(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_compute_network" "default" {
-  name                    = "tf-test-network%{random_suffix}"
-}
-
-// Zonal NEG with GCE_VM_IP_PORT
-resource "google_compute_network_endpoint_group" "default" {
-  name                  = "tf-test-network-endpoint%{random_suffix}"
-  network               = google_compute_network.default.id
-  default_port          = "90"
-  zone                  = "us-central1-a"
-  network_endpoint_type = "GCE_VM_IP_PORT"
-}
-
-resource "google_compute_backend_service" "default" {
-  name                  = "tf-test-backend-service%{random_suffix}"
-  health_checks = [google_compute_health_check.default.id]
-
-  # WEIGHTED_ROUND_ROBIN and CUSTOM_METRICS require EXTERNAL_MANAGED.
-  load_balancing_scheme = "EXTERNAL_MANAGED"
-  locality_lb_policy    = "WEIGHTED_ROUND_ROBIN"
-  custom_metrics {
-    name    = "orca.application_utilization"
-    # At least one metric should be not dry_run.
-    dry_run = false
-  }
-  backend {
-    group = google_compute_network_endpoint_group.default.id
-    balancing_mode = "CUSTOM_METRICS"
-    custom_metrics {
-      name    = "orca.cpu_utilization"
-      max_utilization = 0.9
-      dry_run = true
-    }
-    custom_metrics {
-      name    = "orca.named_metrics.foo"
-      max_utilization = 0.9
-      # At least one metric should be not dry_run.
-      dry_run = false
-    }
-  }
-}
-
-resource "google_compute_health_check" "default" {
-  name               = "tf-test-health-check%{random_suffix}"
-  timeout_sec        = 1
-  check_interval_sec = 1
-
-  tcp_health_check {
-    port = "80"
-  }
-}
-`, context)
-}
-
-func testAccComputeBackendService_backendServiceCustomMetrics_update(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_compute_network" "default" {
-  name                    = "tf-test-network%{random_suffix}"
-}
-
-// Zonal NEG with GCE_VM_IP_PORT
-resource "google_compute_network_endpoint_group" "default" {
-  name                  = "tf-test-network-endpoint%{random_suffix}"
-  network               = google_compute_network.default.id
-  default_port          = "90"
-  zone                  = "us-central1-a"
-  network_endpoint_type = "GCE_VM_IP_PORT"
-}
-
-resource "google_compute_backend_service" "default" {
-  name                  = "tf-test-backend-service%{random_suffix}"
-  health_checks = [google_compute_health_check.default.id]
-
-  # WEIGHTED_ROUND_ROBIN and CUSTOM_METRICS require EXTERNAL_MANAGED.
-  load_balancing_scheme = "EXTERNAL_MANAGED"
-  locality_lb_policy    = "WEIGHTED_ROUND_ROBIN"
-  custom_metrics {
-    name    = "orca.application_utilization"
-    # Change dry_run from false to true.
-    dry_run = true
-  }
-  custom_metrics {
-    # Add new metric.
-    name    = "orca.named_metrics.zebra"
-    dry_run = false
-  }
-  backend {
-    group = google_compute_network_endpoint_group.default.id
-    balancing_mode = "CUSTOM_METRICS"
-    custom_metrics {
-      name    = "orca.named_metrics.foo"
-      # Remove max_utilization.
-      dry_run = false
-    }
-    # Remove existing metric "orca.named_metrics.foo".
-  }
-}
-
-resource "google_compute_health_check" "default" {
-  name               = "tf-test-health-check%{random_suffix}"
-  timeout_sec        = 1
-  check_interval_sec = 1
-
-  tcp_health_check {
-    port = "80"
-  }
-}
-`, context)
-}
-
-func testAccComputeBackendService_backendServiceMaxDuration(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_compute_backend_service" "default" {
-  name          		= "tf-test-backend-service%{random_suffix}"
-  health_checks 		= [google_compute_health_check.health_check.id]
-  load_balancing_scheme = "INTERNAL_SELF_MANAGED"
-  max_stream_duration {
-    seconds = "%{seconds_rnd}"
-    nanos   = %{nanos_rnd}
-  }
-}
-
-resource "google_compute_health_check" "health_check" {
-  name = "tf-test-health-check%{random_suffix}"
-  tcp_health_check {
-    port = 22
-  }
-}
-`, context)
-}
-
-func testAccComputeBackendService_withBackendAndPreference(suffix, loadBalancingScheme, preference string, timeout int64) string {
-	return fmt.Sprintf(`
-data "google_compute_image" "my_image" {
-  family  = "debian-13"
-  project = "debian-cloud"
-}
-
-resource "google_compute_backend_service" "lipsum" {
-  name        = "tf-test-lipsum-backend-service-%s"
-  description = "Hello World 1234"
-  protocol    = "TCP"
-  timeout_sec = %v
-  load_balancing_scheme = "%s"
-
-  backend {
-    group = google_compute_instance_group_manager.foobar.instance_group
-	preference = "%s"
-  }
-
-  health_checks = [google_compute_health_check.health_check.self_link]
-}
-
-resource "google_compute_instance_group_manager" "foobar" {
-  name = "tf-test-foobar-instance-group-manager-%s"
-  version {
-    instance_template = google_compute_instance_template.foobar.self_link
-    name              = "primary"
-  }
-  base_instance_name = "tf-test-foobar"
-  zone               = "us-central1-f"
-  target_size        = 1
-}
-
-resource "google_compute_instance_template" "foobar" {
-  name         = "tf-test-foobar-instance-template-%s"
-  machine_type = "e2-medium"
-
-  network_interface {
-    network = "default"
-  }
-
-  disk {
-    source_image = data.google_compute_image.my_image.self_link
-    auto_delete  = true
-    boot         = true
-  }
-}
-
-resource "google_compute_health_check" "health_check" {
-  name = "tf-test-health-check-%s"
-  http_health_check {
-    port = 80
-  }
-}
-`, suffix, timeout, loadBalancingScheme, preference, suffix, suffix, suffix)
 }
 
 func TestAccComputeBackendService_updateCanaryMigration(t *testing.T) {

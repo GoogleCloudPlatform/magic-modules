@@ -52,6 +52,15 @@ samples:
       - name: dataplex_glossary_full
         resource_id_vars:
           glossary_name: glossary-full
+  - name: dataplex_glossary_update
+    primary_resource_id: glossary_test_id_full
+    min_version: beta
+    exclude_basic_doc: true
+    resource_id_vars:
+      glossary_id: glossary-full
+    steps:
+      - name: dataplex_glossary_update_initial
+      - name: dataplex_glossary_update
 parameters:
   - name: location
     type: String

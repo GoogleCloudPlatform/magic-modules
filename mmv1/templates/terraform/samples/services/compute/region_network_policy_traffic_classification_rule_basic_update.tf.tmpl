@@ -1,0 +1,34 @@
+resource "google_compute_region_network_policy" "basic_regional_network_policy" {
+  provider = google-beta
+
+  name        = "{{index $.ResourceIdVars "network_policy_name"}}"
+  description = "Sample regional network firewall policy"
+  project     = "{{index $.TestEnvVars "project_name"}}"
+  region      = "{{index $.TestEnvVars "region"}}"
+}
+
+resource "google_compute_region_network_policy_traffic_classification_rule" "{{$.PrimaryResourceId}}" {
+  provider = google-beta
+
+  rule_name      = "test-rule"
+  description    = "This is a updated rule description"
+  disabled       = false
+  network_policy = google_compute_region_network_policy.basic_regional_network_policy.name
+  priority       = 1000
+  region         = "{{index $.TestEnvVars "region"}}"
+
+  action {
+    type          = "apply_traffic_classification"
+    dscp_mode     = "CUSTOM"
+    dscp_value    = 47
+    traffic_class = "TC5"
+  }
+  match {
+    src_ip_ranges  = ["10.101.0.1/32"]
+    dest_ip_ranges = ["11.102.0.1/32"]
+    layer4_configs {
+      ip_protocol = "tcp"
+      ports       = ["80", "443"]
+    }
+  }
+}

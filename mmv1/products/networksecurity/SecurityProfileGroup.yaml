@@ -120,6 +120,18 @@ samples:
           wildfire_analysis_profile: null
         test_env_vars:
           project: 'PROJECT_NAME'
+  - name: network_security_security_profile_group_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      profile_name: my-security-profile
+      profile_updated_name: my-security-profile-updated
+      group_name: my-security-profile-group
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: network_security_security_profile_group_update_initial
+      - name: network_security_security_profile_group_update
 parameters:
   - name: 'name'
     type: String

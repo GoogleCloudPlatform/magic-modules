@@ -49,17 +49,14 @@ func ServiceAccountIdParseFunc(d *schema.ResourceData, _ *transport_tpg.Config) 
 	return nil
 }
 
-// ServiceAccountIamParentResourceIdentityParser returns the parent service account's id.
-func ServiceAccountIamParentResourceIdentityParser(d *schema.ResourceData, identity *schema.IdentityData, _ *transport_tpg.Config) (string, error) {
-	v, ok := identity.GetOk("service_account_id")
-	if !ok {
-		return "", fmt.Errorf("import identity is missing attribute %q", "service_account_id")
-	}
-	s, ok := v.(string)
-	if !ok || s == "" {
-		return "", fmt.Errorf("import identity attribute %q must be a non-empty string", "service_account_id")
-	}
-	return s, nil
+// ServiceAccountIamParentResourceIdentityParser resolves the parent service account id from import identity.
+func ServiceAccountIamParentResourceIdentityParser(d *schema.ResourceData, identity *schema.IdentityData, config *transport_tpg.Config) (string, error) {
+	return tpgiamresource.ParseIamResourceIdentity(d, identity, config, tpgiamresource.IamResourceIdentityConfig{
+		Params: []tpgiamresource.IamIdentityParam{
+			{Key: "service_account_id", IdentityKey: "service_account_id"},
+		},
+		UriFormat: "%s",
+	})
 }
 
 func (u *ServiceAccountIamUpdater) GetResourceIamPolicy() (*cloudresourcemanager.Policy, error) {

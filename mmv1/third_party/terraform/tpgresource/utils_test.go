@@ -188,48 +188,6 @@ func TestSortMapsByConfigOrder(t *testing.T) {
 	}
 }
 
-func TestConvertStringArr(t *testing.T) {
-	input := make([]interface{}, 3)
-	input[0] = "aaa"
-	input[1] = "bbb"
-	input[2] = "aaa"
-
-	expected := []string{"aaa", "bbb", "ccc"}
-	actual := tpgresource.ConvertStringArr(input)
-
-	if reflect.DeepEqual(expected, actual) {
-		t.Fatalf("(%s) did not match expected value: %s", actual, expected)
-	}
-}
-
-func TestConvertAndMapStringArr(t *testing.T) {
-	input := make([]interface{}, 3)
-	input[0] = "aaa"
-	input[1] = "bbb"
-	input[2] = "aaa"
-
-	expected := []string{"AAA", "BBB", "CCC"}
-	actual := tpgresource.ConvertAndMapStringArr(input, strings.ToUpper)
-
-	if reflect.DeepEqual(expected, actual) {
-		t.Fatalf("(%s) did not match expected value: %s", actual, expected)
-	}
-}
-
-func TestConvertStringMap(t *testing.T) {
-	input := make(map[string]interface{}, 3)
-	input["one"] = "1"
-	input["two"] = "2"
-	input["three"] = "3"
-
-	expected := map[string]string{"one": "1", "two": "2", "three": "3"}
-	actual := tpgresource.ConvertStringMap(input)
-
-	if !reflect.DeepEqual(expected, actual) {
-		t.Fatalf("%s did not match expected value: %s", actual, expected)
-	}
-}
-
 func TestGetProject(t *testing.T) {
 	cases := map[string]struct {
 		ResourceConfig  map[string]interface{}

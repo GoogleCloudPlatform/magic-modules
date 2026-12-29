@@ -89,6 +89,17 @@ samples:
           - webhook_config.0.webhook_overrides.1.generic_web_service.0.oauth_config.0.client_secret
       - name: dialogflowcx_environment_webhook_overrides_unset_oauth
       - name: dialogflowcx_environment_webhook_overrides_unset_webhook_config
+  - name: dialogflowcx_environment_update
+    primary_resource_id: development
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent
+    test_vars_overrides:
+      # Preserve legacy agent display name format to match recorded VCR cassette
+      agent_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: dialogflowcx_environment_update_initial
+      - name: dialogflowcx_environment_update
 parameters:
   - name: parent
     type: String

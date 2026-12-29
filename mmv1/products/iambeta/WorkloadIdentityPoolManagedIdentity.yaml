@@ -54,6 +54,30 @@ samples:
           workload_identity_pool_managed_identity_id: example-managed-identity
         test_env_vars:
           project: PROJECT_NUMBER
+  - name: iam_workload_identity_pool_managed_identity_minimal_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      workload_identity_pool_id: example-pool
+      workload_identity_pool_namespace_id: example-namespace
+      workload_identity_pool_managed_identity_id: example-managed-identity
+    steps:
+      - name: iam_workload_identity_pool_managed_identity_update_minimal
+        config_path: templates/terraform/samples/services/iambeta/iam_workload_identity_pool_managed_identity_basic.tf.tmpl
+      - name: iam_workload_identity_pool_managed_identity_update
+  - name: iam_workload_identity_pool_managed_identity_full_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      workload_identity_pool_id: example-pool
+      workload_identity_pool_namespace_id: example-namespace
+      workload_identity_pool_managed_identity_id: example-managed-identity
+    test_env_vars:
+      project: PROJECT_NUMBER
+    steps:
+      - name: iam_workload_identity_pool_managed_identity_update_full
+        config_path: templates/terraform/samples/services/iambeta/iam_workload_identity_pool_managed_identity_full.tf.tmpl
+      - name: iam_workload_identity_pool_managed_identity_update
 parameters:
   - name: workload_identity_pool_id
     type: String

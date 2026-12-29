@@ -1,0 +1,7 @@
+resource "google_chronicle_data_access_label" "{{$.PrimaryResourceId}}" {
+  location             = "us"
+  instance             = "{{index $.TestEnvVars "chronicle_id"}}"
+  data_access_label_id = "tf-test-label-id%{random_suffix}"
+  udm_query            = "principal.hostname=\"google-updated.com\""
+  description          = "tf-test-label-updated-description%{random_suffix}"
+}

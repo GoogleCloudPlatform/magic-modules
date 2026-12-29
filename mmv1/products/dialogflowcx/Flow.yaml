@@ -95,6 +95,19 @@ samples:
       - name: dialogflowcx_flow_parameter_definitions_unset_inline_items_and_schema_ref
       - name: dialogflowcx_flow_parameter_definitions_unset_inline_schema
       - name: dialogflowcx_flow_parameter_definitions_unset_all
+  - name: dialogflowcx_flow_update
+    primary_resource_id: my_flow
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent
+    steps:
+      - name: dialogflowcx_flow_update_initial
+        test_vars_overrides:
+          # Preserve legacy agent display name format to match recorded VCR cassette
+          agent_name: '"tf-test-" + randomSuffix'
+      - name: dialogflowcx_flow_update
+        resource_id_vars:
+          bucket_name: dialogflowcx-bucket
 virtual_fields:
   - name: is_default_start_flow
     description: |

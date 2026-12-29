@@ -142,6 +142,87 @@ samples:
       - name: dlp_job_trigger_without_min_likelihood_per_info_type
         test_env_vars:
           project: PROJECT_NAME
+  - name: dlp_job_trigger_actions_optional
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_job_trigger_actions_optional_basic
+      - name: dlp_job_trigger_start
+      - name: dlp_job_trigger_actions_optional_basic
+  - name: dlp_job_trigger_changing_actions
+    primary_resource_id: actions
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: dlp_test
+    test_env_vars:
+      project: PROJECT_NAME
+    test_vars_overrides:
+      name: '"tf_test_" + randomSuffix'
+    steps:
+      - name: dlp_job_trigger_job_notification_emails
+      - name: dlp_job_trigger_deidentify_basic
+      - name: dlp_job_trigger_job_notification_emails
+  - name: dlp_job_trigger_deidentify_update
+    primary_resource_id: actions
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: dlp_test
+    test_env_vars:
+      project: PROJECT_NAME
+    test_vars_overrides:
+      name: '"tf_test_" + randomSuffix'
+    steps:
+      - name: dlp_job_trigger_deidentify_basic
+      - name: dlp_job_trigger_deidentify_update
+  - name: dlp_job_trigger_inspect_optional
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_job_trigger_inspect_optional_basic
+      - name: dlp_job_trigger_start
+      - name: dlp_job_trigger_inspect_optional_basic
+  - name: dlp_job_trigger_save_to_cloud_storage
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_job_trigger_inspect_update_save_to_cloud_storage
+      - name: dlp_job_trigger_inspect_update_save_to_cloud_storage_update
+  - name: dlp_job_trigger_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_job_trigger_start
+      - name: dlp_job_trigger_update
+  - name: dlp_job_trigger_fields_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_job_trigger_identifying_fields
+      - name: dlp_job_trigger_identifying_fields_update
+      - name: dlp_job_trigger_excluded_fields
+      - name: dlp_job_trigger_excluded_fields_update
+      - name: dlp_job_trigger_included_fields
+      - name: dlp_job_trigger_included_fields_update
+  - name: dlp_job_trigger_custom_info_types
+    primary_resource_id: custom_info_types
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_job_trigger_custom_info_types
+      - name: dlp_job_trigger_custom_info_types_update
+      - name: dlp_job_trigger_custom_info_types_unset_children
+      - name: dlp_job_trigger_custom_info_types_unset_swap
+      - name: dlp_job_trigger_custom_info_types_unset_parents
 parameters:
   - name: parent
     type: String
@@ -404,6 +485,18 @@ properties:
                         - SENSITIVITY_LOW
                         - SENSITIVITY_MODERATE
                         - SENSITIVITY_HIGH
+          - name: contentOptions
+            type: Array
+            description: |
+              List of options defining data content to scan. If empty, text, images, and other content will be included.
+            item_type:
+              type: Enum
+              description: |
+                This field only has a name and description because of MM
+                limitations. It should not appear in downstreams.
+              enum_values:
+                - CONTENT_TEXT
+                - CONTENT_IMAGE
           - name: ruleSet
             type: Array
             description: |
@@ -776,6 +869,126 @@ properties:
                   allow_empty_object: true
                   properties: []
                   # Meant to be an empty object with no properties - see here : https://cloud.google.com/dlp/docs/reference/rest/v2/InspectConfig#SurrogateType
+                - name: detectionRules
+                  type: Array
+                  description: |
+                    Set of detection rules to apply to all findings of this CustomInfoType. Rules are applied in the order
+                    that they are specified. Only supported for the `dictionary`, `regex`, and `stored_type` CustomInfoTypes.
+                  item_type:
+                    type: NestedObject
+                    properties:
+                      - name: hotwordRule
+                        type: NestedObject
+                        description: Hotword-based detection rule.
+                        properties:
+                          - name: hotwordRegex
+                            type: NestedObject
+                            description: Regular expression pattern defining what qualifies as a hotword.
+                            required: true
+                            properties:
+                              - name: pattern
+                                type: String
+                                description: |
+                                  Pattern defining the regular expression. Its syntax
+                                  (https://github.com/google/re2/wiki/Syntax) can be found under the google/re2 repository on GitHub.
+                                required: true
+                              - name: groupIndexes
+                                type: Array
+                                description: |
+                                  The index of the submatch to extract as findings. When not specified,
+                                  the entire match is returned. No more than 3 may be included.
+                                item_type:
+                                  type: Integer
+                          - name: proximity
+                            type: NestedObject
+                            description: |
+                              Proximity of the finding within which the entire hotword must reside. The total length of the window cannot
+                              exceed 1000 characters. Note that the finding itself will be included in the window, so that hotwords may be
+                              used to match substrings of the finding itself. For example, the certainty of a phone number regex
+                              `(\d{3}) \d{3}-\d{4}` could be adjusted upwards if the area code is known to be the local area code of a company
+                              office using the hotword regex `(xxx)`, where `xxx` is the area code in question.
+                            required: true
+                            properties:
+                              - name: windowBefore
+                                type: Integer
+                                description: |
+                                  Number of characters before the finding to consider. Either this or window_after must be specified.
+                              - name: windowAfter
+                                type: Integer
+                                description: |
+                                  Number of characters after the finding to consider. Either this or window_before must be specified.
+                          - name: likelihoodAdjustment
+                            type: NestedObject
+                            description: |
+                              Likelihood adjustment to apply to all matching findings.
+                            required: true
+                            properties:
+                              - name: fixedLikelihood
+                                type: Enum
+                                description: |
+                                  Set the likelihood of a finding to a fixed value. Either this or relative_likelihood can be set.
+                                enum_values:
+                                  - VERY_UNLIKELY
+                                  - UNLIKELY
+                                  - POSSIBLE
+                                  - LIKELY
+                                  - VERY_LIKELY
+                              - name: relativeLikelihood
+                                type: Integer
+                                description: |
+                                  Increase or decrease the likelihood by the specified number of levels. For example,
+                                  if a finding would be POSSIBLE without the detection rule and relativeLikelihood is 1,
+                                  then it is upgraded to LIKELY, while a value of -1 would downgrade it to UNLIKELY.
+                                  Likelihood may never drop below VERY_UNLIKELY or exceed VERY_LIKELY, so applying an
+                                  adjustment of 1 followed by an adjustment of -1 when base likelihood is VERY_LIKELY
+                                  will result in a final likelihood of LIKELY. Either this or fixed_likelihood can be set.
+                - name: fileLabelInfoType
+                  type: NestedObject
+                  description: Configuration for a custom infoType that detects file labels.
+                  properties:
+                    - name: googleDriveLabel
+                      type: NestedObject
+                      description: Google Drive labels published by Google.
+                      properties:
+                        - name: labelId
+                          type: String
+                          description: The label ID of the Google Drive label.
+                          required: true
+                        - name: labelFieldsToMatch
+                          type: Array
+                          description: The field values of the Google Drive label to match.
+                          item_type:
+                            type: NestedObject
+                            properties:
+                              - name: id
+                                type: String
+                                description: The identifier of the Label Field.
+                                required: true
+                              - name: value
+                                type: String
+                                description: The value of the Label Field to match.
+                                required: true
+                    - name: sensitivityLabel
+                      type: NestedObject
+                      description: Sensitivity labels published by Microsoft.
+                      properties:
+                        - name: guid
+                          type: String
+                          description: The GUID of the sensitivity label.
+                          required: true
+                - name: metadataKeyValueExpression
+                  type: NestedObject
+                  description: |
+                    Configuration for a custom infoType that detects key-value pairs in the metadata matching the specified regular expressions.
+                  properties:
+                    - name: keyRegex
+                      type: String
+                      description: The regular expression for the key.
+                      required: true
+                    - name: valueRegex
+                      type: String
+                      description: The regular expression for the value.
+                      required: true
       - name: storageConfig
         type: NestedObject
         description: Information on where to inspect

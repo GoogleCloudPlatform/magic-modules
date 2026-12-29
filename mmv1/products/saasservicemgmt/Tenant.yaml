@@ -35,6 +35,18 @@ samples:
         resource_id_vars:
           saas_name: example-saas
           tenant_name: example-tenant
+  - name: saas_runtime_tenant_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@gcp-sa-saasservicemgmt.iam.gserviceaccount.com"
+        role: "roles/saasservicemgmt.serviceAgent"
+    resource_id_vars:
+      saas_name: "example-saas"
+      tenant_name: "example-tenant"
+    steps:
+      - name: saas_runtime_tenant_basic
+      - name: saas_runtime_tenant_update
 parameters:
   - name: location
     type: String

@@ -1,0 +1,26 @@
+resource "google_spanner_instance" "main" {
+  name         = "{{index $.ResourceIdVars "instance_name"}}"
+  display_name = "Terraform test"
+
+  config           = "nam3"
+  processing_units = 200
+}
+
+resource "google_spanner_database" "{{$.PrimaryResourceId}}" {
+  instance = google_spanner_instance.main.name
+  name     = "{{index $.ResourceIdVars "database_name"}}"
+  ddl = [
+    "CREATE TABLE t1 (t1 INT64 NOT NULL,) PRIMARY KEY(t1)",
+    "CREATE TABLE t2 (t2 INT64 NOT NULL,) PRIMARY KEY(t2)",
+  ]
+
+  encryption_config {
+    kms_key_names = [
+      "{{index $.ResourceIdVars "key_name1"}}",
+      "{{index $.ResourceIdVars "key_name2"}}",
+      "{{index $.ResourceIdVars "key_name3"}}",
+    ]
+  }
+
+  deletion_protection = false
+}

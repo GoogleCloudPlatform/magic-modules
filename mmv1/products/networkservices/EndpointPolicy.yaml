@@ -54,6 +54,15 @@ samples:
       - name: network_services_endpoint_policy_empty_match
         resource_id_vars:
           resource_name: my-endpoint-policy
+  - name: network_services_endpoint_policy_update
+    primary_resource_id: foobar
+    min_version: beta
+    exclude_basic_doc: true
+    resource_id_vars:
+      endpoint_policy_name: endpoint-policy-
+    steps:
+      - name: network_services_endpoint_policy_update_start
+      - name: network_services_endpoint_policy_update
 parameters:
   - name: name
     type: String

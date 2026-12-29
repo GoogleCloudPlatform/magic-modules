@@ -1,0 +1,8 @@
+resource "google_dns_managed_zone" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "zone_name"}}"
+  dns_name = "{{index $.ResourceIdVars "dns_name"}}"
+
+  dnssec_config {
+    state = "off"
+  }
+}

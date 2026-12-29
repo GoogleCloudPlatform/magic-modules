@@ -171,6 +171,17 @@ samples:
           cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
         test_vars_overrides:
           cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+  - name: gkebackup_restoreplan_update
+    primary_resource_id: restore_plan
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: restore-plan
+      cluster: projects/my-project-name/locations/us-east1/clusters/restore-plan-cluster
+    test_vars_overrides:
+      cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+    steps:
+      - name: gkebackup_restoreplan_update_full
+      - name: gkebackup_restoreplan_update
 parameters:
   - name: location
     type: String

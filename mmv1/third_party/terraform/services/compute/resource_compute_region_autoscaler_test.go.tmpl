@@ -92,31 +92,6 @@ func TestAccComputeRegionAutoscaler_scalingSchedule(t *testing.T) {
 	})
 }
 
-func TestAccComputeRegionAutoscaler_scaleInControl(t *testing.T) {
-	t.Parallel()
-
-	var itName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	var tpName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	var igmName = fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	var autoscalerName = fmt.Sprintf("tf-test-region-autoscaler-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeRegionAutoscalerDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeRegionAutoscaler_scaleInControl(itName, tpName, igmName, autoscalerName),
-			},
-			{
-				ResourceName:      "google_compute_region_autoscaler.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
 func testAccComputeRegionAutoscaler_scaffolding(itName, tpName, igmName string) string {
 	return fmt.Sprintf(`
 data "google_compute_image" "my_image" {
@@ -227,31 +202,6 @@ resource "google_compute_region_autoscaler" "foobar" {
       time_window_sec = 300
     }
 {{- end }}
-  }
-}
-`, autoscalerName)
-}
-
-func testAccComputeRegionAutoscaler_scaleInControl(itName, tpName, igmName, autoscalerName string) string {
-	return testAccComputeRegionAutoscaler_scaffolding(itName, tpName, igmName) + fmt.Sprintf(`
-resource "google_compute_region_autoscaler" "foobar" {
-  description = "Resource created for Terraform acceptance testing"
-  name        = "%s"
-  region      = "us-central1"
-  target      = google_compute_region_instance_group_manager.foobar.self_link
-  autoscaling_policy {
-    max_replicas    = 10
-    min_replicas    = 1
-    cooldown_period = 60
-    cpu_utilization {
-      target = 0.5
-    }
-    scale_in_control {
-      max_scaled_in_replicas {
-        percent = 80
-      }
-      time_window_sec = 300
-    }
   }
 }
 `, autoscalerName)

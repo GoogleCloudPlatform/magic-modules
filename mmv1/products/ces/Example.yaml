@@ -34,6 +34,20 @@ samples:
           base_agent_id: 'base-agent-id'
           child_agent_id: 'child-agent-id'
           toolset_id: 'toolset-id'
+  - name: ces_example_update
+    primary_resource_id: my-example
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      base_agent_id: "base-agent-id"
+      child_agent_id: "child-agent-id"
+      example_id: "example-id"
+      my_app: "my-app"
+      my_example: "my-example"
+      toolset_id: "toolset-id"
+    steps:
+      - name: ces_example_update_basic
+      - name: ces_example_update
 autogen_status: RXhhbXBsZQ==
 parameters:
   - name: location

@@ -39,6 +39,11 @@ async:
   include_project: false
 autogen_status: SW5zaWdodHNDb25maWc=
 autogen_async: true
+# Maps google.rpc.Status.details (repeated google.protobuf.Any) to JSON-serialized errors.details.detail_message.
+extra_metadata_fields:
+  - api_field: 'errors.details'
+    field: 'errors.details.detail_message'
+    json: true
 samples:
   - name: developer_connect_insights_config_basic
     external_providers: [time]
@@ -191,12 +196,13 @@ properties:
             A list of messages that carry the error details.  There is a common set of
             message types for APIs to use.
           output: true
+          custom_flatten: 'templates/terraform/custom_flatten/developer_connect_insights_config_errors_details.go.tmpl'
           item_type:
             type: NestedObject
             properties:
               - name: detail_message
                 type: String
-                description: A message with details about the error.
+                description: A JSON-encoded message with details about the error.
                 output: true
   - name: createTime
     type: String
@@ -266,6 +272,38 @@ properties:
               output: true
               immutable: false
               required: false
+        - name: appHubService
+          type: NestedObject
+          description: AppHubService represents the App Hub Service.
+          output: true
+          properties:
+            - name: apphubService
+              type: String
+              description: |
+                The name of the App Hub Service.
+                Format:
+                `projects/{project}/locations/{location}/applications/{application}/services/{service}`.
+              output: true
+            - name: criticality
+              type: String
+              description: The criticality of the App Hub Service.
+              output: true
+            - name: environment
+              type: String
+              description: The environment of the App Hub Service.
+              output: true
+        - name: googleCloudRun
+          type: NestedObject
+          description: GoogleCloudRun represents the Cloud Run runtime.
+          output: true
+          properties:
+            - name: serviceUri
+              type: String
+              description: |
+                The name of the Cloud Run service.
+                Format:
+                `projects/{project}/locations/{location}/services/{service}`.
+              output: true
   - name: state
     type: String
     description: |-

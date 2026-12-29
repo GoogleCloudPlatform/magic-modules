@@ -82,6 +82,20 @@ samples:
           expiry_time: '2215-02-04T15:01:23Z'
         ignore_read_extra:
           - project
+  - name: scc_v2_project_mute_config_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      mute_config_id: config-
+    test_env_vars:
+      project_id: PROJECT_NAME
+    steps:
+      - name: scc_v2_project_mute_config_update
+        vars:
+          description: A test project mute config
+      - name: scc_v2_project_mute_config_update
+        vars:
+          description: An updated test project mute config
 parameters:
   - name: location
     type: String
@@ -151,3 +165,10 @@ properties:
 
       A timestamp in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to
       nine fractional digits. Examples: "2014-10-02T15:01:23Z" and "2014-10-02T15:01:23.045123456Z".
+  - name: cryptoKeyName
+    type: String
+    description: |
+      The resource name of the Cloud KMS CryptoKey used to encrypt this
+      configuration data, if CMEK was enabled during Security Command Center
+      activation.
+    output: true

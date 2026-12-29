@@ -13,6 +13,8 @@
 # limitations under the License.
 name: ProjectAccessPolicy
 api_resource_type_kind: AccessPolicy
+api_variant_patterns:
+  - projects/{project}/locations/{location}/accessPolicies/{accessPolicy}
 description: |
   Represents an IAM v3 Access Policy parented by a Project. This policy defines rules
   that allow or deny access to resources within the specified project based on principals and conditions.

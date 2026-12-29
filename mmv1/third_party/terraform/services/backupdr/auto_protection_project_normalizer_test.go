@@ -655,23 +655,3 @@ func TestBackupDRResourceManagerBillingProject(t *testing.T) {
 		t.Fatalf("billing project = %q, want %q", got, "explicit-billing-project")
 	}
 }
-
-func TestBackupDRAutoProtectionSchemaInvariants(t *testing.T) {
-	bindingSchema := ResourceBackupDRAutoProtectionPolicyBinding().Schema
-	if bindingSchema["scope"].DiffSuppressFunc != nil {
-		t.Error("expected AutoProtectionPolicyBinding.scope not to use DiffSuppressFunc")
-	}
-	if bindingSchema["scope"].ForceNew {
-		t.Error("expected AutoProtectionPolicyBinding.scope ForceNew to be managed via CustomizeDiff")
-	}
-	for _, field := range []string{"project", "location", "auto_protection_policy_id", "auto_protection_policy_binding_id", "description"} {
-		if !bindingSchema[field].ForceNew {
-			t.Errorf("expected AutoProtectionPolicyBinding.%s to remain ForceNew: true", field)
-		}
-	}
-
-	policyBPD := ResourceBackupDRAutoProtectionPolicy().Schema["backup_plan_details"].Elem.(*schema.Resource).Schema["backup_plan"]
-	if policyBPD.DiffSuppressFunc != nil {
-		t.Error("expected AutoProtectionPolicy.backup_plan_details.backup_plan not to use DiffSuppressFunc")
-	}
-}

@@ -14,6 +14,8 @@
 ---
 name: 'RegionTargetHttpsProxy'
 api_resource_type_kind: TargetHttpsProxy
+api_variant_patterns:
+  - 'projects/{project}/regions/{region}/targetHttpsProxies/{targetHttpsProxy}'
 description: |
   Represents a RegionTargetHttpsProxy resource, which is used by one or more
   forwarding rules to route incoming HTTPS requests to a URL map.

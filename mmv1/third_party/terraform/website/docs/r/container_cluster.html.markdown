@@ -951,7 +951,7 @@ maintenance_policy {
       *   `minutes`: The minute of the hour (integer value between 0 and 59).
       *   `seconds`: The second of the minute (integer value between 0 and 59).
 
-  *   `window_duration`: The length of each maintenance window instance. Specified as a sequence of decimal numbers, each with an optional fraction and a unit suffix, such as `"300s"`, `"1.5m"`, and `"2h45m"`. Valid time units are "ns", "us" (or "µs"), "ms", "s", "m", "h". The value must be a positive duration.
+  *   `window_duration`: The length of each maintenance window instance. A duration in seconds with up to nine fractional digits, ending with 's'. Example: `"14400s"`. The value must be a positive duration. Note: Go duration units other than `"s"` (such as `"4h"`, `"1.5m"`, `"2h45m"`) are deprecated and will be removed in a future major release.
 
   *   `recurrence`: Defines when the window recurs, using the [RFC5545](https://tools.ietf.org/html/rfc5545#section-3.8.5.3) RRULE format.
 
@@ -969,7 +969,7 @@ maintenance_policy {
       minutes = 0
       seconds = 0
     }
-    window_duration = "4h"
+    window_duration = "14400s"
     recurrence      = "FREQ=DAILY"
   }
 }
@@ -988,7 +988,7 @@ maintenance_policy {
       minutes = 0
       seconds = 0
     }
-    window_duration = "8h"
+    window_duration = "28800s"
     recurrence      = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
   }
 }

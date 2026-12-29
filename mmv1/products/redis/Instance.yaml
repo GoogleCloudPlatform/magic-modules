@@ -151,6 +151,14 @@ samples:
           prevent_destroy: "false"
         oics_vars_overrides:
           prevent_destroy: "false"
+  - name: redis_instance_auth_enabled
+    primary_resource_id: cache
+    exclude_basic_doc: true
+    resource_id_vars:
+      memory_cache: "memory-cache"
+    steps:
+      - name: redis_instance_auth_enabled_basic
+      - name: redis_instance_auth_enabled
 virtual_fields:
   - name: deletion_protection
     description: |

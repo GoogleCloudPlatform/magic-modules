@@ -40,12 +40,11 @@ For more information about testing, see the [official Terraform documentation](h
 
 ## Add unit tests
 
-A unit test verifies functionality that is not related to interactions with the API, such as
-[diff suppress functions]({{<ref "/reference/field#diff_suppress_func" >}}),
-[validation functions]({{<ref "/reference/field#validation" >}}),
-CustomizeDiff functions, and so on.
+A unit test verifies isolated, package-owned Go logic—such as [diff suppress functions]({{<ref "/reference/field#diff_suppress_func" >}}), custom [validation functions]({{<ref "/reference/field#validation" >}}), `CustomizeDiff` branching, parsers, or custom expanders/flatteners—where breaking production behavior would fail an assertion.
 
-Unit tests should be added to the appropriate folder in [`magic-modules/mmv1/third_party/terraform/services`](https://github.com/GoogleCloudPlatform/magic-modules/tree/main/mmv1/third_party/terraform/services) in the file called `resource_PRODUCT_RESOURCE_test.go`. (You may need to create this file if it does not already exist. Replace PRODUCT with the product name and RESOURCE with the resource name; it should match the name of the generated resource file.)
+Focus unit tests on behavior owned by the package under test, not Go's stdlib, the Terraform SDK, standard MMv1-generated code, or shared helpers already tested in their own package. Prefer acceptance tests for declarative schema behavior and standard CRUD.
+
+Provider resource unit tests go alongside the resource in [`magic-modules/mmv1/third_party/terraform/services`](https://github.com/GoogleCloudPlatform/magic-modules/tree/main/mmv1/third_party/terraform/services) as `resource_PRODUCT_RESOURCE_test.go` (or `resource_PRODUCT_RESOURCE_internal_test.go` for unexported functions). Create the file if it does not already exist.
 
 Unit tests should be named like `TestFunctionName` - for example, `TestDiskImageDiffSuppress` would contain tests for the `DiskImageDiffSuppress` function.
 

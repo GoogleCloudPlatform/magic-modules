@@ -100,6 +100,23 @@ samples:
       - name: 'image_full_update'
         vars:
           architecture: 'ARM64'
+  - name: 'image_resource_manager_tags'
+    primary_resource_id: 'image_with_resource_manager_tags'
+    exclude_basic_doc: true
+    resource_id_vars:
+      tag_key_name: 'image-tag-'
+      tag_value_1_name: 'value-one-'
+      tag_value_2_name: 'value-two-'
+      image_name: 'image-rmt'
+    test_env_vars:
+      project_id: 'PROJECT_NAME'
+  - name: 'image_with_license'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      image_name: 'image-test'
+    test_vars_overrides:
+      image_name: '"image-test-" + randomSuffix'
 parameters:
 properties:
   - name: 'architecture'

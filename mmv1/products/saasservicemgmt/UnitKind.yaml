@@ -132,6 +132,14 @@ properties:
         description: |-
           Revision of the component. If the component does not have a revision,
           this is the revision of the composite ApplicationTemplate.
+  - name: boundaryType
+    type: String
+    description: |
+      The type of project boundary this unit kind represents.
+      Possible values:
+      BOUNDARY_TYPE_TENANT_PROJECT
+      BOUNDARY_TYPE_MANAGED_PROJECT
+    output: true
   - name: createTime
     type: String
     description: The timestamp when the resource was created.
@@ -143,6 +151,12 @@ properties:
       of this UnitKind.
       If not specified, a new unit must explicitly reference which release to use
       for its creation.
+  - name: deleteTime
+    type: String
+    description: |
+      The timestamp when the resource was marked for deletion
+      (deletion is an asynchronous operation).
+    output: true
   - name: dependencies
     type: Array
     description: |-

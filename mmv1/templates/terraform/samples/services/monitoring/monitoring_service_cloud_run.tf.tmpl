@@ -1,0 +1,9 @@
+resource "google_monitoring_service" "{{$.PrimaryResourceId}}" {
+  service_id   = "{{index $.ResourceIdVars "service_id"}}"
+  display_name = "My Cloud Run Service"
+
+  cloud_run {
+    service_name = "my-cloud-run-service"
+    location     = "us-central1"
+  }
+}

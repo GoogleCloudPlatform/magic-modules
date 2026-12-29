@@ -46,6 +46,17 @@ samples:
       nested_folder_name: Nested Folder
     steps:
       - name: dataform_folder_full
+  - name: dataform_folder_update
+    primary_resource_id: dataform_folder_basic
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dataform/dataform_folder_basic.tf.tmpl
+    steps:
+      - name: dataform_folder_update_initial
+        resource_id_vars:
+          folder_name: Basic Folder-
+      - name: dataform_folder_update
+        resource_id_vars:
+          folder_name: Basic Folder Update-
 parameters:
   - name: region
     type: String

@@ -1,0 +1,34 @@
+resource "google_colab_runtime_template" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "runtime_template_name"}}"
+  display_name = "Runtime template updated"
+  location    = "us-central1"
+
+  machine_spec {
+    machine_type     = "e2-standard-4"
+  }
+
+  network_spec {
+    enable_internet_access = true
+  }
+
+  encryption_spec {
+    kms_key_name = "{{index $.ResourceIdVars "key_name"}}"
+  }
+
+  software_config {
+    env {
+      name    = "TEST"
+      value   = 1
+    }
+
+    post_startup_script_config {
+      post_startup_script = "echo 'hello world'"
+      post_startup_script_url = "gs://colab-enterprise-pss-secure/secure_pss.sh"
+      post_startup_script_behavior = "RUN_ONCE"
+    }
+
+    colab_image {
+      release_name = "py311"
+    }
+  }
+}

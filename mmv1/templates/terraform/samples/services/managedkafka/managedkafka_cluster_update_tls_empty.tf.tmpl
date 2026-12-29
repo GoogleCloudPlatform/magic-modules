@@ -1,0 +1,31 @@
+resource "google_managed_kafka_cluster" "{{$.PrimaryResourceId}}" {
+  cluster_id = "{{index $.ResourceIdVars "cluster_id"}}"
+  location = "us-central1"
+  capacity_config {
+    vcpu_count = 4
+    memory_bytes = 4512135122
+  }
+  broker_capacity_config {
+    disk_size_gib = 1500
+  }
+  gcp_config {
+    access_config {
+      network_configs {
+        subnet = "projects/${data.google_project.project.number}/regions/us-central1/subnetworks/default"
+      }
+    }
+  }
+  rebalance_config {
+    mode = "AUTO_REBALANCE_ON_SCALE_UP"
+  }
+  tls_config {
+    trust_config {
+    }
+  }
+  labels = {
+    key = "new-value"
+  }
+}
+
+data "google_project" "project" {
+}

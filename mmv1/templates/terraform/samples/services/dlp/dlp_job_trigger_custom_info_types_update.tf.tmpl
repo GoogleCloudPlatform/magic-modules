@@ -1,0 +1,115 @@
+resource "google_data_loss_prevention_job_trigger" "{{$.PrimaryResourceId}}" {
+  parent       = "projects/{{index $.TestEnvVars "project"}}"
+  description  = "Updated description"
+  display_name = "Updated displayname"
+
+  triggers {
+    schedule {
+      recurrence_period_duration = "86400s"
+    }
+  }
+
+  inspect_job {
+    inspect_template_name = "fake"
+    actions {
+      save_findings {
+        output_config {
+          table {
+            project_id = "project"
+            dataset_id = "dataset"
+          }
+        }
+      }
+    }
+    storage_config {
+      cloud_storage_options {
+        file_set {
+          url = "gs://mybucket/directory/"
+        }
+      }
+    }
+    inspect_config {
+      content_options = ["CONTENT_TEXT", "CONTENT_IMAGE"]
+
+      info_types {
+        name = "EMAIL_ADDRESS"
+      }
+
+      custom_info_types {
+        info_type {
+          name = "MY_REGEX_TYPE"
+        }
+        likelihood = "POSSIBLE"
+        regex {
+          pattern = "([0-9]{3})-([0-9]{4})"
+        }
+        detection_rules {
+          hotword_rule {
+            hotword_regex {
+              pattern       = "(customer|client) (id)"
+              group_indexes = [1, 2]
+            }
+            proximity {
+              window_before = 100
+              window_after  = 40
+            }
+            likelihood_adjustment {
+              fixed_likelihood = "LIKELY"
+            }
+          }
+        }
+        detection_rules {
+          hotword_rule {
+            hotword_regex {
+              pattern       = "(staging|dev)"
+              group_indexes = [0]
+            }
+            proximity {
+              window_before = 60
+              window_after  = 25
+            }
+            likelihood_adjustment {
+              relative_likelihood = 1
+            }
+          }
+        }
+      }
+
+      custom_info_types {
+        info_type {
+          name = "MY_DRIVE_LABEL_TYPE"
+        }
+        file_label_info_type {
+          google_drive_label {
+            label_id = "label-id-2"
+            label_fields_to_match {
+              id    = "field-id-2"
+              value = "restricted"
+            }
+          }
+        }
+      }
+
+      custom_info_types {
+        info_type {
+          name = "MY_SENSITIVITY_LABEL_TYPE"
+        }
+        file_label_info_type {
+          sensitivity_label {
+            guid = "87654321-4321-4321-4321-ba0987654321"
+          }
+        }
+      }
+
+      custom_info_types {
+        info_type {
+          name = "MY_METADATA_TYPE"
+        }
+        metadata_key_value_expression {
+          key_regex   = "tier.*"
+          value_regex = "critical.*"
+        }
+      }
+    }
+  }
+}

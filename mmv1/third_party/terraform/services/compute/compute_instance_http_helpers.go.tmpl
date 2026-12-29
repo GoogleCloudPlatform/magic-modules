@@ -220,9 +220,7 @@ func FlattenDiskHTTP(disk map[string]interface{}, configDisk map[string]any, def
 				}
 			}
 		}
-		if len(initLicenses) > 0 {
-			diskMap["licenses"] = initLicenses
-		}
+		diskMap["licenses"] = initLicenses
 		var replicaZones []string
 		if rzRaw, ok := initParams["replicaZones"].([]interface{}); ok {
 			for _, v := range rzRaw {
@@ -271,17 +269,6 @@ func FlattenDiskHTTP(disk map[string]interface{}, configDisk map[string]any, def
 	}
 	if v, ok := disk["mode"]; ok { diskMap["mode"] = v } else { diskMap["mode"] = "" }
 	if v, ok := disk["type"]; ok { diskMap["type"] = v } else { diskMap["type"] = "" }
-	if _, ok := diskMap["licenses"]; !ok {
-		var diskLicenses []string
-		if licRaw, ok := disk["licenses"].([]interface{}); ok {
-			for _, v := range licRaw {
-				if str, ok := v.(string); ok {
-					diskLicenses = append(diskLicenses, str)
-				}
-			}
-		}
-		diskMap["licenses"] = diskLicenses
-	}
 	diskMap["guest_os_features"] = flattenComputeInstanceGuestOsFeatures(guestOsFeaturesSlice)
 
 	return diskMap, nil

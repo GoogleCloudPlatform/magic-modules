@@ -184,6 +184,121 @@ samples:
           deletion_policy: '"DELETE"'
         oics_vars_overrides:
           deletion_policy: DELETE
+  - name: developer_connect_connection_github_update
+    primary_resource_id: my-connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_name: connection
+    test_vars_overrides:
+      connection_name: '"tf-test-tf-test-connection" + randomSuffix'
+    steps:
+      - name: developer_connect_connection_github_update_initial
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_github.tf.tmpl
+      - name: developer_connect_connection_github_update
+  - name: developer_connect_connection_github_enterprise_update
+    primary_resource_id: my-connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_name: connection
+    test_vars_overrides:
+      connection_name: '"tf-test-tf-test-connection" + randomSuffix'
+    steps:
+      - name: developer_connect_connection_github_enterprise_update_initial
+      - name: developer_connect_connection_github_enterprise_update
+  - name: developer_connect_connection_ghe_priv
+    primary_resource_id: my-connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_name: connection
+    test_vars_overrides:
+      connection_name: '"tf-test-tf-test-connection" + randomSuffix'
+  - name: developer_connect_connection_gitlab_update
+    primary_resource_id: my-connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_name: connection
+    test_vars_overrides:
+      connection_name: '"tf-test-tf-test-connection" + randomSuffix'
+    steps:
+      - name: developer_connect_connection_gitlab_update_initial
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_gitlab.tf.tmpl
+      - name: developer_connect_connection_gitlab_update
+  - name: developer_connect_connection_gle_priv
+    primary_resource_id: my-connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_name: connection
+    test_vars_overrides:
+      connection_name: '"tf-test-tf-test-connection" + randomSuffix'
+  - name: developer_connect_connection_gitlab_enterprise_update
+    primary_resource_id: my-connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_name: connection
+    test_vars_overrides:
+      connection_name: '"tf-test-tf-test-connection" + randomSuffix'
+    steps:
+      - name: developer_connect_connection_gitlab_enterprise_update_initial
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_gitlab_enterprise.tf.tmpl
+      - name: developer_connect_connection_gitlab_enterprise_update
+  - name: developer_connect_connection_bitbucket_cloud_update
+    primary_resource_id: my-connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_name: connection
+    test_vars_overrides:
+      connection_name: '"tf-test-tf-test-connection" + randomSuffix'
+    steps:
+      - name: developer_connect_connection_bitbucket_cloud_update_initial
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_bbc.tf.tmpl
+      - name: developer_connect_connection_bitbucket_cloud_update
+  - name: developer_connect_connection_bitbucket_data_center_update
+    primary_resource_id: my-connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_name: connection
+    test_vars_overrides:
+      connection_name: '"tf-test-tf-test-connection" + randomSuffix'
+    steps:
+      - name: developer_connect_connection_bitbucket_data_center_update_initial
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_bbdc.tf.tmpl
+      - name: developer_connect_connection_bitbucket_data_center_update
+  - name: developer_connect_connection_bbdc_priv
+    primary_resource_id: my-connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_name: connection
+    test_vars_overrides:
+      connection_name: '"tf-test-tf-test-connection" + randomSuffix'
+  - name: developer_connect_connection_http_basic_config_update
+    primary_resource_id: my-connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_name: connection
+    test_vars_overrides:
+      connection_name: '"tf-test-tf-test-connection" + randomSuffix'
+    steps:
+      - name: developer_connect_connection_http_basic_config_update_initial
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_http_conn_basic.tf.tmpl
+      - name: developer_connect_connection_http_basic_config_update
+  - name: developer_connect_connection_http_bearer_config_update
+    primary_resource_id: my-connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_name: connection
+    test_vars_overrides:
+      connection_name: '"tf-test-tf-test-connection" + randomSuffix'
+    steps:
+      - name: developer_connect_connection_http_bearer_config_update_initial
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_http_conn_bearer.tf.tmpl
+      - name: developer_connect_connection_http_bearer_config_update
+  - name: developer_connect_connection_http_config_priv
+    primary_resource_id: my-connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_name: connection
+    test_vars_overrides:
+      connection_name: '"tf-test-tf-test-connection" + randomSuffix'
 parameters:
   - name: location
     type: String

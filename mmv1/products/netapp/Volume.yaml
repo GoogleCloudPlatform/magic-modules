@@ -78,6 +78,91 @@ samples:
           network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
         ignore_read_extra:
           - deletion_policy
+  - name: netapp_volume_block_update
+    primary_resource_id: test_volume
+    exclude_basic_doc: true
+    resource_id_vars:
+      pool_name: test-pool
+      host_group_name: test-host-group
+      host_group2_name: test-host2-group
+      volume_name: test_volume
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: netapp_volume_block_update_initial
+      - name: netapp_volume_block_update
+  - name: netapp_volume_large_capacity_scale_type
+    primary_resource_id: test_volume
+    exclude_basic_doc: true
+    resource_id_vars:
+      pool_name: test-pool
+      volume_name: test_volume
+      share_name: volume-
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: netapp_volume_large_capacity_scale_type
+        vars:
+          capacity_gib: 13312
+      - name: netapp_volume_large_capacity_scale_type
+        vars:
+          capacity_gib: 13311
+  - name: netapp_volume_nfsv4_update
+    primary_resource_id: test_volume
+    exclude_basic_doc: true
+    resource_id_vars:
+      pool_name: test-pool
+      volume_name: test-volume
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: netapp_volume_nfsv4_update
+        vars:
+          snap_reserve: 10
+          has_root_access: true
+      - name: netapp_volume_nfsv4_update
+        vars:
+          snap_reserve: 20
+          has_root_access: false
+  - name: netapp_volume_auto_tiered_update
+    primary_resource_id: test_volume
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      pool_name: pool
+      volume_name: volume
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: netapp_volume_auto_tiered_update
+        vars:
+          cooling_threshold_days: 31
+      - name: netapp_volume_auto_tiered_update
+        vars:
+          cooling_threshold_days: 20
+  - name: netapp_volume_flex_auto_tier_update
+    primary_resource_id: test_volume
+    exclude_basic_doc: true
+    resource_id_vars:
+      pool_name: pool
+      volume_name: volume
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: netapp_volume_flex_auto_tier_update
+        vars:
+          cooling_threshold_days: 31
+          hot_tier_bypass_mode_enabled: false
+      - name: netapp_volume_flex_auto_tier_update
+        vars:
+          cooling_threshold_days: 20
+          hot_tier_bypass_mode_enabled: true
 virtual_fields:
   - name: deletion_policy
     description: |

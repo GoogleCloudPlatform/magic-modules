@@ -1,0 +1,19 @@
+resource "google_compute_network" "foobar" {
+  name                    = "{{index $.ResourceIdVars "router_name"}}-net"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "foobar" {
+  name          = "{{index $.ResourceIdVars "router_name"}}-subnet"
+  network       = google_compute_network.foobar.self_link
+  ip_cidr_range = "10.0.0.0/16"
+  region        = "us-central1"
+}
+
+resource "google_compute_router" "{{$.PrimaryResourceId}}" {
+  name    = "{{index $.ResourceIdVars "router_name"}}"
+  network = google_compute_network.foobar.name
+  bgp {
+    asn = 64514
+  }
+}

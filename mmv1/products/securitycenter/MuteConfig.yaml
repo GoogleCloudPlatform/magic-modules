@@ -50,6 +50,22 @@ samples:
           mute_config_id: my-config
         test_env_vars:
           org_id: ORG_ID
+  - name: scc_mute_config_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      mute_config_id: mute-config
+    test_vars_overrides:
+      mute_config_id: '"tf-test-mute-config-" + randomSuffix'
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: scc_mute_config_update
+        vars:
+          description: A Test Mute Config
+      - name: scc_mute_config_update
+        vars:
+          description: An Updated Test Mute Config
 parameters:
   - name: muteConfigId
     type: String

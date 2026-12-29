@@ -1,0 +1,22 @@
+resource "google_iam_deny_policy" "{{$.PrimaryResourceId}}" {
+  parent       = urlencode("cloudresourcemanager.googleapis.com/${google_folder.folder.id}")
+  name         = "{{index $.ResourceIdVars "policy_name"}}"
+  display_name = "A deny rule"
+  rules {
+    description = "Second rule"
+    deny_rule {
+      denied_principals = ["principalSet://goog/public:all"]
+      denial_condition {
+        title      = "Some expr"
+        expression = "!resource.matchTag('12345678/env', 'test')"
+      }
+      denied_permissions = ["cloudresourcemanager.googleapis.com/projects.delete"]
+    }
+  }
+}
+
+resource "google_folder" "folder" {
+  display_name        = "{{index $.ResourceIdVars "folder_name"}}"
+  parent              = "organizations/{{index $.TestEnvVars "org_id"}}"
+  deletion_protection = false
+}

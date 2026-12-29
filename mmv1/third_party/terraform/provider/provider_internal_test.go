@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/provider"
@@ -1634,14 +1635,13 @@ func TestProvider_ProviderConfigure_pollInterval(t *testing.T) {
 }
 
 func TestProvider_ProviderConfigure_batching(t *testing.T) {
-	//var batch []interface{}
+	defaultSendAfter := time.Second * transport_tpg.DefaultBatchSendIntervalSec
+
 	cases := map[string]struct {
 		ConfigValues                map[string]interface{}
-		EnvVariables                map[string]string
 		ExpectError                 bool
-		ExpectFieldUnset            bool
 		ExpectedEnableBatchingValue bool
-		ExpectedSendAfterValue      string
+		ExpectedSendAfterValue      time.Duration
 	}{
 		"batching can be configured with values for enable_batching and send_after": {
 			ConfigValues: map[string]interface{}{
@@ -1654,19 +1654,15 @@ func TestProvider_ProviderConfigure_batching(t *testing.T) {
 				},
 			},
 			ExpectedEnableBatchingValue: true,
-			ExpectedSendAfterValue:      "45s",
+			ExpectedSendAfterValue:      45 * time.Second,
 		},
-		"if batching is an empty block, it will set the default values for enable_batching and send_after": {
+		"if batching is not configured, it will set the default values for enable_batching and send_after": {
 			ConfigValues: map[string]interface{}{
 				"credentials": transport_tpg.TestFakeCredentialsPath,
 				// batching not set
 			},
-			// Although at the schema level it's shown that by default it's set to false, the actual default value
-			// is true and can be seen in the `ExpanderProviderBatchingConfig` struct
-			// https://github.com/GoogleCloudPlatform/magic-modules/blob/8cd4a506f0ac4db7b07a8cce914449d34df6f20b/mmv1/third_party/terraform/transport/config.go.erb#L504-L508
-			ExpectedEnableBatchingValue: false,
-			ExpectedSendAfterValue:      "", // uses "" value to be able to set the default value of 30s
-			ExpectFieldUnset:            true,
+			ExpectedEnableBatchingValue: true,
+			ExpectedSendAfterValue:      defaultSendAfter,
 		},
 		"when batching is configured with only enable_batching, send_after will be set to a default value": {
 			ConfigValues: map[string]interface{}{
@@ -1678,9 +1674,9 @@ func TestProvider_ProviderConfigure_batching(t *testing.T) {
 				},
 			},
 			ExpectedEnableBatchingValue: true,
-			ExpectedSendAfterValue:      "",
+			ExpectedSendAfterValue:      defaultSendAfter,
 		},
-		"when batching is configured with only send_after, enable_batching will be set to a default value": {
+		"when batching is configured with only send_after, enable_batching will be set to false": {
 			ConfigValues: map[string]interface{}{
 				"credentials": transport_tpg.TestFakeCredentialsPath,
 				"batching": []interface{}{
@@ -1690,7 +1686,7 @@ func TestProvider_ProviderConfigure_batching(t *testing.T) {
 				},
 			},
 			ExpectedEnableBatchingValue: false,
-			ExpectedSendAfterValue:      "45s",
+			ExpectedSendAfterValue:      45 * time.Second,
 		},
 		// Error states
 		"if batching is configured with send_after as an invalid value, there's an error": {
@@ -1702,8 +1698,7 @@ func TestProvider_ProviderConfigure_batching(t *testing.T) {
 					},
 				},
 			},
-			ExpectedSendAfterValue: "invalid value",
-			ExpectError:            true,
+			ExpectError: true,
 		},
 		"if batching is configured with send_after as number value without seconds (s), there's an error": {
 			ConfigValues: map[string]interface{}{
@@ -1714,14 +1709,12 @@ func TestProvider_ProviderConfigure_batching(t *testing.T) {
 					},
 				},
 			},
-			ExpectedSendAfterValue: "10",
-			ExpectError:            true,
+			ExpectError: true,
 		},
 	}
 
 	for tn, tc := range cases {
 		t.Run(tn, func(t *testing.T) {
-
 			// Arrange
 			ctx := context.Background()
 			acctest.UnsetTestProviderConfigEnvs(t)
@@ -1729,7 +1722,7 @@ func TestProvider_ProviderConfigure_batching(t *testing.T) {
 			d := tpgresource.SetupTestResourceDataFromConfigMap(t, p.Schema, tc.ConfigValues)
 
 			// Act
-			_, diags := provider.ProviderConfigure(ctx, d, p)
+			meta, diags := provider.ProviderConfigure(ctx, d, p)
 
 			// Assert
 			if diags.HasError() && !tc.ExpectError {
@@ -1738,42 +1731,19 @@ func TestProvider_ProviderConfigure_batching(t *testing.T) {
 			if !diags.HasError() && tc.ExpectError {
 				t.Fatal("expected error(s) but got none")
 			}
-			if diags.HasError() && tc.ExpectError {
-				v, ok := d.GetOk("batching.0.enable_batching")
-				val := v.(bool)
-				if ok {
-					if val != tc.ExpectedEnableBatchingValue {
-						t.Fatalf("expected request_timeout value set in provider data to be %v, got %v", tc.ExpectedEnableBatchingValue, val)
-					}
-					if tc.ExpectFieldUnset {
-						t.Fatalf("expected request_timeout value to not be set in provider data, got %v", val)
-					}
-				}
-
-				v, ok = d.GetOk("batching.0.send_after")
-				if ok {
-					val := v.(string)
-					if val != tc.ExpectedSendAfterValue {
-						t.Fatalf("expected send_after value set in provider data to be %v, got %v", tc.ExpectedSendAfterValue, val)
-					}
-					if tc.ExpectFieldUnset {
-						t.Fatalf("expected send_after value to not be set in provider data, got %s", val)
-					}
-				}
-				// Return early in tests where errors expected
+			if tc.ExpectError {
 				return
 			}
 
-			v := d.Get("batching.0.enable_batching")
-			enableBatching := v.(bool)
-			if enableBatching != tc.ExpectedEnableBatchingValue {
-				t.Fatalf("expected enable_batching value set in provider data to be %v, got %v", tc.ExpectedEnableBatchingValue, enableBatching)
+			config := meta.(*transport_tpg.Config)
+			if config.BatchingConfig == nil {
+				t.Fatal("expected config.BatchingConfig to be non-nil")
 			}
-
-			v = d.Get("batching.0.send_after") // checks for an empty string in order to set the default value
-			sendAfter := v.(string)
-			if sendAfter != tc.ExpectedSendAfterValue {
-				t.Fatalf("expected send_after value set in provider data to be %s, got %s", tc.ExpectedSendAfterValue, sendAfter)
+			if config.BatchingConfig.EnableBatching != tc.ExpectedEnableBatchingValue {
+				t.Fatalf("expected config.BatchingConfig.EnableBatching to be %v, got %v", tc.ExpectedEnableBatchingValue, config.BatchingConfig.EnableBatching)
+			}
+			if config.BatchingConfig.SendAfter != tc.ExpectedSendAfterValue {
+				t.Fatalf("expected config.BatchingConfig.SendAfter to be %v, got %v", tc.ExpectedSendAfterValue, config.BatchingConfig.SendAfter)
 			}
 		})
 	}

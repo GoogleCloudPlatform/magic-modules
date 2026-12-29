@@ -1,0 +1,29 @@
+resource "google_ces_app" "my-app" {
+    location     = "us"
+    display_name = "{{index $.ResourceIdVars "my_app"}}"
+    app_id       = "{{index $.ResourceIdVars "app_id"}}"
+    time_zone_settings {   
+        time_zone = "America/Los_Angeles"
+    }
+}
+
+resource "google_ces_tool" "{{$.PrimaryResourceId}}" {
+    location       = "us"
+    app            = google_ces_app.my-app.name
+    tool_id        = "{{index $.ResourceIdVars "ces_tool_basic5"}}"
+    execution_type = "SYNCHRONOUS"
+    timeout        = "30s"
+    tool_fake_config {
+        enable_fake_mode = false
+        code_block {
+            python_code = "def fake_tool_call(tool, input, callback_context): return {'result': 'fake_updated'}"
+        }
+    }
+    python_function {
+        name = "example_function_updated"
+        python_code = "def example_function_updated() -> int: return 0"
+        service_directory_config {
+            service = "projects/example/locations/us/namespaces/namespace/services/service-updated"
+        }
+    }
+}

@@ -1,0 +1,15 @@
+resource "google_container_analysis_note" "note" {
+  name = "tf-test-%{random_suffix}"
+  attestation_authority {
+    hint {
+      human_readable_name = "My Attestor"
+    }
+  }
+}
+
+resource "google_binary_authorization_attestor" "{{$.PrimaryResourceId}}" {
+  name = "tf-test-%{random_suffix}"
+  attestation_authority_note {
+    note_reference = google_container_analysis_note.note.name
+  }
+}

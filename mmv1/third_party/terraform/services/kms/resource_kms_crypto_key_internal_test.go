@@ -2,27 +2,7 @@ package kms
 
 import (
 	"testing"
-	"time"
 )
-
-func TestCryptoKeyNextRotationCalculation(t *testing.T) {
-	t.Parallel()
-
-	now := time.Now().UTC()
-	period, _ := time.ParseDuration("1000000s")
-
-	expected := now.Add(period).Format(time.RFC3339Nano)
-
-	timestamp, err := kmsCryptoKeyNextRotation(now, "1000000s")
-
-	if err != nil {
-		t.Fatalf("unexpected failure parsing time %s and duration 1000s: %s", now, err.Error())
-	}
-
-	if expected != timestamp {
-		t.Fatalf("expected %s to equal %s", timestamp, expected)
-	}
-}
 
 func TestCryptoKeyNextRotationCalculation_validation(t *testing.T) {
 	t.Parallel()

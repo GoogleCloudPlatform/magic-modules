@@ -68,6 +68,14 @@ samples:
         test_vars_overrides:
           tag_key: tags.BootstrapSharedTestProjectTagKey(t, "cert-manager-trust-config-tagkey", nil)
           tag_value: tags.BootstrapSharedTestProjectTagValue(t, "cert-manager-trust-config-tagvalue", tags.BootstrapSharedTestProjectTagKey(t, "cert-manager-trust-config-tagkey", nil))
+  - name: certificate_manager_trust_config_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      trust_config: "trust-config"
+    steps:
+      - name: certificate_manager_trust_config_update_basic
+      - name: certificate_manager_trust_config_update
 parameters:
   - name: name
     type: String

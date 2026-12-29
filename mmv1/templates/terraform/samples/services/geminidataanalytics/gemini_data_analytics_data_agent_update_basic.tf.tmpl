@@ -1,0 +1,349 @@
+resource "google_bigquery_dataset" "dataset" {
+  dataset_id                 = "{{index $.ResourceIdVars "data_agent_ds"}}"
+  location                   = "US"
+  delete_contents_on_destroy = true
+}
+
+resource "google_bigquery_table" "table" {
+  dataset_id          = google_bigquery_dataset.dataset.dataset_id
+  table_id            = "{{index $.ResourceIdVars "sales"}}"
+  deletion_protection = false
+
+  schema = jsonencode([
+    {
+      name = "order_id"
+      type = "STRING"
+      mode = "REQUIRED"
+    },
+    {
+      name = "order_total"
+      type = "FLOAT"
+      mode = "NULLABLE"
+    }
+  ])
+}
+
+resource "google_bigquery_routine" "routine" {
+  dataset_id      = google_bigquery_dataset.dataset.dataset_id
+  routine_id      = "{{index $.ResourceIdVars "routine"}}"
+  routine_type    = "SCALAR_FUNCTION"
+  language        = "SQL"
+  definition_body = "1"
+  return_type     = "{\"typeKind\" : \"INT64\"}"
+}
+
+resource "google_bigquery_job" "property_graph" {
+  job_id   = "{{index $.ResourceIdVars "job_pg"}}"
+  location = "US"
+
+  query {
+    query              = "CREATE OR REPLACE PROPERTY GRAPH ` + "`" + `${google_bigquery_dataset.dataset.project}.${google_bigquery_dataset.dataset.dataset_id}.{{index $.ResourceIdVars "graph"}}` + "`" + ` NODE TABLES (` + "`" + `${google_bigquery_dataset.dataset.project}.${google_bigquery_dataset.dataset.dataset_id}.${google_bigquery_table.table.table_id}` + "`" + ` KEY (order_id))"
+    create_disposition = ""
+    write_disposition  = ""
+  }
+}
+
+resource "google_gemini_data_analytics_data_agent" "{{$.PrimaryResourceId}}" {
+  location      = "global"
+  data_agent_id = "{{index $.ResourceIdVars "data_agent"}}"
+  display_name  = "BigQuery data agent"
+  description   = "Example Gemini Data Analytics data agent backed by BigQuery."
+
+  labels = {
+    env = "test"
+  }
+
+  data_analytics_agent {
+    published_context {
+      system_instruction = "Answer questions about sales orders."
+
+      datasource_references {
+        bq {
+          table_references {
+            project_id = google_bigquery_dataset.dataset.project
+            dataset_id = google_bigquery_dataset.dataset.dataset_id
+            table_id   = google_bigquery_table.table.table_id
+
+            schema {
+              description  = "Sales orders table."
+              display_name = "Sales Orders"
+              synonyms     = ["orders", "purchases"]
+              tags         = ["sales", "finance"]
+
+              fields {
+                name         = "order_id"
+                type         = "STRING"
+                description  = "Unique order identifier."
+                mode         = "REQUIRED"
+                synonyms     = ["id"]
+                tags         = ["identifier"]
+                category     = "DIMENSION"
+                value_format = "@"
+                subfields = jsonencode([
+                  {
+                    name        = "nested_id"
+                    type        = "STRING"
+                    description = "Nested identifier."
+                    mode        = "NULLABLE"
+                  }
+                ])
+              }
+
+              filters {
+                field = "order_id"
+                value = "1"
+                type  = "ALWAYS_FILTER"
+              }
+            }
+          }
+
+          property_graph_references {
+            project_id        = google_bigquery_dataset.dataset.project
+            dataset_id        = google_bigquery_dataset.dataset.dataset_id
+            property_graph_id = "{{index $.ResourceIdVars "graph"}}"
+          }
+        }
+      }
+
+      options {
+        model = "LATEST_GA_MODEL"
+        analysis {
+          python {
+            enabled = true
+          }
+        }
+        datasource {
+          big_query_max_billed_bytes = 1000000000
+        }
+      }
+
+      example_queries {
+        natural_language_question = "What is the total order value?"
+        sql_query                 = "SELECT SUM(order_total) AS total_order_value FROM {{index $.ResourceIdVars "sales"}} WHERE order_id = @order_id"
+
+        parameters {
+          name        = "order_id"
+          description = "The order ID to filter by."
+          data_type   = "STRING"
+        }
+      }
+
+      looker_golden_queries {
+        natural_language_questions = ["What are total sales by region?"]
+
+        looker_query {
+          model     = "sales_model"
+          explore   = "orders"
+          fields    = ["orders.region", "orders.total_sales"]
+          sorts     = ["orders.total_sales desc"]
+          limit     = "100"
+          query_id  = "101"
+          client_id = "abc123xyz"
+
+          filters {
+            field = "orders.status"
+            value = "COMPLETE"
+          }
+
+          dynamic_fields {
+            category          = "table_calculation"
+            name              = "percent_of_total"
+            label             = "Percent of Total"
+            based_on          = "orders.total_sales"
+            type              = "sum"
+            description       = "Percentage of total sales."
+            expression        = "$${orders.total_sales} / sum($${orders.total_sales})"
+            filter_expression = "$${orders.status} = \"COMPLETE\""
+            value_format      = "0.0%"
+            value_format_name = "percent_1"
+            calculation_type  = "percent_of_column_sum"
+            args              = ["orders.total_sales"]
+            kind_hint         = "measure"
+            type_hint         = "number"
+            is_disabled       = true
+          }
+
+          dynamic_fields {
+            name = "minimal_published_field"
+          }
+        }
+      }
+
+      glossary_terms {
+        display_name = "Order"
+        description  = "A customer purchase transaction."
+        labels       = ["sales", "transaction"]
+      }
+
+      schema_relationships {
+        left_schema_paths {
+          table_fqn = "${google_bigquery_dataset.dataset.project}.${google_bigquery_dataset.dataset.dataset_id}.${google_bigquery_table.table.table_id}"
+          paths     = ["order_id"]
+        }
+        right_schema_paths {
+          table_fqn = "${google_bigquery_dataset.dataset.project}.${google_bigquery_dataset.dataset.dataset_id}.${google_bigquery_table.table.table_id}"
+          paths     = ["order_total"]
+        }
+        sources          = ["LLM_SUGGESTED"]
+        confidence_score = 0.9
+      }
+
+      user_functions {
+        bq_routines {
+          description = "Returns a constant scalar value."
+          routine_reference {
+            project_id = google_bigquery_dataset.dataset.project
+            dataset_id = google_bigquery_dataset.dataset.dataset_id
+            routine_id = google_bigquery_routine.routine.routine_id
+          }
+        }
+      }
+    }
+
+    staging_context {
+      system_instruction = "Answer staging questions about Looker orders."
+
+      datasource_references {
+        looker {
+          explore_references {
+            lookml_model        = "sales_model"
+            explore             = "orders"
+            looker_instance_uri = "https://example.looker.com"
+
+            schema {
+              description  = "Looker orders explore."
+              display_name = "Orders Explore"
+              synonyms     = ["orders_explore"]
+              tags         = ["looker", "sales"]
+
+              fields {
+                name         = "orders.id"
+                type         = "STRING"
+                description  = "Looker order ID."
+                mode         = "NULLABLE"
+                synonyms     = ["order_id"]
+                tags         = ["key"]
+                category     = "DIMENSION"
+                value_format = "@"
+                subfields = jsonencode([
+                  {
+                    name        = "sub_order_id"
+                    type        = "STRING"
+                    description = "Sub order ID."
+                    mode        = "NULLABLE"
+                  }
+                ])
+              }
+
+              filters {
+                field = "orders.id"
+                value = "100"
+                type  = "ALWAYS_FILTER"
+              }
+            }
+          }
+
+          explore_references {
+            lookml_model = "private_sales_model"
+            explore      = "private_orders"
+
+            private_looker_instance_info {
+              looker_instance_id     = "private-instance-1"
+              service_directory_name = "projects/test-proj/locations/us-central1/namespaces/ns/services/svc"
+            }
+          }
+        }
+      }
+
+      options {
+        datasource {
+          big_query_max_billed_bytes = 1000000000
+        }
+      }
+
+      example_queries {
+        natural_language_question = "What is the staging order count?"
+        sql_query                 = "SELECT COUNT(*) FROM {{index $.ResourceIdVars "sales"}} WHERE order_id = @order_id"
+
+        parameters {
+          name        = "order_id"
+          description = "Staging order ID filter."
+          data_type   = "STRING"
+        }
+      }
+
+      looker_golden_queries {
+        natural_language_questions = ["What are staging sales?"]
+
+        looker_query {
+          model     = "sales_model"
+          explore   = "orders"
+          fields    = ["orders.id"]
+          sorts     = ["orders.id asc"]
+          limit     = "50"
+          query_id  = "202"
+          client_id = "def456uvw"
+
+          filters {
+            field = "orders.id"
+            value = "100"
+          }
+
+          dynamic_fields {
+            category          = "dimension"
+            name              = "order_bucket"
+            label             = "Order Bucket"
+            based_on          = "orders.id"
+            type              = "count"
+            description       = "Staging order bucket."
+            expression        = "if($${orders.id} > 100, \"high\", \"low\")"
+            filter_expression = "$${orders.id} > 0"
+            value_format      = "#,##0"
+            value_format_name = "decimal_0"
+            calculation_type  = "bin"
+            args              = ["orders.id", "10"]
+            kind_hint         = "dimension"
+            type_hint         = "string"
+            is_disabled       = false
+          }
+
+          dynamic_fields {
+            label = "Minimal Staging Field"
+          }
+        }
+      }
+
+      glossary_terms {
+        display_name = "StagingOrder"
+        description  = "A staging purchase transaction."
+        labels       = ["staging"]
+      }
+
+      schema_relationships {
+        left_schema_paths {
+          table_fqn = "${google_bigquery_dataset.dataset.project}.${google_bigquery_dataset.dataset.dataset_id}.${google_bigquery_table.table.table_id}"
+          paths     = ["order_id"]
+        }
+        right_schema_paths {
+          table_fqn = "${google_bigquery_dataset.dataset.project}.${google_bigquery_dataset.dataset.dataset_id}.${google_bigquery_table.table.table_id}"
+          paths     = ["order_total"]
+        }
+        sources          = ["BIGQUERY_JOB_HISTORY"]
+        confidence_score = 0.8
+      }
+
+      user_functions {
+        bq_routines {
+          description = "Staging scalar function."
+          routine_reference {
+            project_id = google_bigquery_dataset.dataset.project
+            dataset_id = google_bigquery_dataset.dataset.dataset_id
+            routine_id = google_bigquery_routine.routine.routine_id
+          }
+        }
+      }
+    }
+  }
+
+  depends_on = [google_bigquery_job.property_graph]
+}

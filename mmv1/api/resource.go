@@ -515,11 +515,6 @@ type TGCResource struct {
 	// But they have the same api resource type: address
 	CaiResourceKind string `yaml:"cai_resource_kind,omitempty"`
 
-	// [Optional] The parameter that uniquely identifies the resource.
-	// Generally, it shouldn't be set when the identity can be decided.
-	// Otherswise, it should be set.
-	CaiIdentity string `yaml:"cai_identity,omitempty"`
-
 	// Tests for TGC, will automatically be filled with resource's examples
 	// and handwritten tests. Can be specified in order to skip specific tests.
 	TGCTests []resource.TGCTest `yaml:"tgc_tests,omitempty"`
@@ -2472,15 +2467,18 @@ func (r Resource) IsExcluded() bool {
 	return r.Exclude || r.ExcludeResource
 }
 
-func (r Resource) TestSamples() []*resource.Sample {
+func (r Resource) DocSamples() []*resource.Sample {
 	return google.Reject(r.Samples, func(s *resource.Sample) bool {
-		if s.ExcludeTest {
-			return true
-		}
 		if s.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, s.MinVersion) {
 			return true
 		}
 		return len(s.TestSteps()) == 0
+	})
+}
+
+func (r Resource) TestSamples() []*resource.Sample {
+	return google.Reject(r.DocSamples(), func(s *resource.Sample) bool {
+		return s.ExcludeTest
 	})
 }
 
@@ -2673,12 +2671,7 @@ func (r Resource) DefineAssetTypeForResourceInProduct() bool {
 // Gets the Cai asset name format
 func (r Resource) GetCaiAssetNameFormat() string {
 	caiBaseUrl := ""
-	caiId := ""
-	if r.CaiIdentity != "" {
-		caiId = r.CaiIdentity
-	} else {
-		caiId = r.getCaiId()
-	}
+	caiId := r.getCaiId()
 	caiIdTemplate := fmt.Sprintf("{{%s}}", caiId)
 	if r.CaiBaseUrl != "" {
 		if caiId == "" || strings.Contains(r.CaiBaseUrl, caiIdTemplate) {

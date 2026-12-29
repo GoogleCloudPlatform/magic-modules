@@ -1,5 +1,6 @@
 	// Build a fine-grained updateMask because UpdateApiOperation rejects
-	// top-level "details" and "details.httpOperation" paths.
+	// top-level "details", "details.httpOperation", "details.mcpTool", and
+	// "details.mcpTool.annotations" paths.
 	updateMask := []string{}
 
 	if d.HasChange("attributes") {
@@ -24,6 +25,53 @@
 		}
 		if d.HasChange("details.0.http_operation.0.method") {
 			updateMask = append(updateMask, "details.httpOperation.method")
+		}
+	}
+
+	if d.Get("details.0.mcp_tool.#").(int) > 0 {
+		if d.HasChange("details.0.mcp_tool.0.title") {
+			updateMask = append(updateMask, "details.mcpTool.title")
+		}
+		if d.HasChange("details.0.mcp_tool.0.description") {
+			updateMask = append(updateMask, "details.mcpTool.description")
+		}
+		if d.HasChange("details.0.mcp_tool.0.input_schema") {
+			updateMask = append(updateMask, "details.mcpTool.inputSchema")
+		}
+		if d.HasChange("details.0.mcp_tool.0.output_schema") {
+			updateMask = append(updateMask, "details.mcpTool.outputSchema")
+		}
+		if d.HasChange("details.0.mcp_tool.0.annotations") {
+			oldAnn, newAnn := d.GetChange("details.0.mcp_tool.0.annotations.#")
+			if oldAnn.(int) != newAnn.(int) {
+				updateMask = append(updateMask,
+					"details.mcpTool.annotations.title",
+					"details.mcpTool.annotations.readOnlyHint",
+					"details.mcpTool.annotations.destructiveHint",
+					"details.mcpTool.annotations.idempotentHint",
+					"details.mcpTool.annotations.openWorldHint",
+					"details.mcpTool.annotations.additionalHints",
+				)
+			} else {
+				if d.HasChange("details.0.mcp_tool.0.annotations.0.title") {
+					updateMask = append(updateMask, "details.mcpTool.annotations.title")
+				}
+				if d.HasChange("details.0.mcp_tool.0.annotations.0.read_only_hint") {
+					updateMask = append(updateMask, "details.mcpTool.annotations.readOnlyHint")
+				}
+				if d.HasChange("details.0.mcp_tool.0.annotations.0.destructive_hint") {
+					updateMask = append(updateMask, "details.mcpTool.annotations.destructiveHint")
+				}
+				if d.HasChange("details.0.mcp_tool.0.annotations.0.idempotent_hint") {
+					updateMask = append(updateMask, "details.mcpTool.annotations.idempotentHint")
+				}
+				if d.HasChange("details.0.mcp_tool.0.annotations.0.open_world_hint") {
+					updateMask = append(updateMask, "details.mcpTool.annotations.openWorldHint")
+				}
+				if d.HasChange("details.0.mcp_tool.0.annotations.0.additional_hints") {
+					updateMask = append(updateMask, "details.mcpTool.annotations.additionalHints")
+				}
+			}
 		}
 	}
 

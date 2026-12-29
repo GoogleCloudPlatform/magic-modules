@@ -283,6 +283,9 @@ resource "google_project_iam_policy" "acceptance" {
 
 data "google_project_iam_policy" "acceptance" {
   project     = google_project.acceptance.id
+  depends_on = [
+    google_project_iam_policy.acceptance
+  ]
 }
 
 data "google_iam_policy" "admin" {

@@ -1,0 +1,75 @@
+resource "google_bigquery_dataset" "dataset" {
+  dataset_id                 = "{{index $.ResourceIdVars "bq_analytics_ds"}}"
+  location                   = "US"
+  delete_contents_on_destroy = true
+}
+
+resource "google_bigquery_table" "table" {
+  dataset_id          = google_bigquery_dataset.dataset.dataset_id
+  table_id            = "{{index $.ResourceIdVars "sales"}}"
+  deletion_protection = false
+
+  schema = jsonencode([
+    {
+      name = "order_id"
+      type = "STRING"
+      mode = "REQUIRED"
+    }
+  ])
+}
+
+resource "google_bigquery_table" "analytics_table_1" {
+  dataset_id          = google_bigquery_dataset.dataset.dataset_id
+  table_id            = "{{index $.ResourceIdVars "analytics_1"}}"
+  deletion_protection = false
+
+  schema = jsonencode([
+    {
+      name = "event_id"
+      type = "STRING"
+      mode = "REQUIRED"
+    }
+  ])
+}
+
+resource "google_bigquery_table" "analytics_table_2" {
+  dataset_id          = google_bigquery_dataset.dataset.dataset_id
+  table_id            = "{{index $.ResourceIdVars "analytics_2"}}"
+  deletion_protection = false
+
+  schema = jsonencode([
+    {
+      name = "event_id"
+      type = "STRING"
+      mode = "REQUIRED"
+    }
+  ])
+}
+
+resource "google_gemini_data_analytics_data_agent" "{{$.PrimaryResourceId}}" {
+  location      = "global"
+  data_agent_id = "{{index $.ResourceIdVars "bq_analytics"}}"
+  display_name  = "BQ Analytics Data Agent"
+
+  data_analytics_agent {
+    published_context {
+      system_instruction = "Answer questions about sales orders."
+
+      datasource_references {
+        bq {
+          table_references {
+            project_id = google_bigquery_dataset.dataset.project
+            dataset_id = google_bigquery_dataset.dataset.dataset_id
+            table_id   = google_bigquery_table.table.table_id
+          }
+        }
+      }
+    }
+  }
+
+  depends_on = [
+    google_bigquery_table.table,
+    google_bigquery_table.analytics_table_1,
+    google_bigquery_table.analytics_table_2,
+  ]
+}

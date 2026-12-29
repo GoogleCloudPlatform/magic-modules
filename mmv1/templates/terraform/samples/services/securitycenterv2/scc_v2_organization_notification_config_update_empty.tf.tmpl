@@ -1,0 +1,16 @@
+resource "google_pubsub_topic" "scc_v2_organization_notification_config" {
+  name = "{{index $.ResourceIdVars "topic_name"}}"
+}
+
+resource "google_scc_v2_organization_notification_config" "{{$.PrimaryResourceId}}" {
+  config_id                      = "{{index $.ResourceIdVars "config_id"}}"
+  organization                   = "{{index $.TestEnvVars "org_id"}}"
+  location                       = "global"
+  description                    = "An updated test organization notification config"
+  pubsub_topic                   = google_pubsub_topic.scc_v2_organization_notification_config.id
+  deletion_notifications_enabled = false
+
+  streaming_config {
+    filter = ""
+  }
+}

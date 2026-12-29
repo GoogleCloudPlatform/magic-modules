@@ -68,6 +68,16 @@ properties:
       The unique full resource name of the serving config. Values are of the format
       `projects/{project}/locations/{location}/collections/{collection_id}/engines/{engine_id}/servingConfigs/{serving_config_id}`.
     output: true
+  - name: createTime
+    type: Time
+    description: |
+      Timestamp the ServingConfig was created at.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Timestamp the ServingConfig was last updated.
+    output: true
   - name: filterControlIds
     type: Array
     description: |
