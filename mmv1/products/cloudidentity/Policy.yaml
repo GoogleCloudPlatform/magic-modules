@@ -119,7 +119,6 @@ properties:
   - name: type
     description: |
       The type of the policy.
-      Possible values are: `POLICY_TYPE_UNSPECIFIED`, `SYSTEM`, `ADMIN`.
-      For more information, see the [API documentation](https://cloud.google.com/identity/docs/reference/rest/v1/policies#policytype).
+      For possible values, see the [API documentation](https://cloud.google.com/identity/docs/reference/rest/v1/policies#policytype).
     type: String
     output: true
