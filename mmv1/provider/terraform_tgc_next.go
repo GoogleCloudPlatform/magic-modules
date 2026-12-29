@@ -118,7 +118,7 @@ func (tgc *TerraformGoogleConversionNext) shouldGenerateProduct(resourceToGenera
 // hasServiceFiles reports whether the product has any service-specific files
 // under pkg/services/<product>/ beyond generated resources.
 func (tgc *TerraformGoogleConversionNext) hasServiceFiles() bool {
-	if tgc.Product == nil {
+	if tgc.Product == nil || tgc.Product.ApiName == "" {
 		return false
 	}
 	// Some copied service helpers (e.g. pkg/services/storage/client.go and
