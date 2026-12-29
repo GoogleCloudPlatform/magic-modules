@@ -12,7 +12,6 @@ resource "google_compute_node_group" "{{$.PrimaryResourceId}}" {
   maintenance_window {
     start_time = "08:00"
   }
-  initial_size  = 1
   node_template = google_compute_node_template.soletenant-tmpl.id
   autoscaling_policy {
     mode      = "ONLY_SCALE_OUT"
