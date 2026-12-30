@@ -118,6 +118,7 @@ samples:
       - name: dialogflowcx_flow_locked_false
       - name: dialogflowcx_flow_locked_true
       - name: dialogflowcx_flow_locked_false
+      - name: dialogflowcx_flow_locked_true
       - name: dialogflowcx_flow_locked_unset
 virtual_fields:
   - name: is_default_start_flow
