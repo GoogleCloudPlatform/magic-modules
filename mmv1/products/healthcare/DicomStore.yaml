@@ -72,6 +72,11 @@ samples:
       - name: healthcare_dicom_store_bq_stream
       - name: healthcare_dicom_store_bq_stream_schema_flattened
       - name: healthcare_dicom_store_bq_stream_schema_json
+        vars:
+          include_source_store: 'true'
+      - name: healthcare_dicom_store_bq_stream_schema_json
+        vars:
+          include_source_store: null
       - name: healthcare_dicom_store_bq_stream_unset
 parameters:
   - name: dataset
@@ -182,17 +187,11 @@ properties:
                 If true, the source store name will be included as a column in the BigQuery schema.
               required: false
             - name: schemaFlattened
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Setting this field will use flattened DICOM instances schema for the BigQuery table.
                 The flattened schema will have one column for each DICOM tag.
-              allow_empty_object: true
-              send_empty_value: true
-              properties: []
             - name: schemaJson
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Setting this field will store all the DICOM tags as a JSON type in a single column.
-              allow_empty_object: true
-              send_empty_value: true
-              properties: []

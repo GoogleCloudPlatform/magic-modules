@@ -13,7 +13,8 @@ resource "google_healthcare_dicom_store" "{{$.PrimaryResourceId}}" {
 
   stream_configs {
     bigquery_destination {
-      table_uri = "bq://${google_bigquery_dataset.bq_dataset.project}.${google_bigquery_dataset.bq_dataset.dataset_id}.${google_bigquery_table.bq_table.table_id}"
+      table_uri            = "bq://${google_bigquery_dataset.bq_dataset.project}.${google_bigquery_dataset.bq_dataset.dataset_id}.${google_bigquery_table.bq_table.table_id}"
+      include_source_store = {{index $.Vars "include_source_store"}}
       schema_json {}
     }
   }
