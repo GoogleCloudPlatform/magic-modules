@@ -338,7 +338,8 @@ func (td *TemplateData) renderFile(filePath, templatePath string, input any, tem
 	// The TemplatePath function closes over templatePath, so it is part of the cache key.
 	funcs := func() template.FuncMap {
 		funcMap := template.FuncMap{
-			"TemplatePath": func() string { return templatePath },
+			"TemplatePath":          func() string { return templatePath },
+			"LegacyTgcGeneratesIam": legacyTgcGeneratesIam,
 		}
 		for k, v := range google.TemplateFunctions(td.templateFS) {
 			funcMap[k] = v

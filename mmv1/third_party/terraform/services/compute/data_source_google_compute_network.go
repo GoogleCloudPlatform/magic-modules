@@ -10,11 +10,6 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
-// ComputeNetworkApiVersion is currently only used by the
-// google_compute_network and google_compute_networks data sources and should
-// be moved up to google_compute_network when that resource migrates to IBV.
-const ComputeNetworkApiVersion = "2026-11-01"
-
 func DataSourceGoogleComputeNetwork() *schema.Resource {
 	return &schema.Resource{
 		Read: dataSourceGoogleComputeNetworkRead,

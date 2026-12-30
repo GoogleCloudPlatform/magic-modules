@@ -12,13 +12,16 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 			return nil, err
 		}
 
-		url := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s", transport_tpg.BaseUrl(Product, config), val.Project, val.Zone, val.Name)
+		url := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s", transport_tpg.{{ if $.ResourceMetadata.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config), val.Project, val.Zone, val.Name)
 		res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 			Config:    config,
 			Method:    "GET",
 			Project:   val.Project,
 			RawURL:    url,
 			UserAgent: userAgent,
+{{- if $.ResourceMetadata.ApiVersion }}
+			ApiVersion: {{ $.ResourceMetadata.ResourceName }}ApiVersion,
+{{- end }}
 		})
 		if err != nil {
 			return nil, err

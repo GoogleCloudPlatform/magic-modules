@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -150,6 +151,103 @@ func TestTerraformGoogleConversionAllowlist(t *testing.T) {
 			slices.Sort(tc.wantFiles)
 			if !slices.Equal(gotFiles, tc.wantFiles) {
 				t.Errorf("generated files = %v, want %v", gotFiles, tc.wantFiles)
+			}
+		})
+	}
+}
+
+func TestTerraformGoogleConversionApiVersionConst(t *testing.T) {
+	t.Parallel()
+
+	fsys := os.DirFS("..")
+	cases := []struct {
+		name        string
+		productName string
+		resName     string
+		iamPolicy   *resource.IamPolicy
+		wantDeclIn  string
+	}{
+		{
+			name:        "resource-only allowlisted with non-allowlisted iam declares const in converter",
+			productName: "Spanner",
+			resName:     "Database",
+			iamPolicy:   &resource.IamPolicy{ParentResourceAttribute: "database"},
+			wantDeclIn:  "spanner/spanner_database.go",
+		},
+		{
+			name:        "resource-only allowlisted without iam declares const in converter",
+			productName: "Compute",
+			resName:     "VpnTunnel",
+			wantDeclIn:  "compute/compute_vpn_tunnel.go",
+		},
+		{
+			name:        "resource and iam both allowlisted declares const only in iam policy",
+			productName: "Compute",
+			resName:     "Snapshot",
+			iamPolicy:   &resource.IamPolicy{ParentResourceAttribute: "name"},
+			wantDeclIn:  "compute/iam_compute_snapshot.go",
+		},
+		{
+			name:        "iam-only allowlisted declares const in iam policy",
+			productName: "Compute",
+			resName:     "BackendBucket",
+			iamPolicy:   &resource.IamPolicy{ParentResourceAttribute: "name"},
+			wantDeclIn:  "compute/iam_compute_backend_bucket.go",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			res := &api.Resource{
+				Name:        tc.resName,
+				BaseUrl:     "projects/{{project}}/global/things",
+				SelfLink:    "projects/{{project}}/global/things/{{name}}",
+				IdFormat:    "projects/{{project}}/global/things/{{name}}",
+				ApiVersions: map[string]string{"ga": "2026-11-01"},
+				IamPolicy:   tc.iamPolicy,
+			}
+			prod := &api.Product{
+				Name:        tc.productName,
+				Versions:    []*product.Version{{Name: "beta", BaseUrl: "https://example.googleapis.com/v1/"}},
+				Objects:     []*api.Resource{res},
+				PackagePath: "products/" + strings.ToLower(tc.productName),
+				Compiler:    "terraformgoogleconversion-codegen",
+			}
+			prod.SetApiName()
+			prod.Version = prod.Versions[0]
+			res.SetDefault(prod)
+
+			outDir := t.TempDir()
+			tgc := NewTerraformGoogleConversion(prod, "beta", time.Now(), fsys)
+			tgc.GenerateObject(*res, outDir, "", true, false)
+
+			decl := "const " + res.ResourceName() + "ApiVersion = \"2026-11-01\""
+			servicesDir := filepath.Join(outDir, "converters/google/resources/services")
+			var declFiles []string
+			err := filepath.Walk(servicesDir, func(p string, info os.FileInfo, err error) error {
+				if err != nil || info.IsDir() {
+					return err
+				}
+				data, err := os.ReadFile(p)
+				if err != nil {
+					return err
+				}
+				if strings.Contains(string(data), decl) {
+					rel, err := filepath.Rel(servicesDir, p)
+					if err != nil {
+						return err
+					}
+					declFiles = append(declFiles, filepath.ToSlash(rel))
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatalf("walk output dir: %v", err)
+			}
+			want := []string{tc.wantDeclIn}
+			if !slices.Equal(declFiles, want) {
+				t.Errorf("files declaring %q = %v, want %v", decl, declFiles, want)
 			}
 		})
 	}

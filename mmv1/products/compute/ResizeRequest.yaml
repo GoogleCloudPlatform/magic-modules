@@ -50,6 +50,8 @@ async:
 # Custom delete method to handle resize request cancellations vs. deletions.
 # If a resize request is in the ACCEPTED state, it must be canceled before it can be
 # deleted. If a resize request is NOT in the ACCEPTED state, it can be directly deleted.
+api_version:
+  ga: '2026-11-01'
 custom_code:
   custom_delete: 'templates/terraform/custom_delete/compute_mig_resize_request_delete.go.tmpl'
 samples:
