@@ -3,7 +3,7 @@ if v, ok := d.GetOkExists("initial_size"); ok {
 	sizeParam = fmt.Sprintf("%v", v)
 }else{
 	if _, ok := d.GetOkExists("autoscaling_policy"); ok{
-		sizeParam = fmt.Sprintf("%v", d.Get("autoscaling_policy.min_nodes"))
+		sizeParam = fmt.Sprintf("%v", d.Get("autoscaling_policy.0.min_nodes"))
 	}else{
 		return errors.New("An initial_size or autoscaling_policy must be configured on node group creation.")
 	}

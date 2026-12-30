@@ -153,7 +153,6 @@ func dataSourceGoogleComputeInstanceRead(d *schema.ResourceData, meta interface{
 				"index":                           getInt(disk["index"]),
 				"kind":                            disk["kind"],
 				"licenses":                        flattenComputeInstanceDiskLicenses(disk["licenses"]),
-				"saved_state":                     disk["savedState"],
 				"shielded_instance_initial_state": flattenComputeInstanceDiskShieldedInstanceInitialState(disk["shieldedInstanceInitialState"]),
 				"type":                            disk["type"],
 			}

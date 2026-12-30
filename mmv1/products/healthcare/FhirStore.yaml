@@ -556,15 +556,12 @@ properties:
                             item_type:
                               type: String
                           - name: redactConfig
-                            type: NestedObject
+                            type: EmptyObject
                             description: |
                               Config for text redaction. Default behaviour is erase. For example,
                               "My name is Jane." becomes "My name is .".
                               Only one of `redact_config`, `character_mask_config`, `date_shift_config`,
                               `crypto_hash_config`, or `replace_with_info_type_config` may be specified.
-                            allow_empty_object: true
-                            send_empty_value: true
-                            properties: []
                           - name: characterMaskConfig
                             type: NestedObject
                             description: |
@@ -645,7 +642,7 @@ properties:
                                       `projects/{project_id}/locations/{location_id}/keyRings/{keyring}/cryptoKeys/{key}`.
                                     required: true
                           - name: replaceWithInfoTypeConfig
-                            type: NestedObject
+                            type: EmptyObject
                             description: |
                               Config for replace with InfoType. When using the `INSPECT_AND_TRANSFORM`
                               action, each match is replaced with the name of the info_type. For example,
@@ -653,9 +650,6 @@ properties:
                               is equivalent to redacting.
                               Only one of `redact_config`, `character_mask_config`, `date_shift_config`,
                               `crypto_hash_config`, or `replace_with_info_type_config` may be specified.
-                            allow_empty_object: true
-                            send_empty_value: true
-                            properties: []
   - name: defaultSearchHandlingStrict
     type: Boolean
     description: |

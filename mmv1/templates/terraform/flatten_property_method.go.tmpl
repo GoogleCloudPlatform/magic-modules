@@ -177,7 +177,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
   }
     {{- if $.SetHashFunc }}
   return schema.NewSet({{- $.SetHashFunc }}, v.([]interface{}))
-    {{- else if or ($.ItemType.IsA "String") ($.ItemType.IsA "Enum") }}
+    {{- else if or ($.ItemType.IsA "String") ($.ItemType.IsA "Enum") ($.ItemType.IsA "Duration") }}
   return schema.NewSet(schema.HashString, v.([]interface{}))
     {{- end }}
   {{- else }}

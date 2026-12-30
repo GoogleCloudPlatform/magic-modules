@@ -345,12 +345,9 @@ properties:
 
                 A duration in seconds with up to nine fractional digits, terminated by 's'. Example: "3.5s".
         - name: manual
-          type: NestedObject
+          type: EmptyObject
           description: |
             For use with hybrid jobs. Jobs must be manually created and finished.
-          send_empty_value: true
-          allow_empty_object: true
-          properties: []
   - name: inspectJob
     type: NestedObject
     description: Controls what and how to inspect for findings.
@@ -903,13 +900,9 @@ properties:
                         The creation timestamp of an inspectTemplate. Set by the server.
                       output: true
                 - name: surrogateType
-                  type: NestedObject
+                  type: EmptyObject
                   description: |
                     Message for detecting output from deidentification transformations that support reversing.
-                  # The fields below are necessary to include the "surrogateType" in the payload
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
                   # Meant to be an empty object with no properties - see here : https://cloud.google.com/dlp/docs/reference/rest/v2/InspectConfig#SurrogateType
                 - name: detectionRules
                   type: Array
@@ -1448,10 +1441,9 @@ properties:
                     Cloud Pub/Sub topic to send notifications to.
                   required: true
             - name: publishSummaryToCscc
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Publish the result summary of a DlpJob to the Cloud Security Command Center.
-              send_empty_value: true
               # TODO: uncomment here once they are supported(github.com/hashicorp/terraform-plugin-sdk/issues/470)
               # exactly_one_of:
               #   - save_findings
@@ -1461,13 +1453,10 @@ properties:
               #   - job_notification_emails
               #   - deidentify
               #   - publish_to_stackdriver
-              allow_empty_object: true
-              properties: []
             - name: publishFindingsToDataplexCatalog
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Publish findings of a DlpJob as an aspect to Dataplex Universal Catalog.
-              send_empty_value: true
               # TODO: uncomment here once they are supported(github.com/hashicorp/terraform-plugin-sdk/issues/470)
               # exactly_one_of:
               #   - save_findings
@@ -1477,13 +1466,10 @@ properties:
               #   - job_notification_emails
               #   - deidentify
               #   - publish_to_stackdriver
-              allow_empty_object: true
-              properties: []
             - name: jobNotificationEmails
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Sends an email when the job completes. The email goes to IAM project owners and technical Essential Contacts.
-              send_empty_value: true
               # TODO: uncomment here once they are supported(github.com/hashicorp/terraform-plugin-sdk/issues/470)
               # exactly_one_of:
               #   - save_findings
@@ -1493,8 +1479,6 @@ properties:
               #   - job_notification_emails
               #   - deidentify
               #   - publish_to_stackdriver
-              allow_empty_object: true
-              properties: []
             - name: deidentify
               type: NestedObject
               # TODO: uncomment here once they are supported(github.com/hashicorp/terraform-plugin-sdk/issues/470)
@@ -1583,10 +1567,9 @@ properties:
                             A-Z), numbers (0-9), or underscores (_). The maximum length
                             is 1,024 characters.
             - name: publishToStackdriver
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Enable Stackdriver metric dlp.googleapis.com/findingCount.
-              send_empty_value: true
               # TODO: uncomment here once they are supported(github.com/hashicorp/terraform-plugin-sdk/issues/470)
               # exactly_one_of:
               #   - save_findings
@@ -1596,5 +1579,3 @@ properties:
               #   - job_notification_emails
               #   - deidentify
               #   - publish_to_stackdriver
-              allow_empty_object: true
-              properties: []

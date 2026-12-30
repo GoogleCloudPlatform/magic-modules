@@ -247,9 +247,10 @@ func TestTerraformOiCS_GatesOnShouldGenerateDoc(t *testing.T) {
 }
 
 func TestGenerateDocumentation_SkipsSamplesAboveTargetVersion(t *testing.T) {
+	rootFS := templateRootFS(t)
 	readTemplate := func(rel string) []byte {
 		t.Helper()
-		b, err := os.ReadFile(filepath.Join("..", rel))
+		b, err := fs.ReadFile(rootFS, rel)
 		if err != nil {
 			t.Fatalf("reading %s: %v", rel, err)
 		}

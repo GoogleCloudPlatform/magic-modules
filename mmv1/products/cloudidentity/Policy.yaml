@@ -116,3 +116,9 @@ properties:
         type: JsonValue
         required: true
         diff_suppress_func: jsonSettingsDiffSuppress
+  - name: type
+    description: |
+      The type of the policy.
+      For possible values, see the [API documentation](https://cloud.google.com/identity/docs/reference/rest/v1/policies#policytype).
+    type: String
+    output: true

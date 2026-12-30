@@ -1,0 +1,28 @@
+resource "google_identity_platform_tenant" "{{$.PrimaryResourceId}}" {
+  display_name          = "{{index $.Vars "display_name"}}"
+  allow_password_signup = true
+
+  email_privacy_config {}
+
+  inheritance {}
+
+  monitoring {
+    request_logging {}
+  }
+
+  mfa_config {
+    state = "ENABLED"
+
+    provider_configs {
+      state = "ENABLED"
+
+      totp_provider_config {}
+    }
+  }
+
+  sms_region_config {
+    allowlist_only {
+      allowed_regions = ["US"]
+    }
+  }
+}

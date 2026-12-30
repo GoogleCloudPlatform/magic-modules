@@ -852,6 +852,10 @@ func firstAccessConfigSecurityPolicy(accessConfigs []interface{}) string {
 }
 
 func expandAccessConfigs(configs []interface{}) []interface{} {
+	return expandAccessConfigsInternal(configs, false)
+}
+
+func expandAccessConfigsInternal(configs []interface{}, includeName bool) []interface{} {
 	acs := make([]interface{}, len(configs))
 	for i, raw := range configs {
 		// Build a map keyed by the API JSON field names, omitting empty/zero values
@@ -861,6 +865,11 @@ func expandAccessConfigs(configs []interface{}) []interface{} {
 		}
 		if raw != nil {
 			data := raw.(map[string]interface{})
+			if includeName {
+				if name, ok := data["name"].(string); ok && name != "" {
+					ac["name"] = name
+				}
+			}
 			if v := data["nat_ip"].(string); v != "" {
 				ac["natIP"] = v
 			}
@@ -912,6 +921,14 @@ func expandIpv6AccessConfigs(configs []interface{}) []interface{} {
 }
 
 func expandNetworkInterfaces(d tpgresource.TerraformResourceData, config *transport_tpg.Config) ([]interface{}, error) {
+	return expandNetworkInterfacesInternal(d, config, false)
+}
+
+// expandNetworkInterfacesInternal expands network_interface blocks. Set
+// includeAccessConfigName to true only for callers whose schema accepts
+// access_config.name as input (google_compute_instance currently exposes it
+// as Computed-only).
+func expandNetworkInterfacesInternal(d tpgresource.TerraformResourceData, config *transport_tpg.Config, includeAccessConfigName bool) ([]interface{}, error) {
 	configs := d.Get("network_interface").([]interface{})
 	ifaces := make([]interface{}, len(configs))
 	for i, raw := range configs {
@@ -970,7 +987,7 @@ func expandNetworkInterfaces(d tpgresource.TerraformResourceData, config *transp
 		if v := sf.RelativeLink(); v != "" {
 			iface["subnetwork"] = v
 		}
-		if acs := expandAccessConfigs(data["access_config"].([]interface{})); len(acs) > 0 {
+		if acs := expandAccessConfigsInternal(data["access_config"].([]interface{}), includeAccessConfigName); len(acs) > 0 {
 			iface["accessConfigs"] = acs
 		}
 		if air := expandAliasIpRanges(data["alias_ip_range"].([]interface{})); len(air) > 0 {

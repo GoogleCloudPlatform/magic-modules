@@ -195,6 +195,17 @@ Example: YAML
 ignore_read: true
 ```
 
+### `ignore_output_check`
+If true, excludes this output field (and any fields nested in it) from
+`TF_ACC_CHECK_OUTPUT_FIELDS` checks. Use only for fields that legitimately stay
+unset or are flaky in acceptance tests.
+
+Example:
+
+```yaml
+ignore_output_check: true
+```
+
 ### `default_value`
 Sets a client-side default value for the field. This should be used if the
 API has a default value that applies in all cases and is stable. Changing a
@@ -603,6 +614,24 @@ properties:
     type: String
     description: |
       MULTI_LINE_FIELD_DESCRIPTION
+```
+
+## `Duration`
+
+Represents a `google.protobuf.Duration` JSON string (seconds ending in `s` with up to nine fractional digits, such as `"3.5s"`), exposed in Terraform as a string (`TypeString`). Do not use it for ISO-8601 durations, multi-unit strings (such as `"1m"` or `"1d"`), or `{seconds, nanos}` objects.
+
+- Automatically sets [`diff_suppress_func`](#diff_suppress_func) to `tpgresource.DurationDiffSuppress` when writable (not `output: true` and not under an `output: true` ancestor), with no automatic `ValidateFunc` or `state_func`.
+- Supports `output: true`, `Array` `item_type`, [`validation.regex`](#validation), and explicit `diff_suppress_func` overrides (for custom wrappers).
+- Cannot set redundant `diff_suppress_func: tpgresource.DurationDiffSuppress`, `verify.ValidateDuration()` or `verify.ValidateNonNegativeDuration()`, or be used as a `Map` `value_type`.
+- Requires [`set_hash_func`](#set_hash_func) on any enclosing `TypeSet` (`Array` with `is_set: true`, or `Map`) when writable, because SDKv2 hashes raw strings before running `DiffSuppressFunc`.
+
+Example:
+
+```yaml
+- name: 'noSpeechTimeout'
+  type: Duration
+  description: |
+    Maximum duration to wait for speech input, in seconds ending with `s`.
 ```
 
 ## `EmptyObject`

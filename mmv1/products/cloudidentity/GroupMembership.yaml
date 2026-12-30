@@ -209,8 +209,35 @@ properties:
 
                 Examples: "2014-10-02T15:01:23Z" and "2014-10-02T15:01:23.045123456Z".
               required: true
+        - name: restrictionEvaluations
+          type: NestedObject
+          description: |
+            Evaluations of restrictions applied to parent group on this membership.
+          output: true
+          properties:
+            - name: memberRestrictionEvaluation
+              type: NestedObject
+              description: |
+                Evaluation of the member restriction applied to this membership.
+                Empty if the user lacks permission to view the restriction evaluation.
+              output: true
+              properties:
+                - name: state
+                  type: String
+                  description: |
+                    The current state of the restriction.
+                    Possible values include: `EVALUATING`, `COMPLIANT`, `FORWARD_COMPLIANT`, `NON_COMPLIANT`.
+                    See the [API reference](https://cloud.google.com/identity/docs/reference/rest/v1/groups.memberships#state) for details.
+                  output: true
   - name: type
     type: String
     description: |
       The type of the membership.
+    output: true
+  - name: deliverySetting
+    type: String
+    description: |
+      Delivery setting associated with the membership.
+      Possible values include: `ALL_MAIL`, `DIGEST`, `DAILY`, `NONE`, `DISABLED`.
+      See the [API reference](https://cloud.google.com/identity/docs/reference/rest/v1/groups.memberships#deliverysetting) for details.
     output: true

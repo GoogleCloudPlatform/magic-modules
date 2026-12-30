@@ -777,6 +777,8 @@ when deciding to remove nodes from a cluster. Can be `BALANCED` or `OPTIMIZE_UTI
 
 * `default_compute_class_enabled` - (Optional) Specifies whether default compute class behaviour is enabled. If enabled, cluster autoscaler will use Compute Class with name default for all the workloads, if not overriden.
 
+* `default_compute_class` - (Optional) Specifies the name of the built-in default compute class to use for all workloads if not overridden (for example, `autopilot` or `autopilot-spot`). Requires `default_compute_class_enabled` to be set to `true`. See the [default ComputeClass documentation](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/run-pods-default-compute-classes#built-in-cc-cluster-default) for supported values and minimum GKE version requirements.
+
 <a name="nested_resource_limits"></a>The `resource_limits` block supports:
 
 * `resource_type` - (Required) The type of the resource. For example, `cpu` and

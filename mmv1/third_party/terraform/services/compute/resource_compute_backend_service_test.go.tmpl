@@ -544,6 +544,10 @@ func TestAccComputeBackendService_internalLoadBalancing(t *testing.T) {
 				Config: testAccComputeBackendService_internalLoadBalancing(fr, proxy, backend, hc, urlmap),
 			},
 			{
+				// Refresh backend_service state so computed used_by reflects google_compute_url_map.default created after it.
+				RefreshState: true,
+			},
+			{
 				ResourceName:      "google_compute_backend_service.backend_service",
 				ImportState:       true,
 				ImportStateVerify: true,

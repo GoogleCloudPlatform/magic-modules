@@ -201,8 +201,5 @@ properties:
                     contain one or more references to fields in the DataObject, e.g.:
                     "Movie Title: {title} ---- Movie Plot: {plot}".
         - name: sparseVector
-          type: NestedObject
+          type: EmptyObject
           description: Message describing a sparse vector field.
-          allow_empty_object: true
-          send_empty_value: true
-          properties: []

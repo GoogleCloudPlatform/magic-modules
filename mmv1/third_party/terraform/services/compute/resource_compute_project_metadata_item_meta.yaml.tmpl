@@ -8,10 +8,10 @@ api_version: 'v1'
 {{- end }}
 api_resource_type_kind: 'Project'
 fields:
-  - api_field: 'commonInstanceMetadata.items'
+  - api_field: 'commonInstanceMetadata.items.key'
     field: 'key'
   - field: 'project'
-  - api_field: 'commonInstanceMetadata.items'
+  - api_field: 'commonInstanceMetadata.items.value'
     field: 'value'
   - field: 'deletion_policy'
     provider_only: true

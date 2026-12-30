@@ -353,6 +353,9 @@ func VcrTest(t *testing.T, c resource.TestCase) {
 		if s.ImportStateVerify && !slices.Contains(s.ImportStateVerifyIgnore, "deletion_policy") {
 			s.ImportStateVerifyIgnore = append(s.ImportStateVerifyIgnore, "deletion_policy")
 		}
+		if outputFields != nil {
+			s = outputFields.observeStep(s)
+		}
 		steps = append(steps, s)
 	}
 	c.Steps = steps

@@ -737,12 +737,6 @@ func ResourceComputeInstance() *schema.Resource {
 							},
 						},
 
-						"saved_state": {
-							Type:        schema.TypeString,
-							Computed:    true,
-							Description: `For LocalSSD disks on VM Instances in STOPPED or SUSPENDED state, this field is set to PRESERVED if the LocalSSD data has been saved to a persistent location by customer request.`,
-						},
-
 						"shielded_instance_initial_state": computeInstanceDiskShieldedInstanceInitialStateSchema(),
 
 						"type": {
@@ -1173,12 +1167,6 @@ func ResourceComputeInstance() *schema.Resource {
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
 							},
-						},
-
-						"saved_state": {
-							Type:        schema.TypeString,
-							Computed:    true,
-							Description: `For LocalSSD disks on VM Instances in STOPPED or SUSPENDED state, this field is set to PRESERVED if the LocalSSD data has been saved to a persistent location by customer request.`,
 						},
 
 						"shielded_instance_initial_state": computeInstanceDiskShieldedInstanceInitialStateSchema(),
@@ -1617,11 +1605,6 @@ be from 0 to 999,999,999 inclusive.`,
 							ValidateFunc: validation.IntAtLeast(375),
 							Default:      375,
 							Description:  `The size of the disk in gigabytes. One of 375 or 3000.`,
-						},
-						"architecture": {
-							Type:        schema.TypeString,
-							Computed:    true,
-							Description: `The architecture of the attached disk.`,
 						},
 						"boot": {
 							Type:        schema.TypeBool,
@@ -2710,7 +2693,6 @@ func populateComputeInstanceResourceData(d *schema.ResourceData, instance map[st
 				"index":                           getInt(disk["index"]),
 				"kind":                            disk["kind"],
 				"licenses":                        flattenComputeInstanceDiskLicenses(disk["licenses"]),
-				"saved_state":                     disk["savedState"],
 				"shielded_instance_initial_state": flattenComputeInstanceDiskShieldedInstanceInitialState(disk["shieldedInstanceInitialState"]),
 				"type":                            disk["type"],
 			}
@@ -5049,7 +5031,6 @@ func flattenBootDisk(d *schema.ResourceData, disk map[string]interface{}, config
 		"index":                           getInt(disk["index"]),
 		"kind":                            disk["kind"],
 		"licenses":                        flattenComputeInstanceDiskLicenses(disk["licenses"]),
-		"saved_state":                     disk["savedState"],
 		"shielded_instance_initial_state": flattenComputeInstanceDiskShieldedInstanceInitialState(disk["shieldedInstanceInitialState"]),
 		"type":                            disk["type"],
 		// disk_encryption_key_raw is not returned from the API, so copy it from what the user
@@ -5166,15 +5147,14 @@ func expandScratchDisks(d *schema.ResourceData, config *transport_tpg.Config, pr
 
 func flattenScratchDisk(disk map[string]interface{}) map[string]interface{} {
 	result := map[string]interface{}{
-		"device_name":  disk["deviceName"],
-		"interface":    disk["interface"],
-		"size":         getInt(disk["diskSizeGb"]),
-		"architecture": disk["architecture"],
-		"boot":         disk["boot"],
-		"index":        getInt(disk["index"]),
-		"kind":         disk["kind"],
-		"saved_state":  disk["savedState"],
-		"type":         disk["type"],
+		"device_name": disk["deviceName"],
+		"interface":   disk["interface"],
+		"size":        getInt(disk["diskSizeGb"]),
+		"boot":        disk["boot"],
+		"index":       getInt(disk["index"]),
+		"kind":        disk["kind"],
+		"saved_state": disk["savedState"],
+		"type":        disk["type"],
 	}
 	return result
 }

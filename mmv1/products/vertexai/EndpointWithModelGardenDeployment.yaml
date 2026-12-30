@@ -823,6 +823,7 @@ properties:
         description: |-
           The Hugging Face read access token used to access the model
           artifacts of gated models.
+        sensitive: true
   - name: endpointConfig
     type: NestedObject
     custom_flatten: 'templates/terraform/custom_flatten/vertex_ai_endpoint_with_model_garden_deployment_endpoint_config.go.tmpl'

@@ -354,14 +354,11 @@ properties:
         immutable: true
         properties:
           - name: 'digitalParsingConfig'
-            type: NestedObject
+            type: EmptyObject
             description: |
               Configurations applied to digital parser.
             required: false
             immutable: true
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []
           - name: 'ocrParsingConfig'
             type: NestedObject
             description: |
@@ -451,14 +448,11 @@ properties:
           type: NestedObject
           properties:
             - name: 'digitalParsingConfig'
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Configurations applied to digital parser.
               required: false
               immutable: true
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
             - name: 'ocrParsingConfig'
               type: NestedObject
               description: |

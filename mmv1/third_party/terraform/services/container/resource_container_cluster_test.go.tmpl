@@ -5813,6 +5813,114 @@ resource "google_container_cluster" "primary" {
 }`, clusterName, networkName, subnetworkName, enabled)
 }
 
+func TestAccContainerCluster_withDefaultComputeClass(t *testing.T) {
+	t.Parallel()
+
+	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+
+	context := map[string]interface{}{
+		"cluster_name":          clusterName,
+		"network_name":          networkName,
+		"subnetwork_name":       subnetworkName,
+		"default_compute_class": "autopilot",
+	}
+	contextUpdate := map[string]interface{}{
+		"cluster_name":          clusterName,
+		"network_name":          networkName,
+		"subnetwork_name":       subnetworkName,
+		"default_compute_class": "autopilot-spot",
+	}
+	contextUnset := map[string]interface{}{
+		"cluster_name":          clusterName,
+		"network_name":          networkName,
+		"subnetwork_name":       subnetworkName,
+		"default_compute_class": nil,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_withDefaultComputeClass(context),
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is a Terraform-only field not returned by the API.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withDefaultComputeClass(contextUpdate),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is a Terraform-only field not returned by the API.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withDefaultComputeClass(contextUnset),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is a Terraform-only field not returned by the API.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+		},
+	})
+}
+
+func testAccContainerCluster_withDefaultComputeClass(context map[string]interface{}) string {
+	// RAPID is used because setting a built-in default compute class requires GKE 1.37.1-gke.1380000 or later.
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster_name}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+  deletion_protection = false
+
+  release_channel {
+    channel = "RAPID"
+  }
+
+  cluster_autoscaling {
+    default_compute_class_enabled = true
+    default_compute_class         = "%{default_compute_class}"
+    enabled                       = true
+    resource_limits {
+      resource_type = "cpu"
+      minimum       = 1
+      maximum       = 10
+    }
+    resource_limits {
+      resource_type = "memory"
+      minimum       = 10
+      maximum       = 100
+    }
+  }
+}`, context)
+}
+
 func TestAccContainerCluster_withAutopilotClusterPolicy(t *testing.T) {
 	t.Parallel()
 
