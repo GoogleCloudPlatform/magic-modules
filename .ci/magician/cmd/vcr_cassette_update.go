@@ -175,7 +175,7 @@ func execVCRCassetteUpdate(buildID, today string, rnr ExecRunner, ctlr *source.C
 	if len(replayingResult.FailedTests) != 0 {
 		fmt.Println("running tests in RECORDING mode now")
 
-		recordingResult, recordingErr := vt.RunParallel(vcr.RunOptions{
+		recordingResult, recordingErr := vt.Run(vcr.RunOptions{
 			Mode:             vcr.Recording,
 			Version:          provider.Beta,
 			Tests:            replayingResult.FailedTests,

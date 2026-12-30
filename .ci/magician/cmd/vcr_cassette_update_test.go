@@ -355,22 +355,28 @@ exec /usr/bin/git "$@"`
 			sb.Runner.MustRun("chmod", []string{"+x", "git"}, nil)
 
 			// Simulates go list and integration tests natively via environment variables.
-			fakeGo := `#!/bin/bash
+			goLog := sb.Dir + "/go.log"
+			fakeGo := fmt.Sprintf(`#!/bin/bash
 				if [ "$1" = "list" ]; then
-					echo "github.com/hashicorp/terraform-provider-google-beta/google-beta"
+					printf '%%s\n' "github.com/hashicorp/terraform-provider-google-beta/google-beta" "github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage"
 					exit 0
 				elif [ "$1" = "test" ]; then
+					echo "${VCR_MODE}|$*" >> %q
 					if [ "$VCR_MODE" = "REPLAYING" ] && [ "$SIMULATE_REPLAY_FAILURE" = "true" ]; then
-						echo "--- FAIL: TestAccContainerNodePool_defaultDriverInstallation (590.29s)"
+						echo '{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta","Test":"TestAccContainerNodePool_defaultDriverInstallation","Output":"--- FAIL: TestAccContainerNodePool_defaultDriverInstallation (590.29s)\n"}'
+						echo '{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta","Test":"TestAccContainerNodePool_defaultDriverInstallation"}'
+						echo '{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta"}'
 						exit 1
 					elif [ "$VCR_MODE" = "RECORDING" ]; then
-						echo "--- PASS: TestAccContainerNodePool_defaultDriverInstallation (590.29s)"
+						echo '{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta","Test":"TestAccContainerNodePool_defaultDriverInstallation","Output":"--- PASS: TestAccContainerNodePool_defaultDriverInstallation (590.29s)\n"}'
+						echo '{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta","Test":"TestAccContainerNodePool_defaultDriverInstallation"}'
+						echo '{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta"}'
 						# Write a dummy cassette so we can verify it gets uploaded!
 						echo "data" > "$VCR_PATH/new-cassette.txt"
 						exit 0
 					fi
 					exit 0
-				fi`
+				fi`, goLog)
 			sb.Runner.WriteFile("go", fakeGo)
 			sb.Runner.MustRun("chmod", []string{"+x", "go"}, nil)
 
@@ -402,6 +408,14 @@ exec /usr/bin/git "$@"`
 				if _, err := os.Stat(sb.Dir + "/gs/ci-vcr-cassettes/beta/fixtures/new-cassette.txt"); os.IsNotExist(err) {
 					t.Fatalf("Expected newly recorded cassettes to be copied back to gs/ci-vcr-cassettes/beta/fixtures/")
 				}
+				rawGo, err := os.ReadFile(goLog)
+				if err != nil {
+					t.Fatalf("Failed to read go.log: %v", err)
+				}
+				calls := strings.Split(strings.TrimSpace(string(rawGo)), "\n")
+				if len(calls) != 2 || !strings.Contains(calls[1], "RECORDING|") || !strings.Contains(calls[1], "-p 4 -parallel 16 -run=^(TestAccContainerNodePool_defaultDriverInstallation)$") {
+					t.Errorf("Expected 1 REPLAYING + 1 targeted RECORDING call, got: %v", calls)
+				}
 			} else {
 				if _, err := os.Stat(sb.Dir + "/gs/vcr-nightly/beta/2024-07-08/buildID/logs/replaying/replaying_test.log"); os.IsNotExist(err) {
 					t.Fatalf("Expected replaying test log to be uploaded to GCS")
@@ -421,7 +435,10 @@ func TestExecVCRCassetteUpdate_BuildFailure(t *testing.T) {
 			echo "github.com/hashicorp/terraform-provider-google-beta/google-beta/services/corebilling"
 			exit 0
 		elif [ "$1" = "test" ]; then
-			echo "FAIL	github.com/hashicorp/terraform-provider-google-beta/google-beta/services/corebilling [build failed]"
+			echo '{"ImportPath":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/corebilling [github.com/hashicorp/terraform-provider-google-beta/google-beta/services/corebilling.test]","Action":"build-output","Output":"broken.go:1: undefined: foo\n"}'
+			echo '{"ImportPath":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/corebilling [github.com/hashicorp/terraform-provider-google-beta/google-beta/services/corebilling.test]","Action":"build-fail"}'
+			echo '{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/corebilling","Output":"FAIL\tgithub.com/hashicorp/terraform-provider-google-beta/google-beta/services/corebilling [build failed]\n"}'
+			echo '{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/corebilling","FailedBuild":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/corebilling [github.com/hashicorp/terraform-provider-google-beta/google-beta/services/corebilling.test]"}'
 			exit 1
 		fi`
 	sb.Runner.WriteFile("go", fakeGo)
