@@ -270,10 +270,14 @@ func (tgc TerraformGoogleConversion) GenerateObjects(outputFolder, resourceToGen
 	}
 }
 
+func legacyTgcGeneratesIam(object api.Resource) bool {
+	return object.IamPolicy != nil && !object.IamPolicy.Exclude && legacyTgcIamResources[object.TerraformName()]
+}
+
 func (tgc TerraformGoogleConversion) GenerateObject(object api.Resource, outputFolder, resourceToGenerate string, generateCode, generateDocs bool) {
 	tfName := object.TerraformName()
 	generateResource := !object.IsExcluded() && legacyTgcResources[tfName]
-	generateIam := object.IamPolicy != nil && !object.IamPolicy.Exclude && legacyTgcIamResources[tfName]
+	generateIam := legacyTgcGeneratesIam(object)
 
 	if !generateResource && !generateIam {
 		return
