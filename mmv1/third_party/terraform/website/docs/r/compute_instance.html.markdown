@@ -775,7 +775,7 @@ specified, then this instance will have no external IPv6 Internet access. Struct
 
 * `identity_certificate_enabled` - (Optional) Specifies whether identity certificates are enabled. Required unless `identity_type` is specified; when omitted with `identity_type`, defaults to `true` for `AGENT_IDENTITY` and `false` for `SERVICE_ACCOUNT`.
 
-* `identity_type` - (Optional) The type of identity to use. Possible values are: `IDENTITY_TYPE_UNSPECIFIED`, `SERVICE_ACCOUNT`, `AGENT_IDENTITY`.
+* `identity_type` - (Optional) The type of identity to use. Possible values are: `SERVICE_ACCOUNT`, `AGENT_IDENTITY`.
 
 ## Attributes Reference
 
