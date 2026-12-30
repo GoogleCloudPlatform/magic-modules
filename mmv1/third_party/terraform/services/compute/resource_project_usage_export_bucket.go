@@ -13,6 +13,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
+const ProjectUsageExportBucketApiVersion = "2026-11-01"
+
 func ResourceProjectUsageBucket() *schema.Resource {
 	return &schema.Resource{
 		Create: resourceProjectUsageBucketCreate,
@@ -73,17 +75,14 @@ func resourceProjectUsageBucketRead(d *schema.ResourceData, meta interface{}) er
 		return err
 	}
 
-	url, err := tpgresource.ReplaceVars(d, config, "{{"{{"}}ComputeBasePath{{"}}"}}")
-	if err != nil {
-		return err
-	}
-	url = fmt.Sprintf("%sprojects/%s", url, project)
+	url := fmt.Sprintf("%sprojects/%s", transport_tpg.VersionedUrl(Product, config), project)
 	p, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: ProjectUsageExportBucketApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Project data for project %s", project))
@@ -105,11 +104,11 @@ func resourceProjectUsageBucketRead(d *schema.ResourceData, meta interface{}) er
 	if err := d.Set("bucket_name", usageExportLocation["bucketName"]); err != nil {
 		return fmt.Errorf("Error setting bucket_name: %s", err)
 	}
-	
-	if err := tpgresource.DeletionPolicyReadDefault(d, config, "DELETE"); err != nil{
-	    return err
+
+	if err := tpgresource.DeletionPolicyReadDefault(d, config, "DELETE"); err != nil {
+		return err
 	}
-	
+
 	return nil
 }
 
@@ -130,19 +129,16 @@ func resourceProjectUsageBucketCreate(d *schema.ResourceData, meta interface{}) 
 		"bucketName":       d.Get("bucket_name").(string),
 	}
 
-	url, err := tpgresource.ReplaceVars(d, config, "{{"{{"}}ComputeBasePath{{"}}"}}")
-	if err != nil {
-		return err
-	}
-	url = fmt.Sprintf("%sprojects/%s/setUsageExportBucket", url, project)
+	url := fmt.Sprintf("%sprojects/%s/setUsageExportBucket", transport_tpg.VersionedUrl(Product, config), project)
 	op, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "POST",
-		Project:   project,
-		RawURL:    url,
-		UserAgent: userAgent,
-		Body:      body,
-		Timeout:   d.Timeout(schema.TimeoutCreate),
+		Config:     config,
+		Method:     "POST",
+		Project:    project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		Body:       body,
+		Timeout:    d.Timeout(schema.TimeoutCreate),
+		ApiVersion: ProjectUsageExportBucketApiVersion,
 	})
 	if err != nil {
 		return err
@@ -161,21 +157,22 @@ func resourceProjectUsageBucketCreate(d *schema.ResourceData, meta interface{}) 
 	return resourceProjectUsageBucketRead(d, meta)
 }
 
-//UDP update start
+// UDP update start
 func resourceProjectUsageBucketUpdate(d *schema.ResourceData, meta interface{}) error {
-    // Only the root field "deletion_policy", "labels", "terraform_labels", and virtual fields are mutable
-    return resourceProjectUsageBucketRead(d, meta)
+	// Only the root field "deletion_policy", "labels", "terraform_labels", and virtual fields are mutable
+	return resourceProjectUsageBucketRead(d, meta)
 }
+
 //UDP update end
 
 func resourceProjectUsageBucketDelete(d *schema.ResourceData, meta interface{}) error {
-	
-	if ok, err := tpgresource.DeletionPolicyPreDelete(d); err != nil{
-	    return err
-	}else if ok{
-	    return nil
+
+	if ok, err := tpgresource.DeletionPolicyPreDelete(d); err != nil {
+		return err
+	} else if ok {
+		return nil
 	}
-	
+
 	config := meta.(*transport_tpg.Config)
 	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
 	if err != nil {
@@ -187,18 +184,15 @@ func resourceProjectUsageBucketDelete(d *schema.ResourceData, meta interface{}) 
 		return err
 	}
 
-	url, err := tpgresource.ReplaceVars(d, config, "{{"{{"}}ComputeBasePath{{"}}"}}")
-	if err != nil {
-		return err
-	}
-	url = fmt.Sprintf("%sprojects/%s/setUsageExportBucket", url, project)
+	url := fmt.Sprintf("%sprojects/%s/setUsageExportBucket", transport_tpg.VersionedUrl(Product, config), project)
 	op, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "POST",
-		Project:   project,
-		RawURL:    url,
-		UserAgent: userAgent,
-		Timeout:   d.Timeout(schema.TimeoutDelete),
+		Config:     config,
+		Method:     "POST",
+		Project:    project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		Timeout:    d.Timeout(schema.TimeoutDelete),
+		ApiVersion: ProjectUsageExportBucketApiVersion,
 	})
 	if err != nil {
 		return err
@@ -224,9 +218,9 @@ func resourceProjectUsageBucketImportState(d *schema.ResourceData, meta interfac
 
 func init() {
 	registry.Schema{
-		Name: "google_project_usage_export_bucket",
+		Name:        "google_project_usage_export_bucket",
 		ProductName: "compute",
-		Type: registry.SchemaTypeResource,
-		Schema: ResourceProjectUsageBucket(),
+		Type:        registry.SchemaTypeResource,
+		Schema:      ResourceProjectUsageBucket(),
 	}.Register()
 }
