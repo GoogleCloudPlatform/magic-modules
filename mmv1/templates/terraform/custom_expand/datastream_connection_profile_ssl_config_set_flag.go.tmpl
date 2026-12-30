@@ -15,6 +15,6 @@
 	limitations under the License.
 */ -}}
 func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
-	// Output-only field; the API returns an internal error on PATCH if caCertificateSet is populated.
+	// Output-only *Set flag; the API returns an internal error on PATCH if populated.
 	return nil, nil
 }
