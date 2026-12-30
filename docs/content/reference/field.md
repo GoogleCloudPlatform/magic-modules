@@ -21,6 +21,13 @@ Specifies the name of the field within Terraform. By default this will also
 be the key for the field in the API request message, if a separate `api_name`
 is not declared using the corresponding property.
 
+Avoid Terraform reserved field names (validated by MMv1 after snake_case conversion):
+
+* **Disallowed at the resource root** (including fields promoted via `flatten_object: true`, `parameters`, and `virtual_fields`): `connection`, `count`, `depends_on`, `for_each`, `id`, `lifecycle`, `locals`, `provider`, `provisioner`, `timeouts`, and `_`.
+* **Disallowed at any nesting level** (including `Map` `key_name`): `dynamic`.
+
+When the API uses a reserved name, choose a different Terraform field `name` and set `api_name` to the original API field name (for example, `name: versionLifecycle` with `api_name: lifecycle`).
+
 ### `type`
 Sets the expected data type of the field. All valid types are declared [here](https://github.com/GoogleCloudPlatform/magic-modules/blob/d7777055cb7618648725abd16d3b05e5c138fc56/mmv1/api/type.go#L673).
 
