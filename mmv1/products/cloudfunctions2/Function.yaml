@@ -561,14 +561,11 @@ properties:
         description: The fully-qualified name of the service account to be used for building the container.
         default_from_api: true
       - name: automaticUpdatePolicy
-        type: NestedObject
+        type: EmptyObject
         description: |
           Security patches are applied automatically to the runtime without requiring
           the function to be redeployed.
         default_from_api: true
-        send_empty_value: true
-        allow_empty_object: true
-        properties: []
       - name: onDeployUpdatePolicy
         type: NestedObject
         description: |

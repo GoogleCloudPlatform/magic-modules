@@ -574,6 +574,8 @@ func WriteObject(name string, obj *openapi3.SchemaRef, objType openapi3.Types, u
 				enums = append(enums, fmt.Sprintf("%v", enum))
 			}
 			additionalDescription = fmt.Sprintf("\n Possible values:\n %s", strings.Join(enums, "\n"))
+		} else if obj.Value.Format == "google-duration" {
+			field.Type = "Duration"
 		}
 	case "integer":
 		field.Type = "Integer"
@@ -608,6 +610,8 @@ func WriteObject(name string, obj *openapi3.SchemaRef, objType openapi3.Types, u
 			valueType.Type = "NestedObject"
 			valueType.Properties = buildProperties(obj.Value.AdditionalProperties.Schema.Value.Properties, obj.Value.AdditionalProperties.Schema.Value.Required, seenRefs, seenPointers)
 			field.ValueType = &valueType
+		} else if isEmptyObjectSchema(obj.Value) {
+			field.Type = "EmptyObject"
 		} else {
 			field.Properties = buildProperties(obj.Value.Properties, obj.Value.Required, seenRefs, seenPointers)
 		}
@@ -618,6 +622,9 @@ func WriteObject(name string, obj *openapi3.SchemaRef, objType openapi3.Types, u
 		switch typ[0] {
 		case "string":
 			subField.Type = "String"
+			if obj.Value.Items.Value.Format == "google-duration" && len(obj.Value.Items.Value.Enum) == 0 {
+				subField.Type = "Duration"
+			}
 		case "integer":
 			subField.Type = "Integer"
 		case "number":
@@ -667,6 +674,12 @@ func WriteObject(name string, obj *openapi3.SchemaRef, objType openapi3.Types, u
 	}
 
 	return field
+}
+
+func isEmptyObjectSchema(s *openapi3.Schema) bool {
+	return s.Type != nil && s.Type.Is("object") &&
+		len(s.Properties) == 0 && len(s.OneOf) == 0 && len(s.AnyOf) == 0 && len(s.AllOf) == 0 &&
+		(s.AdditionalProperties.Has == nil || !*s.AdditionalProperties.Has)
 }
 
 func makeOutputOnly(t *api.Type) {

@@ -181,17 +181,14 @@ properties:
         item_type:
           type: String
   - name: allow
-    type: NestedObject
+    # empty object with no properties, see: https://cloud.google.com/apigee/docs/reference/apis/apigee/rest/v1/organizations.environments.securityActions#Allow
+    type: EmptyObject
     description: |
       Allow a request through if it matches this SecurityAction.
     exactly_one_of:
       - allow
       - deny
       - flag
-    # empty object with no properties, see: https://cloud.google.com/apigee/docs/reference/apis/apigee/rest/v1/organizations.environments.securityActions#Allow
-    allow_empty_object: true
-    send_empty_value: true
-    properties: []
   - name: deny
     type: NestedObject
     description: |

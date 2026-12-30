@@ -257,6 +257,44 @@ func TestAccComputeRegionInstanceTemplate_networkTier(t *testing.T) {
 	})
 }
 
+func TestAccComputeRegionInstanceTemplate_accessConfigName(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeRegionInstanceTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeRegionInstanceTemplate_accessConfigName(context),
+				Check: resource.TestCheckResourceAttr(
+					"google_compute_region_instance_template.foobar", "network_interface.0.access_config.0.name", "Custom NAT",
+				),
+			},
+			{
+				ResourceName:      "google_compute_region_instance_template.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccComputeRegionInstanceTemplate_accessConfigNameUnset(context),
+				Check: resource.TestCheckResourceAttr(
+					"google_compute_region_instance_template.foobar", "network_interface.0.access_config.0.name", "",
+				),
+			},
+			{
+				ResourceName:      "google_compute_region_instance_template.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 func TestAccComputeRegionInstanceTemplate_networkIP(t *testing.T) {
 	t.Parallel()
 
@@ -3349,6 +3387,56 @@ resource "google_compute_region_instance_template" "foobar" {
   }
 }
 `, suffix)
+}
+
+func testAccComputeRegionInstanceTemplate_accessConfigName(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_region_instance_template" "foobar" {
+  name         = "tf-test-instance-template-%{random_suffix}"
+  region       = "us-central1"
+  machine_type = "e2-medium"
+
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+  }
+
+  network_interface {
+    network = "default"
+    access_config {
+      name = "Custom NAT"
+    }
+  }
+}
+`, context)
+}
+
+func testAccComputeRegionInstanceTemplate_accessConfigNameUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_region_instance_template" "foobar" {
+  name         = "tf-test-instance-template-%{random_suffix}"
+  region       = "us-central1"
+  machine_type = "e2-medium"
+
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+  }
+
+  network_interface {
+    network = "default"
+    access_config {}
+  }
+}
+`, context)
 }
 
 func testAccComputeRegionInstanceTemplate_networkIP(suffix, networkIP string) string {

@@ -105,6 +105,16 @@ func maskGoTemplate(src []byte, targetVer string) ([]byte, error) {
 			if off := bytes.Index(src[pos:], n.Text); off >= 0 {
 				copy(out[pos+off:], n.Text)
 			}
+		case *parse.ActionNode:
+			// Preserve escaped brace literals ({{"{{"}} / {{"}}"}}) so Go
+			// composite literals in .go.tmpl files still parse with exact offsets.
+			if n.Pipe != nil && len(n.Pipe.Decl) == 0 && len(n.Pipe.Cmds) == 1 && len(n.Pipe.Cmds[0].Args) == 1 {
+				if s, ok := n.Pipe.Cmds[0].Args[0].(*parse.StringNode); ok && (s.Text == "{{" || s.Text == "}}") {
+					if pos := int(s.Pos); pos >= 0 && pos+len(s.Text) <= len(out) {
+						copy(out[pos:], s.Text)
+					}
+				}
+			}
 		case *parse.IfNode:
 			if cond, ok := evalTargetVersionCond(n.Pipe, targetVer); ok {
 				if cond {
@@ -124,7 +134,9 @@ func maskGoTemplate(src []byte, targetVer string) ([]byte, error) {
 			walk(n.ElseList)
 		}
 	}
-	walk(tree.Root)
+	for _, tr := range trees {
+		walk(tr.Root)
+	}
 
 	return out, nil
 }

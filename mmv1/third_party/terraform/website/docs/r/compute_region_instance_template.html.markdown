@@ -615,6 +615,8 @@ specified, then this instance will have no external IPv6 Internet access. Struct
 
 <a name="nested_access_config"></a>The `access_config` block supports:
 
+* `name` - (Optional) The name of this access configuration.
+
 * `nat_ip` - (Optional) The IP address that will be 1:1 mapped to the instance's
     network ip. If not given, one will be generated.
 

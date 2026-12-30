@@ -3,6 +3,8 @@ obj["scope"] = d.Get("scope")
 if d.Get("type") == "SECURE_WEB_GATEWAY" {
     obj["name"] = d.Get("name")
     obj["type"] = d.Get("type")
-    obj["routingMode"] = d.Get("routingMode")
+    if v, ok := d.GetOk("routing_mode"); ok {
+        obj["routingMode"] = v
+    }
 }
 return obj, nil

@@ -351,3 +351,124 @@ paths: {}
 		})
 	}
 }
+
+func TestWriteObjectEmptyObject(t *testing.T) {
+	spec := []byte(`
+openapi: "3.0.3"
+info:
+  version: v1
+  title: Empty Object Test API
+paths: {}
+components:
+  schemas:
+    Container:
+      type: object
+      properties:
+        rwEmpty: {type: object}
+        roEmpty: {type: object, readOnly: true}
+        roParent:
+          type: object
+          readOnly: true
+          properties:
+            childEmpty: {type: object}
+        closedEmpty: {type: object, additionalProperties: false}
+        freeForm: {type: object, additionalProperties: true}
+        oneOfObject:
+          type: object
+          oneOf:
+            - {type: object, properties: {a: {type: string}}}
+        untyped: {description: Untyped schema.}
+        arrayOfEmpty: {type: array, items: {type: object}}
+        mapOfEmpty: {type: object, additionalProperties: {type: object}}
+`)
+	ctx := t.Context()
+	doc, err := (&openapi3.Loader{Context: ctx}).LoadFromData(spec)
+	if err != nil {
+		t.Fatalf("LoadFromData failed: %v", err)
+	}
+	if err := doc.Validate(ctx); err != nil {
+		t.Fatalf("Validate failed: %v", err)
+	}
+
+	schema := doc.Components.Schemas["Container"]
+	parsed := WriteObject("container", schema, propType(schema), false, make(map[string]bool), make(map[*openapi3.Schema]bool))
+	byName := make(map[string]*api.Type, len(parsed.Properties))
+	for _, p := range parsed.Properties {
+		byName[p.Name] = p
+	}
+
+	for _, name := range []string{"rwEmpty", "roEmpty", "closedEmpty"} {
+		p := byName[name]
+		if p == nil || p.Type != "EmptyObject" || p.Properties != nil {
+			t.Errorf("%s = %+v, want Type=EmptyObject with nil Properties", name, p)
+		}
+	}
+	if byName["rwEmpty"].Output || !byName["roEmpty"].Output {
+		t.Errorf("Output = (rw=%t, ro=%t), want (false, true)", byName["rwEmpty"].Output, byName["roEmpty"].Output)
+	}
+
+	roParent := byName["roParent"]
+	if roParent == nil || len(roParent.Properties) != 1 {
+		t.Fatalf("roParent = %+v, want 1 child", roParent)
+	}
+	if child := roParent.Properties[0]; child.Type != "EmptyObject" || !child.Output || child.Properties != nil {
+		t.Errorf("childEmpty = %+v, want EmptyObject with Output=true and nil Properties", child)
+	}
+
+	for _, name := range []string{"freeForm", "oneOfObject", "untyped"} {
+		if got := byName[name].Type; got != "NestedObject" {
+			t.Errorf("%s.Type = %q, want NestedObject", name, got)
+		}
+	}
+	if got := byName["arrayOfEmpty"].ItemType.Type; got != "NestedObject" {
+		t.Errorf("arrayOfEmpty.ItemType.Type = %q, want NestedObject", got)
+	}
+	if got := byName["mapOfEmpty"].ValueType.Type; got != "NestedObject" {
+		t.Errorf("mapOfEmpty.ValueType.Type = %q, want NestedObject", got)
+	}
+}
+
+func TestWriteObjectDuration(t *testing.T) {
+	spec := []byte(`
+openapi: "3.0.3"
+info: {version: v1, title: Duration Test API}
+paths: {}
+components:
+  schemas:
+    Container:
+      type: object
+      properties:
+        timeout: {type: string, format: google-duration}
+        enumDuration: {type: string, format: google-duration, enum: ["1s", "2s"]}
+        otherFormat: {type: string, format: date-time}
+        timeouts: {type: array, items: {type: string, format: google-duration}}
+        enumTimeouts: {type: array, items: {type: string, format: google-duration, enum: ["1s"]}}
+        plainList: {type: array, items: {type: string}}
+`)
+	ctx := t.Context()
+	doc, err := (&openapi3.Loader{Context: ctx}).LoadFromData(spec)
+	if err != nil {
+		t.Fatalf("LoadFromData failed: %v", err)
+	}
+	if err := doc.Validate(ctx); err != nil {
+		t.Fatalf("Validate failed: %v", err)
+	}
+
+	schema := doc.Components.Schemas["Container"]
+	parsed := WriteObject("container", schema, propType(schema), false, make(map[string]bool), make(map[*openapi3.Schema]bool))
+	byName := make(map[string]*api.Type, len(parsed.Properties))
+	for _, p := range parsed.Properties {
+		byName[p.Name] = p
+	}
+
+	for name, want := range map[string]string{"timeout": "Duration", "enumDuration": "String", "otherFormat": "String"} {
+		if got := byName[name].Type; got != want {
+			t.Errorf("%s.Type = %q, want %q", name, got, want)
+		}
+	}
+	for name, want := range map[string]string{"timeouts": "Duration", "enumTimeouts": "String", "plainList": "String"} {
+		if got := byName[name].ItemType.Type; got != want {
+			t.Errorf("%s.ItemType.Type = %q, want %q", name, got, want)
+		}
+	}
+}

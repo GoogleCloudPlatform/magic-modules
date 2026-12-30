@@ -149,13 +149,10 @@ properties:
                         description: |-
                           Whether to consider case sensitivity when performing an exact match.
                   - name: regexMatchConfig
-                    type: NestedObject
+                    type: EmptyObject
                     description: |-
                       The configuration for the regex match rule.
                       Exactly one of `exact_match_config` or `regex_match_config` must be set.
-                    allow_empty_object: true
-                    send_empty_value: true
-                    properties: []
   - name: activationUpdateTime
     type: String
     description: The most recent time at which the activation status was updated.

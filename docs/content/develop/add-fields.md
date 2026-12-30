@@ -60,6 +60,8 @@ Replace `String` in the field type with one of the following options:
 - `Integer`
 - `Boolean`
 - `Double`
+- `Duration` (`google.protobuf.Duration` JSON string in seconds ending in `s`; see [Duration]({{< ref "/reference/field#duration" >}}))
+- `EmptyObject` (API object with no subfields, represented as an empty `field_name {}` block; see [EmptyObject]({{< ref "/reference/field#emptyobject" >}}))
 - `JsonValue` (arbitrary JSON value represented as a JSON-encoded string in Terraform)
 - `KeyValuePairs` (string -> string map)
 - `KeyValueLabels` (for standard resource 'labels' field)
@@ -157,6 +159,8 @@ Replace `String` in the field type with one of the following options:
       description: |
         MULTI_LINE_FIELD_DESCRIPTION
 ```
+
+If the API object has no subfields, use [`EmptyObject`]({{< ref "/reference/field#emptyobject" >}}) instead of `NestedObject` with `properties: []`.
 {{< /tab >}}
 {{< tab "Map" >}}
 ```yaml

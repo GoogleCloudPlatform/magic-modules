@@ -334,6 +334,7 @@ func ResourceContainerCluster() *schema.Resource {
 			containerClusterNodeVersionRemoveDefaultCustomizeDiff,
 			containerClusterNetworkPolicyEmptyCustomizeDiff,
 			containerClusterSurgeSettingsCustomizeDiff,
+			containerClusterDefaultComputeClassCustomizeDiff,
 			containerClusterEnableK8sBetaApisCustomizeDiff,
 			containerClusterNodeVersionCustomizeDiff,
 			containerClusterSkipNodePoolRefreshCustomizeDiff,
@@ -1168,6 +1169,11 @@ func ResourceContainerCluster() *schema.Resource {
 						  Type:        schema.TypeBool,
 						  Optional:    true,
 						  Description: `Specifies whether default compute class behaviour is enabled. If enabled, cluster autoscaler will use Compute Class with name default for all the workloads, if not overriden.`,
+						},
+						"default_compute_class": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: `Specifies the name of the built-in default compute class to use for all workloads if not overridden (for example, "autopilot" or "autopilot-spot"). Requires default_compute_class_enabled to be set to true. See https://docs.cloud.google.com/kubernetes-engine/docs/how-to/run-pods-default-compute-classes#built-in-cc-cluster-default for supported values and minimum GKE version requirements.`,
 						},
 					},
 				},
@@ -6672,6 +6678,12 @@ func expandClusterAutoscaling(configured interface{}, d *schema.ResourceData) *c
 	    Enabled: defaultCCEnabled.(bool),
 	  }
 	}
+	if defaultCC, ok := config["default_compute_class"].(string); ok && defaultCC != "" {
+		if defaultCCConfig == nil {
+			defaultCCConfig = &container.DefaultComputeClassConfig{}
+		}
+		defaultCCConfig.ComputeClass = defaultCC
+	}
 	var defaults *container.AutoprovisioningNodePoolDefaults
 	if shouldInclude(d, "cluster_autoscaling.0.auto_provisioning_defaults") {
 		defaults = expandAutoProvisioningDefaults(config["auto_provisioning_defaults"], d)
@@ -8749,6 +8761,7 @@ func flattenClusterAutoscaling(a *container.ClusterAutoscaling) []map[string]int
 
 	if a.DefaultComputeClassConfig != nil {
 	  r["default_compute_class_enabled"] = a.DefaultComputeClassConfig.Enabled
+		r["default_compute_class"] = a.DefaultComputeClassConfig.ComputeClass
 	}
 
 	return []map[string]interface{}{r}
@@ -9617,6 +9630,42 @@ func containerClusterSurgeSettingsCustomizeDiff(_ context.Context, d *schema.Res
 		}
 	}
 
+	return nil
+}
+
+// containerClusterDefaultComputeClassCustomizeDiff rejects setting
+// default_compute_class unless default_compute_class_enabled is true. The GKE
+// API automatically sets enabled to true whenever computeClass is non-empty,
+// which would otherwise cause a perpetual diff on default_compute_class_enabled
+// and silently keep the feature enabled when setting it to false. It inspects
+// the proposed plan so values preserved by lifecycle.ignore_changes are checked.
+func containerClusterDefaultComputeClassCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	return validateDefaultComputeClassConfig(diff.GetRawPlan())
+}
+
+func validateDefaultComputeClassConfig(rawPlan cty.Value) error {
+	if rawPlan.IsNull() || !rawPlan.IsKnown() || !rawPlan.Type().HasAttribute("cluster_autoscaling") {
+		return nil
+	}
+	ca := rawPlan.GetAttr("cluster_autoscaling")
+	if ca.IsNull() || !ca.IsKnown() || ca.LengthInt() == 0 {
+		return nil
+	}
+	elem := ca.Index(cty.NumberIntVal(0))
+	if elem.IsNull() || !elem.IsKnown() {
+		return nil
+	}
+	computeClass := elem.GetAttr("default_compute_class")
+	if computeClass.IsNull() || !computeClass.IsKnown() || computeClass.AsString() == "" {
+		return nil
+	}
+	enabled := elem.GetAttr("default_compute_class_enabled")
+	if !enabled.IsKnown() {
+		return nil
+	}
+	if enabled.IsNull() || !enabled.True() {
+		return fmt.Errorf("cluster_autoscaling.0.default_compute_class requires cluster_autoscaling.0.default_compute_class_enabled to be set to true")
+	}
 	return nil
 }
 
