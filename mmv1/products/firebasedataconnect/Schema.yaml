@@ -43,7 +43,10 @@ async:
   result:
     resource_inside_response: true
   include_project: false
+custom_diff:
+  - firebasedataconnectSchemaCloudSqlCustomizeDiff
 custom_code:
+  constants: templates/terraform/constants/firebasedataconnect_schema.go.tmpl
   pre_update: templates/terraform/pre_update/firebasedataconnect_schema.go.tmpl
 autogen_status: U2NoZW1hQXV0b2dlblYyQWdlbnQ=
 autogen_async: true
@@ -131,7 +134,10 @@ properties:
           properties:
             - name: cloudSql
               type: NestedObject
-              description: Settings for CloudSQL instance configuration.
+              description: |-
+                Settings for CloudSQL instance configuration. While `cloud_sql` can be
+                added to an unlinked schema or modified in place, removing `cloud_sql`
+                from an existing schema forces resource recreation.
               properties:
                 - name: edition
                   type: String
