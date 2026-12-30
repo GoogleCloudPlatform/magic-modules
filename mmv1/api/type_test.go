@@ -3290,247 +3290,182 @@ func TestTypeValidateReservedFieldName(t *testing.T) {
 	t.Parallel()
 
 	p := &Product{Name: "testprod", PackagePath: "products/testprod"}
-	validate := func(prop *Type) []error {
-		res := &Resource{
-			Name:       "TestResource",
-			Properties: []*Type{prop},
+	assertErrors := func(t *testing.T, errs []error, want []string) {
+		t.Helper()
+		if len(errs) != len(want) {
+			t.Fatalf("Validate() = %v (%d errors), want %d (%v)", errs, len(errs), len(want), want)
 		}
-		res.SetDefault(p)
-		return prop.Validate(res.Name)
+		for i, w := range want {
+			if !strings.Contains(errs[i].Error(), w) {
+				t.Errorf("errs[%d] = %q, want substring %q", i, errs[i].Error(), w)
+			}
+		}
 	}
 
-	t.Run("every reserved root field name is rejected at root", func(t *testing.T) {
-		t.Parallel()
-		for _, name := range reservedTerraformRootFieldNames {
-			errs := validate(&Type{Name: name, Type: "String"})
-			want := `uses Terraform reserved root field name "` + name + `"`
-			if len(errs) != 1 || !strings.Contains(errs[0].Error(), want) {
-				t.Errorf("root field %q: Validate() = %v, want 1 error containing %q", name, errs, want)
-			}
-		}
-	})
-
-	t.Run("every reserved root field name is allowed when nested", func(t *testing.T) {
-		t.Parallel()
-		for _, name := range reservedTerraformRootFieldNames {
-			prop := &Type{
-				Name: "config",
-				Type: "NestedObject",
-				Properties: []*Type{
-					{Name: name, Type: "String"},
-				},
-			}
-			if errs := validate(prop); len(errs) != 0 {
-				t.Errorf("nested field %q: Validate() = %v, want no errors", name, errs)
-			}
-		}
-	})
-
-	cases := []struct {
-		name      string
-		prop      *Type
-		wantError string
+	nameCases := []struct {
+		fieldName     string
+		wantRootErr   string
+		wantNestedErr string
 	}{
-		{
-			name:      "camelCase dependsOn converted to depends_on at root",
-			prop:      &Type{Name: "dependsOn", Type: "Array", ItemType: &Type{Type: "String"}},
-			wantError: `property depends_on uses Terraform reserved root field name "depends_on"`,
-		},
-		{
-			name:      "camelCase forEach converted to for_each at root",
-			prop:      &Type{Name: "forEach", Type: "String"},
-			wantError: `property for_each uses Terraform reserved root field name "for_each"`,
-		},
-		{
-			name:      "hyphenated name converting to underscore at root",
-			prop:      &Type{Name: "-", Type: "String"},
-			wantError: `property _ uses Terraform reserved root field name "_"`,
-		},
-		{
-			name:      "dynamic rejected at root",
-			prop:      &Type{Name: "dynamic", Type: "String"},
-			wantError: `property dynamic uses Terraform reserved field name "dynamic"`,
-		},
-		{
-			name: "dynamic rejected when nested in NestedObject",
-			prop: &Type{
-				Name: "config",
-				Type: "NestedObject",
-				Properties: []*Type{
-					{Name: "dynamic", Type: "NestedObject", Properties: []*Type{{Name: "flag", Type: "Boolean"}}},
-				},
-			},
-			wantError: `property config.dynamic uses Terraform reserved field name "dynamic"`,
-		},
-		{
-			name: "dynamic rejected when nested in Array of NestedObject",
-			prop: &Type{
-				Name: "rules",
-				Type: "Array",
-				ItemType: &Type{
-					Type:       "NestedObject",
-					Properties: []*Type{{Name: "dynamic", Type: "Boolean"}},
-				},
-			},
-			wantError: `property rules.dynamic uses Terraform reserved field name "dynamic"`,
-		},
-		{
-			name: "dynamic rejected as Map key_name",
-			prop: &Type{
-				Name:    "entries",
-				Type:    "Map",
-				KeyName: "dynamic",
-				ValueType: &Type{
-					Type:       "NestedObject",
-					Properties: []*Type{{Name: "val", Type: "String"}},
-				},
-			},
-			wantError: `property entries key_name "dynamic" uses Terraform reserved field name "dynamic"`,
-		},
-		{
-			name: "dynamic rejected when nested in Map value_type",
-			prop: &Type{
-				Name:    "entries",
-				Type:    "Map",
-				KeyName: "key",
-				ValueType: &Type{
-					Type:       "NestedObject",
-					Properties: []*Type{{Name: "dynamic", Type: "String"}},
-				},
-			},
-			wantError: `property entries.dynamic uses Terraform reserved field name "dynamic"`,
-		},
-		{
-			name: "renamed field with reserved api_name is allowed",
-			prop: &Type{Name: "versionLifecycle", ApiName: "lifecycle", Type: "String"},
-		},
-		{
-			name: "provider-only reserved name alias is allowed on resources",
-			prop: &Type{Name: "alias", Type: "String"},
-		},
-		{
-			name: "provider-only reserved name version is allowed on resources",
-			prop: &Type{Name: "version", Type: "String"},
-		},
-		{
-			name: "flatten_object wrapper with reserved name is allowed",
-			prop: &Type{
-				Name:          "lifecycle",
-				Type:          "NestedObject",
-				FlattenObject: true,
-				Properties:    []*Type{{Name: "rule", Type: "String"}},
-			},
-		},
-		{
-			name: "reserved child promoted to root via flatten_object is rejected",
-			prop: &Type{
-				Name:          "config",
-				Type:          "NestedObject",
-				FlattenObject: true,
-				Properties:    []*Type{{Name: "forEach", Type: "String"}},
-			},
-			wantError: `property for_each uses Terraform reserved root field name "for_each"`,
-		},
-		{
-			name: "reserved child promoted through doubly-flattened objects is rejected",
-			prop: &Type{
-				Name:          "outer",
-				Type:          "NestedObject",
-				FlattenObject: true,
-				Properties: []*Type{
-					{
-						Name:          "inner",
-						Type:          "NestedObject",
-						FlattenObject: true,
-						Properties:    []*Type{{Name: "timeouts", Type: "String"}},
-					},
-				},
-			},
-			wantError: `property timeouts uses Terraform reserved root field name "timeouts"`,
-		},
-		{
-			name: "reserved child under flatten_object nested inside non-flattened parent is allowed",
-			prop: &Type{
-				Name: "outer",
-				Type: "NestedObject",
-				Properties: []*Type{
-					{
-						Name:          "inner",
-						Type:          "NestedObject",
-						FlattenObject: true,
-						Properties:    []*Type{{Name: "count", Type: "Integer"}},
-					},
-				},
-			},
-		},
-		{
-			name: "excluded reserved root field is allowed",
-			prop: &Type{Name: "lifecycle", Type: "String", Exclude: true},
-		},
-		{
-			name: "excluded nested dynamic field is allowed",
-			prop: &Type{
-				Name: "config",
-				Type: "NestedObject",
-				Properties: []*Type{
-					{Name: "dynamic", Type: "String", Exclude: true},
-					{Name: "valid", Type: "String"},
-				},
-			},
-		},
+		{"_", `uses Terraform reserved root field name "_"`, ""},
+		{"-", `uses Terraform reserved root field name "_"`, ""},
+		{"connection", `uses Terraform reserved root field name "connection"`, ""},
+		{"count", `uses Terraform reserved root field name "count"`, ""},
+		{"depends_on", `uses Terraform reserved root field name "depends_on"`, ""},
+		{"dependsOn", `uses Terraform reserved root field name "depends_on"`, ""},
+		{"for_each", `uses Terraform reserved root field name "for_each"`, ""},
+		{"forEach", `uses Terraform reserved root field name "for_each"`, ""},
+		{"id", `uses Terraform reserved root field name "id"`, ""},
+		{"lifecycle", `uses Terraform reserved root field name "lifecycle"`, ""},
+		{"locals", `uses Terraform reserved root field name "locals"`, ""},
+		{"provider", `uses Terraform reserved root field name "provider"`, ""},
+		{"provisioner", `uses Terraform reserved root field name "provisioner"`, ""},
+		{"timeouts", `uses Terraform reserved root field name "timeouts"`, ""},
+		{"dynamic", `uses Terraform reserved field name "dynamic"`, `property config.dynamic uses Terraform reserved field name "dynamic"`},
+		{"alias", "", ""},
+		{"version", "", ""},
+		{"source", "", ""},
 	}
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
+	for _, tc := range nameCases {
+		t.Run("name/"+tc.fieldName, func(t *testing.T) {
 			t.Parallel()
-			errs := validate(tc.prop)
-			if tc.wantError == "" {
-				if len(errs) != 0 {
-					t.Fatalf("Validate() = %v, want no errors", errs)
-				}
-				return
-			}
-			if len(errs) != 1 || !strings.Contains(errs[0].Error(), tc.wantError) {
-				t.Fatalf("Validate() = %v, want 1 error containing %q", errs, tc.wantError)
+			for _, level := range []struct {
+				label string
+				prop  *Type
+				want  string
+			}{
+				{"root", &Type{Name: tc.fieldName, Type: "String"}, tc.wantRootErr},
+				{"nested", &Type{Name: "config", Type: "NestedObject", Properties: []*Type{{Name: tc.fieldName, Type: "String"}}}, tc.wantNestedErr},
+			} {
+				t.Run(level.label, func(t *testing.T) {
+					res := &Resource{Name: "TestResource", Properties: []*Type{level.prop}}
+					res.SetDefault(p)
+					var want []string
+					if level.want != "" {
+						want = []string{level.want}
+					}
+					assertErrors(t, level.prop.Validate(res.Name), want)
+				})
 			}
 		})
 	}
 
-	t.Run("parameter and virtual_field reserved root names are rejected via Resource.Validate", func(t *testing.T) {
-		t.Parallel()
-		res := &Resource{
-			Name:        "TestResource",
-			Description: "desc",
-			Parameters:  []*Type{{Name: "provider", Type: "String"}},
-			Properties:  []*Type{{Name: "name", Type: "String"}},
-			VirtualFields: []*Type{
-				{Name: "timeouts", Type: "String"},
+	structCases := []struct {
+		name       string
+		res        *Resource
+		wantErrors []string
+	}{
+		{
+			name:       "root Array with reserved name reports once",
+			res:        &Resource{Properties: []*Type{{Name: "dependsOn", Type: "Array", ItemType: &Type{Type: "String"}}}},
+			wantErrors: []string{`property depends_on uses Terraform reserved root field name "depends_on"`},
+		},
+		{
+			name: "dynamic nested in Array of NestedObject",
+			res: &Resource{Properties: []*Type{{
+				Name:     "rules",
+				Type:     "Array",
+				ItemType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "dynamic", Type: "Boolean"}}},
+			}}},
+			wantErrors: []string{`property rules.dynamic uses Terraform reserved field name "dynamic"`},
+		},
+		{
+			name: "dynamic as Map key_name",
+			res: &Resource{Properties: []*Type{{
+				Name:      "entries",
+				Type:      "Map",
+				KeyName:   "dynamic",
+				ValueType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "val", Type: "String"}}},
+			}}},
+			wantErrors: []string{`property entries key_name "dynamic" uses Terraform reserved field name "dynamic"`},
+		},
+		{
+			name: "dynamic nested in Map value_type",
+			res: &Resource{Properties: []*Type{{
+				Name:      "entries",
+				Type:      "Map",
+				KeyName:   "key",
+				ValueType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "dynamic", Type: "String"}}},
+			}}},
+			wantErrors: []string{`property entries.dynamic uses Terraform reserved field name "dynamic"`},
+		},
+		{
+			name: "renamed field with reserved api_name allowed",
+			res:  &Resource{Properties: []*Type{{Name: "versionLifecycle", ApiName: "lifecycle", Type: "String"}}},
+		},
+		{
+			name: "flatten_object wrapper with reserved name allowed",
+			res: &Resource{Properties: []*Type{{
+				Name: "lifecycle", Type: "NestedObject", FlattenObject: true,
+				Properties: []*Type{{Name: "rule", Type: "String"}},
+			}}},
+		},
+		{
+			name: "reserved child promoted via flatten_object",
+			res: &Resource{Properties: []*Type{{
+				Name: "config", Type: "NestedObject", FlattenObject: true,
+				Properties: []*Type{{Name: "forEach", Type: "String"}},
+			}}},
+			wantErrors: []string{`property for_each uses Terraform reserved root field name "for_each"`},
+		},
+		{
+			name: "reserved child promoted through doubly-flattened objects",
+			res: &Resource{Properties: []*Type{{
+				Name: "outer", Type: "NestedObject", FlattenObject: true,
+				Properties: []*Type{{
+					Name: "inner", Type: "NestedObject", FlattenObject: true,
+					Properties: []*Type{{Name: "timeouts", Type: "String"}},
+				}},
+			}}},
+			wantErrors: []string{`property timeouts uses Terraform reserved root field name "timeouts"`},
+		},
+		{
+			name: "reserved child under flatten_object inside non-flattened parent allowed",
+			res: &Resource{Properties: []*Type{{
+				Name: "outer", Type: "NestedObject",
+				Properties: []*Type{{
+					Name: "inner", Type: "NestedObject", FlattenObject: true,
+					Properties: []*Type{{Name: "count", Type: "Integer"}},
+				}},
+			}}},
+		},
+		{
+			name: "excluded reserved root field allowed",
+			res:  &Resource{Properties: []*Type{{Name: "lifecycle", Type: "String", Exclude: true}}},
+		},
+		{
+			name: "excluded nested dynamic field allowed",
+			res: &Resource{Properties: []*Type{{
+				Name: "config", Type: "NestedObject",
+				Properties: []*Type{{Name: "dynamic", Type: "String", Exclude: true}, {Name: "valid", Type: "String"}},
+			}}},
+		},
+		{
+			name: "parameters and virtual_fields validated",
+			res: &Resource{
+				Parameters:    []*Type{{Name: "provider", Type: "String"}},
+				Properties:    []*Type{{Name: "name", Type: "String"}},
+				VirtualFields: []*Type{{Name: "timeouts", Type: "String"}},
 			},
-		}
-		res.SetDefault(p)
-		errs := res.Validate()
-		if len(errs) != 2 {
-			t.Fatalf("Resource.Validate() = %v, want 2 errors", errs)
-		}
-		if !strings.Contains(errs[0].Error(), `property provider uses Terraform reserved root field name "provider"`) {
-			t.Errorf("errs[0] = %v, want provider error", errs[0])
-		}
-		if !strings.Contains(errs[1].Error(), `property timeouts uses Terraform reserved root field name "timeouts"`) {
-			t.Errorf("errs[1] = %v, want timeouts error", errs[1])
-		}
-	})
+			wantErrors: []string{
+				`property provider uses Terraform reserved root field name "provider"`,
+				`property timeouts uses Terraform reserved root field name "timeouts"`,
+			},
+		},
+		{
+			name: "exclude_resource skips reserved field validation",
+			res:  &Resource{ExcludeResource: true, Properties: []*Type{{Name: "lifecycle", Type: "String"}}},
+		},
+	}
 
-	t.Run("exclude_resource resource skips reserved field validation", func(t *testing.T) {
-		t.Parallel()
-		res := &Resource{
-			Name:            "Bucket",
-			Description:     "desc",
-			ExcludeResource: true,
-			Properties:      []*Type{{Name: "lifecycle", Type: "String"}},
-		}
-		res.SetDefault(p)
-		if errs := res.Validate(); len(errs) != 0 {
-			t.Fatalf("Resource.Validate() = %v, want no errors for exclude_resource", errs)
-		}
-	})
+	for _, tc := range structCases {
+		t.Run("structure/"+tc.name, func(t *testing.T) {
+			t.Parallel()
+			tc.res.Name = "TestResource"
+			tc.res.Description = "desc"
+			tc.res.SetDefault(p)
+			assertErrors(t, tc.res.Validate(), tc.wantErrors)
+		})
+	}
 }
