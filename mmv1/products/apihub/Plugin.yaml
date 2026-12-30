@@ -23,6 +23,17 @@ import_format:
   - projects/{{project}}/locations/{{location}}/plugins/{{plugin_id}}
 autogen_status: UGx1Z2lu
 autogen_async: true
+async:
+  type: OpAsync
+  operation:
+    timeouts:
+      insert_minutes: 20
+      update_minutes: 20
+      delete_minutes: 20
+    base_url: '{{op_id}}'
+  actions:
+    - delete
+  include_project: false
 samples:
   - name: apihub_plugin_basic
     primary_resource_id: apihub_plugin_basic
@@ -286,4 +297,3 @@ properties:
       OTHERS
       AWS_API_GATEWAY
       AZURE_API_MANAGEMENT
-      See GatewayType for more details.
