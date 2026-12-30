@@ -1,0 +1,63 @@
+resource "google_firebase_data_connect_service" "default" {
+  location        = "us-central1"
+  service_id      = "{{index $.ResourceIdVars "service_id"}}"
+  deletion_policy = "DEFAULT"
+}
+
+resource "google_sql_database_instance" "primary" {
+  name                = "{{index $.ResourceIdVars "sql_instance_primary"}}"
+  region              = "us-central1"
+  database_version    = "POSTGRES_15"
+  deletion_protection = false
+
+  settings {
+    tier = "db-f1-micro"
+    database_flags {
+      name  = "cloudsql.iam_authentication"
+      value = "on"
+    }
+  }
+}
+
+resource "google_sql_database_instance" "secondary" {
+  name                = "{{index $.ResourceIdVars "sql_instance_secondary"}}"
+  region              = "us-central1"
+  database_version    = "POSTGRES_15"
+  deletion_protection = false
+
+  settings {
+    tier = "db-f1-micro"
+    database_flags {
+      name  = "cloudsql.iam_authentication"
+      value = "on"
+    }
+  }
+}
+
+resource "google_firebase_data_connect_schema" "{{$.PrimaryResourceId}}" {
+  location  = google_firebase_data_connect_service.default.location
+  service   = google_firebase_data_connect_service.default.service_id
+  schema_id = "main"
+
+  datasources {
+    postgresql {
+      database         = "fdcdb2"
+      schema_migration = "MIGRATE_COMPATIBLE"
+      cloud_sql {
+        instance = "projects/${google_sql_database_instance.secondary.project}/locations/${google_sql_database_instance.secondary.region}/instances/${google_sql_database_instance.secondary.name}"
+      }
+    }
+  }
+
+  source {
+    files {
+      path    = "schema_v2.gql"
+      content = <<-EOT
+        type Bar @table {
+          id: UUID! @default(expr: "uuidV4()")
+          title: String!
+        }
+      EOT
+    }
+  }
+}
