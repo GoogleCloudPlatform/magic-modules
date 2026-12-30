@@ -56,8 +56,6 @@ custom_code:
 custom_diff:
   - 'healthCheckCustomizeDiff'
 tgc_tests:
-  - name: 'TestAccComputeRegionHealthCheck_typeTransition'
-    skip: 'Test data has mismatched steps'
   - name: 'TestAccComputeRegionHealthCheck_grpcWithTls_create'
     skip: 'grpcTlsHealthCheck is not in CAI asset, but is required in this test.'
   - name: 'TestAccComputeRegionHealthCheck_grpcWithTls_update'
@@ -163,6 +161,47 @@ samples:
       - name: 'region_health_check_grpc_with_tls_full'
         resource_id_vars:
           health_check_name: 'grpc-with-tls-region-health-check'
+  - name: 'region_health_check_https_serving_port'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      health_check_name: 'http2-'
+  - name: 'region_health_check_ssl_port_spec'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      health_check_name: 'ssl-'
+  - name: 'region_health_check_type_transition'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    tgc_skip_test: 'Test data has mismatched steps'
+    resource_id_vars:
+      health_check_name: 'type-'
+    steps:
+      - name: 'region_health_check_type_transition'
+        vars:
+          check_block: 'https_health_check'
+          port: '443'
+      - name: 'region_health_check_type_transition'
+        vars:
+          check_block: 'http_health_check'
+          port: '80'
+      - name: 'region_health_check_type_transition'
+        vars:
+          check_block: 'ssl_health_check'
+          port: '443'
+      - name: 'region_health_check_type_transition'
+        vars:
+          check_block: 'tcp_health_check'
+          port: '443'
+      - name: 'region_health_check_type_transition'
+        vars:
+          check_block: 'http2_health_check'
+          port: '443'
+      - name: 'region_health_check_type_transition'
+        vars:
+          check_block: 'https_health_check'
+          port: '443'
 parameters:
   - name: 'region'
     type: ResourceRef

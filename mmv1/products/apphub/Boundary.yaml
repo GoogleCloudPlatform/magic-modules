@@ -45,6 +45,16 @@ samples:
       - name: apphub_boundary_basic
         test_env_vars:
           crm_node_project_number: PROJECT_NUMBER
+  - name: apphub_boundary_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    steps:
+      - vars:
+          crm_node: projects/1111111111111
+        test_vars_overrides:
+          crm_node: fmt.Sprintf("projects/%s", envvar.GetTestProjectNumberFromEnv())
+      - vars:
+          crm_node: null
 parameters:
   - name: location
     type: String

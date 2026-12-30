@@ -39,6 +39,19 @@ samples:
         resource_id_vars:
           cluster_id: my-cluster
           topic_id: my-topic
+  - name: managedkafka_topic_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      cluster_id: my-cluster
+      topic_id: my-topic
+    steps:
+      - name: managedkafka_topic_update
+        vars:
+          partition_count: '2'
+      - name: managedkafka_topic_update
+        vars:
+          partition_count: '3'
 parameters:
   - name: location
     type: String

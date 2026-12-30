@@ -35,6 +35,12 @@ samples:
     primary_resource_id: basic
     steps:
       - name: discoveryengine_aclconfig_basic
+  - name: discoveryengine_aclconfig_basic_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    steps:
+      - name: discoveryengine_aclconfig_basic
+      - name: discoveryengine_aclconfig_basic_update
 parameters:
   - name: location
     type: String

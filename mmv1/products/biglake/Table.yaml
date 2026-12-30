@@ -45,6 +45,17 @@ samples:
           catalog: my_catalog
           database: my_database
           bucket: my_bucket
+  - name: biglake_table_update
+    primary_resource_id: table
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: my_table
+      catalog: my_catalog
+      database: my_database
+      bucket: my_bucket
+    steps:
+      - name: biglake_table
+      - name: biglake_table_update
 parameters:
   - name: name
     type: String

@@ -55,6 +55,11 @@ samples:
           destination_project: projects/24240755850
         test_vars_overrides:
           destination_project: '"projects/24240755850"'
+  - name: gkebackup_restorechannel_empty_description
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: basic-channel
 parameters:
   - name: location
     type: String

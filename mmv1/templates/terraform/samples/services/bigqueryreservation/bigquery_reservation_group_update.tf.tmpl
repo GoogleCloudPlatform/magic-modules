@@ -1,0 +1,17 @@
+resource "google_bigquery_reservation_group" "reservation_group" {
+  name     = "{{index $.ResourceIdVars "group_name"}}"
+  location = "us-west2"
+}
+
+resource "google_bigquery_reservation" "{{$.PrimaryResourceId}}" {
+  name              = "{{index $.ResourceIdVars "name"}}"
+  location          = "us-west2"
+  slot_capacity     = 0
+  edition           = "ENTERPRISE"
+  ignore_idle_slots = true
+  reservation_group = {{index $.Vars "reservation_group"}}
+
+  autoscale {
+    max_slots = 100
+  }
+}

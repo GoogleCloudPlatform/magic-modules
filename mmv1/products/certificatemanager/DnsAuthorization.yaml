@@ -80,6 +80,17 @@ samples:
       - name: certificate_manager_dns_authorization_tags
         vars:
           description: The updated dns with tags
+  - name: certificate_manager_dns_authorization_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      dns_auth: "dns-auth"
+      suffix: "suffix"
+    test_vars_overrides:
+      suffix: 'randomSuffix'
+    steps:
+      - name: certificate_manager_dns_authorization_update_basic
+      - name: certificate_manager_dns_authorization_update
 parameters:
   - name: name
     type: String

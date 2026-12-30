@@ -1,0 +1,23 @@
+resource "google_dns_managed_zone" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "zone_name"}}"
+  dns_name    = "private.example.com."
+  description = "Example private DNS zone"
+  visibility  = "private"
+  private_visibility_config {
+    networks {
+      network_url = google_compute_network.network-1.self_link
+    }
+  }
+
+  forwarding_config {
+    target_name_servers {
+      domain_name     = "{{index $.Vars "domain_name"}}"
+      forwarding_path = "{{index $.Vars "forwarding_path"}}"
+    }
+  }
+}
+
+resource "google_compute_network" "network-1" {
+  name                    = "{{index $.ResourceIdVars "network_1_name"}}"
+  auto_create_subnetworks = false
+}

@@ -1,0 +1,17 @@
+resource "google_vertex_ai_feature_online_store" "{{$.PrimaryResourceId}}" {
+    name = "{{index $.ResourceIdVars "name"}}"
+    region = "us-central1"
+
+    bigtable {
+        auto_scaling {
+            min_node_count = 1
+            max_node_count = 2
+        }
+        enable_direct_bigtable_access = true
+        zone = "us-central1-a"
+    }
+    encryption_spec {
+        kms_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
+    }
+    force_destroy = true
+}

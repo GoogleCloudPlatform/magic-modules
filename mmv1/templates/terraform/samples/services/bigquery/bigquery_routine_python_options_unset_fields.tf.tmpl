@@ -1,0 +1,41 @@
+resource "google_bigquery_dataset" "test" {
+  dataset_id = "{{index $.ResourceIdVars "dataset_id"}}"
+}
+
+resource "google_bigquery_connection" "test" {
+  connection_id = "{{index $.ResourceIdVars "connection_id"}}"
+  location      = "US"
+  cloud_resource {}
+}
+
+resource "google_bigquery_connection" "test2" {
+  connection_id = "{{index $.ResourceIdVars "connection2_id"}}"
+  location      = "US"
+  cloud_resource {}
+}
+
+resource "google_bigquery_routine" "{{$.PrimaryResourceId}}" {
+  dataset_id   = google_bigquery_dataset.test.dataset_id
+  routine_id   = "{{index $.ResourceIdVars "routine_id"}}"
+  routine_type = "SCALAR_FUNCTION"
+  language     = "PYTHON"
+  arguments {
+    name      = "x"
+    data_type = "{\"typeKind\" :  \"FLOAT64\"}"
+  }
+  arguments {
+    name      = "y"
+    data_type = "{\"typeKind\" :  \"FLOAT64\"}"
+  }
+  definition_body = <<-EOS
+    def multiply_updated(x, y):
+      return x * y
+  EOS
+  return_type = "{\"typeKind\" :  \"FLOAT64\"}"
+  python_options {
+    entry_point = "multiply_updated"
+  }
+  external_runtime_options {
+    runtime_version = "python-3.11"
+  }
+}

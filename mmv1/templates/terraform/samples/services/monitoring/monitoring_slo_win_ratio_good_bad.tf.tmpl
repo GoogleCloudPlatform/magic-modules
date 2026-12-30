@@ -1,0 +1,33 @@
+resource "google_monitoring_custom_service" "srv" {
+  service_id   = "{{index $.ResourceIdVars "service_id"}}"
+  display_name = "My Custom Service"
+}
+
+resource "google_monitoring_slo" "{{$.PrimaryResourceId}}" {
+  service      = google_monitoring_custom_service.srv.service_id
+  display_name = "Terraform Test SLO"
+
+  goal                = 0.9
+  rolling_period_days = 30
+
+windows_based_sli {
+    window_period = "2400s"
+    good_total_ratio_threshold {
+      threshold = 0.1
+      performance {
+        good_total_ratio {
+          good_service_filter = join(" AND ", [
+            "metric.type=\"serviceruntime.googleapis.com/api/request_count\"",
+            "resource.type=\"consumed_api\"",
+            "metric.label.\"response_code\"=\"200\"",
+          ])
+          bad_service_filter = join(" AND ", [
+            "metric.type=\"serviceruntime.googleapis.com/api/request_count\"",
+            "resource.type=\"consumed_api\"",
+            "metric.label.\"response_code\"=\"400\"",
+          ])
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+data "google_compute_network" "default" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}
+
+resource "google_cloud_ids_endpoint" "{{$.PrimaryResourceId}}" {
+  name              = "{{index $.ResourceIdVars "endpoint_name"}}"
+  location          = "us-central1-f"
+  network           = data.google_compute_network.default.id
+  severity          = "INFORMATIONAL"
+  threat_exceptions = {{index $.Vars "threat_exceptions"}}
+}

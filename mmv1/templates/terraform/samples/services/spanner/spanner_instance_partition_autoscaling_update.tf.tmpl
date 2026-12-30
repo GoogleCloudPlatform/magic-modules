@@ -1,0 +1,24 @@
+resource "google_spanner_instance" "main" {
+  name         = "{{index $.ResourceIdVars "instance_name"}}"
+  config       = "nam6"
+  display_name = "main-instance"
+  num_nodes    = 1
+  edition      = "ENTERPRISE_PLUS"
+}
+
+resource "google_spanner_instance_partition" "{{$.PrimaryResourceId}}" {
+  name         = "{{index $.ResourceIdVars "partition_name"}}"
+  instance     = google_spanner_instance.main.name
+  config       = "nam8"
+  display_name = "{{index $.Vars "display_name"}}"
+  autoscaling_config {
+    autoscaling_limits {
+      min_processing_units = 1000
+      max_processing_units = {{index $.Vars "max_processing_units"}}
+    }
+    autoscaling_targets {
+      high_priority_cpu_utilization_percent = {{index $.Vars "cpu_pct"}}
+      storage_utilization_percent           = {{index $.Vars "storage_pct"}}
+    }
+  }
+}

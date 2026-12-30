@@ -46,6 +46,32 @@ samples:
       - name: licensemanager_configuration_basic
         resource_id_vars:
           configuration_id: example-configuration
+  - name: licensemanager_configuration_lifecycle
+    primary_resource_id: example
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/licensemanager/licensemanager_configuration_lifecycle.tf.tmpl
+    resource_id_vars:
+      configuration_id: example-config-
+    steps:
+      - name: licensemanager_configuration_lifecycle_active
+        vars:
+          active: 'true'
+          license_count: '10'
+        exclude_import_test: true
+      - name: licensemanager_configuration_lifecycle_update_count
+        vars:
+          active: 'true'
+          license_count: '15'
+        exclude_import_test: true
+      - name: licensemanager_configuration_lifecycle_deactivate
+        vars:
+          active: 'false'
+          license_count: '15'
+        exclude_import_test: true
+      - name: licensemanager_configuration_lifecycle_reactivate
+        vars:
+          active: 'true'
+          license_count: '15'
 parameters:
   - name: location
     type: String

@@ -57,6 +57,24 @@ samples:
       - name: network_security_authorization_policy_destinations
         resource_id_vars:
           resource_name: my-authorization-policy
+  - name: network_security_authorization_policy_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: authorization-policy
+    test_vars_overrides:
+      name: '"tf-test-authorization-policy-" + randomSuffix'
+    steps:
+      - name: network_security_authorization_policy_update
+        vars:
+          description: my description
+          action: ALLOW
+          principal: namespace/*
+      - name: network_security_authorization_policy_update
+        vars:
+          description: updated description
+          action: DENY
+          principal: namespace1/*
 parameters:
   - name: name
     type: String

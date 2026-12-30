@@ -1,0 +1,57 @@
+resource "google_ces_app" "ces_app_for_agent" {
+  app_id = "{{index $.ResourceIdVars "app_id"}}"
+  location = "us"
+  description = "App used as parent for CES Agent example"
+  display_name = "{{index $.ResourceIdVars "my_app"}}"
+
+  language_settings {
+    default_language_code    = "en-US"
+    supported_language_codes = ["es-ES", "fr-FR"]
+    enable_multilingual_support = true
+    fallback_action          = "escalate"
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+}
+
+resource "google_ces_agent" "{{$.PrimaryResourceId}}" {
+  agent_id = "{{index $.ResourceIdVars "agent_id"}}"
+  location = "us"
+  app      = google_ces_app.ces_app_for_agent.app_id
+  display_name = "{{index $.ResourceIdVars "my_agent"}}"
+
+  remote_a2a_agent {
+    a2a_config {
+      agent_card {
+        name = "test-card-oauth-updated"
+        description = "Test A2A Agent Card OAuth Updated"
+        version = "2.0.0"
+        supported_interfaces {
+          url = "https://example.com/a2a/v2"
+          protocol_binding = "GRPC"
+          protocol_version = "2.0"
+        }
+        skills {
+          id = "test-skill-updated"
+          name = "test-skill-name-updated"
+          description = "test-skill-desc-updated"
+          tags = ["test", "skill", "updated"]
+          examples = ["example 1 updated"]
+          input_modes = ["text/plain", "application/json"]
+          output_modes = ["text/plain", "application/json"]
+        }
+      }
+      api_authentication {
+        oauth_config {
+          client_id = "test-client-id-updated"
+          client_secret_version = "projects/example/secrets/my-secret/versions/2"
+          oauth_grant_type = "CLIENT_CREDENTIAL"
+          token_endpoint = "https://example.com/oauth/token/v2"
+          scopes = ["https://www.googleapis.com/auth/cloud-platform", "https://www.googleapis.com/auth/userinfo.email"]
+        }
+      }
+    }
+  }
+}

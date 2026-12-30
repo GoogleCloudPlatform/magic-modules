@@ -1,0 +1,13 @@
+resource "google_parameter_manager_regional_parameter" "{{$.PrimaryResourceId}}" {
+  parameter_id = "{{index $.ResourceIdVars "parameter_id"}}"
+  location     = "us-central1"
+  format       = "JSON"
+
+  labels = {
+    key1       = "val1"
+    key2       = "updateval2"
+    updatekey3 = "val3"
+    updatekey4 = "updateval4"
+    key6       = "val6"
+  }
+}

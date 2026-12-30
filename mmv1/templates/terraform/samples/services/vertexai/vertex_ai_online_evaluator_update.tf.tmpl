@@ -1,0 +1,55 @@
+resource "google_vertex_ai_reasoning_engine" "engine" {
+  display_name = "{{index $.ResourceIdVars "engine_name"}}"
+  description  = "Reasoning engine evaluated by the online evaluator"
+  region       = "us-central1"
+}
+
+resource "google_vertex_ai_online_evaluator" "{{$.PrimaryResourceId}}" {
+  region         = "us-central1"
+  display_name   = "{{index $.Vars "display_name"}}"
+  agent_resource = google_vertex_ai_reasoning_engine.engine.id
+
+  config {
+    max_evaluated_samples_per_run = "{{index $.Vars "max_samples"}}"
+    random_sampling {
+      percentage = {{index $.Vars "percentage"}}
+    }
+  }
+
+  cloud_observability {
+    log_view   = "projects/{{index $.TestEnvVars "project"}}/locations/global/buckets/_Default/views/_Default"
+    trace_view = "projects/{{index $.TestEnvVars "project"}}/locations/us/buckets/_Trace/datasets/Spans/views/_AllSpans"
+
+    open_telemetry {
+      semconv_version = "1.39.0"
+    }
+
+    trace_scope {
+      filter {
+        duration {
+          comparison_operator = "GREATER"
+          value               = 0
+        }
+      }
+      filter {
+        total_token_usage {
+          comparison_operator = "GREATER"
+          value               = 0
+        }
+      }
+      filter {
+        service_version {
+          values = ["v1"]
+        }
+      }
+    }
+  }
+
+  metric_sources {
+    metric = jsonencode({
+      predefinedMetricSpec = {
+        metricSpecName = "safety_v1"
+      }
+    })
+  }
+}

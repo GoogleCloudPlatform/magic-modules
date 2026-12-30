@@ -43,6 +43,23 @@ samples:
           rolloutkind_name: example-rolloutkind
           saas_name: example-saas
           unitkind_name: example-unitkind
+  - name: saas_runtime_rollout_kind_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@gcp-sa-saasservicemgmt.iam.gserviceaccount.com"
+        role: "roles/saasservicemgmt.serviceAgent"
+    resource_id_vars:
+      example_rolloutkind: "example-rolloutkind"
+      example_saas: "example-saas"
+      example_unitkind: "example-unitkind"
+    steps:
+      - name: saas_runtime_rollout_kind_update_basic
+      - name: saas_runtime_rollout_kind_update_step2
+      - name: saas_runtime_rollout_kind_update_step3
+      - name: saas_runtime_rollout_kind_update_step4
+      - name: saas_runtime_rollout_kind_update_step5
+      - name: saas_runtime_rollout_kind_update
 parameters:
   - name: location
     type: String

@@ -120,6 +120,18 @@ samples:
           wildfire_analysis_profile: null
         test_env_vars:
           project: 'PROJECT_NAME'
+  - name: network_security_security_profile_group_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      profile_name: my-security-profile
+      profile_updated_name: my-security-profile-updated
+      group_name: my-security-profile-group
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: network_security_security_profile_group_update_initial
+      - name: network_security_security_profile_group_update
 parameters:
   - name: 'name'
     type: String
@@ -158,6 +170,11 @@ properties:
       This checksum is computed by the server based on the value of other fields,
       and may be sent on update and delete requests to ensure the client has an up-to-date
       value before proceeding.
+    output: true
+  - name: 'dataPathId'
+    type: String
+    description: |
+      Identifier used by the data path. Unique within `{container, location}`.
     output: true
   - name: 'description'
     type: String

@@ -90,6 +90,28 @@ samples:
         test_vars_overrides:
           key2: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", envvar.GetTestRegionFromEnv(), "tf-bootstrap-eventarc-googleapisource-key2").CryptoKey.Name
       - name: eventarc_google_api_source_unset
+  - name: eventarc_google_api_source_project
+    primary_resource_id: primary
+    min_version: beta
+    exclude_basic_doc: true
+    external_providers: [time]
+    resource_id_vars:
+      project_id: project
+      project_update_id: project2
+      message_bus_id: messagebus
+      message_bus_update_id: messagebus2
+      google_api_source_id: googleapisource
+    test_env_vars:
+      region: REGION
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    test_vars_overrides:
+      project_id: '"tf-test" + randomSuffix'
+      project_update_id: '"tf-test2" + randomSuffix'
+    steps:
+      - name: eventarc_google_api_source_project_full
+      - name: eventarc_google_api_source_project_update
+      - name: eventarc_google_api_source_project_unset
 parameters:
   - name: location
     type: String

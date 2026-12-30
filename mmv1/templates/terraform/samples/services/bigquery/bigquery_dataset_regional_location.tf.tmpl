@@ -1,0 +1,12 @@
+resource "google_bigquery_dataset" "{{$.PrimaryResourceId}}" {
+  dataset_id                  = "{{index $.ResourceIdVars "dataset_id"}}"
+  friendly_name               = "foo"
+  description                 = "This is a foo description"
+  location                    = "asia-south1"
+  default_table_expiration_ms = 3600000
+
+  labels = {
+    env                         = "foo"
+    default_table_expiration_ms = 3600000
+  }
+}

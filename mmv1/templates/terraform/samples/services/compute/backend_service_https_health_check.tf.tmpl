@@ -1,0 +1,12 @@
+resource "google_compute_backend_service" "{{$.PrimaryResourceId}}" {
+  name          = "{{index $.ResourceIdVars "service_name"}}"
+  health_checks = [google_compute_https_health_check.zero.self_link]
+  protocol      = "HTTPS"
+}
+
+resource "google_compute_https_health_check" "zero" {
+  name               = "{{index $.ResourceIdVars "check_name"}}"
+  request_path       = "/"
+  check_interval_sec = 1
+  timeout_sec        = 1
+}

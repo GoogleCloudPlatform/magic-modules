@@ -51,30 +51,6 @@ func TestIsSweepableLoggingSink(t *testing.T) {
 	}
 }
 
-func TestIsSweepableLoggingExclusion(t *testing.T) {
-	cases := map[string]struct {
-		name string
-		want bool
-	}{
-		"tf-test exclusion": {
-			name: "tf-test-exclusion-abc123",
-			want: true,
-		},
-		"non-test exclusion": {
-			name: "prod-noise-filter",
-			want: false,
-		},
-	}
-
-	for tn, tc := range cases {
-		t.Run(tn, func(t *testing.T) {
-			if got := isSweepableLoggingExclusion(tc.name); got != tc.want {
-				t.Errorf("isSweepableLoggingExclusion(%q) = %v, want %v", tc.name, got, tc.want)
-			}
-		})
-	}
-}
-
 func TestIsSweepableLoggingBucket(t *testing.T) {
 	cases := map[string]struct {
 		rawName        string

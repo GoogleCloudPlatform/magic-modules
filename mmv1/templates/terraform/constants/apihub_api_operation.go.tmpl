@@ -1,0 +1,32 @@
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+// apihubApiOperationCustomizeDiff forces replacement when switching an existing
+// operation between HTTP and MCP tool types, since the API does not allow
+// changing operation type in place.
+func apihubApiOperationCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	if diff.Id() == "" {
+		return nil
+	}
+	attrs := []string{"details.0.http_operation", "details.0.mcp_tool"}
+	if !diff.NewValueKnown("details.0.http_operation.#") || !diff.NewValueKnown("details.0.mcp_tool.#") {
+		for _, attr := range attrs {
+			if diff.HasChange(attr + ".#") {
+				if err := diff.ForceNew(attr); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	for _, attr := range attrs {
+		oldRaw, newRaw := diff.GetChange(attr + ".#")
+		oldCount, _ := oldRaw.(int)
+		newCount, _ := newRaw.(int)
+		if (oldCount > 0) != (newCount > 0) {
+			if err := diff.ForceNew(attr); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+{{- end }}

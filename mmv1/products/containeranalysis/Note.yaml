@@ -58,6 +58,18 @@ samples:
       - name: container_analysis_note_attestation_full
         resource_id_vars:
           note_name: attestor-note
+  - name: container_analysis_note_random_hint
+    primary_resource_id: note
+    min_version: beta
+    exclude_basic_doc: true
+    steps:
+      - name: container_analysis_note_random_hint
+        resource_id_vars:
+          note_name: attestor-note
+          readable_name: attestor
+        test_vars_overrides:
+          note_name: '"tf-test-" + randomSuffix'
+          readable_name: acctest.RandString(t, 10)
 parameters:
 properties:
   - name: name

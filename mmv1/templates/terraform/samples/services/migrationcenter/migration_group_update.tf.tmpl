@@ -1,0 +1,10 @@
+resource "google_migration_center_group" "{{$.PrimaryResourceId}}" {
+  location     = "us-central1"
+  group_id     = "{{index $.ResourceIdVars "group_name"}}"
+  description  = "Updated Terraform integration test description"
+  display_name = "Updated  integration test display"
+  labels = {
+    key2 = "value2"
+    key  = "value"
+  }
+}

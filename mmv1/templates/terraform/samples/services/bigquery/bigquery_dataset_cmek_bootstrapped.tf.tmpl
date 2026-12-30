@@ -1,0 +1,23 @@
+data "google_project" "project" {
+  project_id = "{{index $.TestEnvVars "project"}}"
+}
+
+resource "google_kms_crypto_key_iam_member" "kms-member" {
+  crypto_key_id = "{{index $.ResourceIdVars "kms_key_name"}}"
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = "serviceAccount:bq-${data.google_project.project.number}@bigquery-encryption.iam.gserviceaccount.com"
+}
+
+resource "google_bigquery_dataset" "{{$.PrimaryResourceId}}" {
+  dataset_id                  = "{{index $.ResourceIdVars "dataset_id"}}"
+  friendly_name               = "test"
+  description                 = "This is a test description"
+  location                    = "US"
+  default_table_expiration_ms = 3600000
+
+  default_encryption_configuration {
+    kms_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
+  }
+
+  depends_on = [google_kms_crypto_key_iam_member.kms-member]
+}

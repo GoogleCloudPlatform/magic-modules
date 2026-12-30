@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log"
 	"strings"
-	"time"
 
 	"github.com/GoogleCloudPlatform/terraform-google-conversion/v7/pkg/caiasset"
 	"github.com/GoogleCloudPlatform/terraform-google-conversion/v7/pkg/tfplan2cai/converters/cai"
@@ -772,7 +771,6 @@ func expandMaintenancePolicy(d tpgresource.TerraformResourceData, config *transp
 	}
 	if recurringMaintenanceWindow, ok := maintenancePolicy["recurring_maintenance_window"]; ok && len(recurringMaintenanceWindow.([]interface{})) > 0 {
 		rmw := recurringMaintenanceWindow.([]interface{})[0].(map[string]interface{})
-		duration, _ := time.ParseDuration(rmw["window_duration"].(string))
 
 		policy := &container.MaintenancePolicy{
 			Window: &container.MaintenanceWindow{
@@ -783,7 +781,9 @@ func expandMaintenancePolicy(d tpgresource.TerraformResourceData, config *transp
 						Minutes: int64(rmw["window_start_time"].([]interface{})[0].(map[string]interface{})["minutes"].(int)),
 						Seconds: int64(rmw["window_start_time"].([]interface{})[0].(map[string]interface{})["seconds"].(int)),
 					},
-					WindowDuration: fmt.Sprintf("%ds", int(duration.Seconds())),
+					// Non-standard: convert legacy Go-duration values while passing
+					// protobuf Duration strings straight through until the next major release.
+					WindowDuration: expandRecurringMaintenanceWindowDuration(rmw["window_duration"].(string)),
 					Recurrence:     rmw["recurrence"].(string),
 				},
 			},
@@ -847,6 +847,12 @@ func expandClusterAutoscaling(configured interface{}, d tpgresource.TerraformRes
 		defaultCCConfig = &container.DefaultComputeClassConfig{
 			Enabled: defaultCCEnabled.(bool),
 		}
+	}
+	if defaultCC, ok := config["default_compute_class"].(string); ok && defaultCC != "" {
+		if defaultCCConfig == nil {
+			defaultCCConfig = &container.DefaultComputeClassConfig{}
+		}
+		defaultCCConfig.ComputeClass = defaultCC
 	}
 	return &container.ClusterAutoscaling{
 		EnableNodeAutoprovisioning:       config["enabled"].(bool),

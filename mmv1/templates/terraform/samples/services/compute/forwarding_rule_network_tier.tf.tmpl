@@ -1,0 +1,15 @@
+resource "google_compute_target_pool" "foobar-tp" {
+  description = "Resource created for Terraform acceptance testing"
+  instances   = ["us-central1-a/foo", "us-central1-b/bar"]
+  name        = "{{index $.ResourceIdVars "pool_name"}}"
+}
+
+resource "google_compute_forwarding_rule" "{{$.PrimaryResourceId}}" {
+  description = "Resource created for Terraform acceptance testing"
+  ip_protocol = "UDP"
+  name        = "{{index $.ResourceIdVars "rule_name"}}"
+  port_range  = "80-81"
+  target      = google_compute_target_pool.foobar-tp.self_link
+
+  network_tier = "STANDARD"
+}

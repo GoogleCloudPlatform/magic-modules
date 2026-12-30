@@ -1,0 +1,25 @@
+resource "google_compute_resource_policy" "policy" {
+  name   = "{{index $.ResourceIdVars "resource_policy_name"}}"
+  region = "us-central1"
+
+  group_placement_policy {
+    collocation = "COLLOCATED"
+  }
+}
+
+resource "google_compute_reservation" "{{$.PrimaryResourceId}}" {
+  name                          = "{{index $.ResourceIdVars "reservation_name"}}"
+  zone                          = "us-central1-a"
+  specific_reservation_required = true
+
+  resource_policies = {
+    policy1 = google_compute_resource_policy.policy.self_link
+  }
+
+  specific_reservation {
+    count = 1
+    instance_properties {
+      machine_type = "c2-standard-4"
+    }
+  }
+}

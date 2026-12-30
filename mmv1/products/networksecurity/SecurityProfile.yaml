@@ -142,6 +142,56 @@ samples:
           resource_name: 'my-security-profile'
         test_env_vars:
           project: 'PROJECT_NAME'
+  - name: 'network_security_security_profile_update'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: 'my-security-profile'
+    test_env_vars:
+      org_id: 'ORG_ID'
+    steps:
+      - name: 'network_security_security_profile_update_initial'
+      - name: 'network_security_security_profile_update'
+  - name: 'network_security_security_profile_antivirus_overrides'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: 'my-security-profile'
+    test_env_vars:
+      org_id: 'ORG_ID'
+    steps:
+      - name: 'network_security_security_profile_update_initial'
+      - name: 'network_security_security_profile_antivirus_overrides'
+      - name: 'network_security_security_profile_update_initial'
+  - name: 'network_security_security_profile_mirroring_broker_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: 'my-security-profile'
+      network_name: 'my-network'
+      deployment_group_id: 'my-dg'
+      endpoint_group_id: 'my-eg'
+    test_env_vars:
+      org_id: 'ORG_ID'
+    steps:
+      - name: 'network_security_security_profile_broker'
+      - name: 'network_security_security_profile_mirroring_broker_update'
+  - name: 'network_security_security_profile_url_filtering_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: 'my-security-profile'
+    test_env_vars:
+      org_id: 'ORG_ID'
+    # Custom flattener reads prior state to strip the server-synthesized default url_filter when not configured.
+    ignore_read_extra:
+      - 'url_filtering_profile'
+    steps:
+      - name: 'network_security_security_profile_url_filtering_update_empty'
+      - name: 'network_security_security_profile_url_filtering_update_one'
+      - name: 'network_security_security_profile_url_filtering_update_two'
+      - name: 'network_security_security_profile_url_filtering_update_default'
+      - name: 'network_security_security_profile_url_filtering_update_empty'
 parameters:
   - name: 'name'
     type: String

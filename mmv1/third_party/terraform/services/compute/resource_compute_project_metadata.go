@@ -1,0 +1,223 @@
+package compute
+
+import (
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/hashicorp/terraform-provider-google/google/registry"
+	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+)
+
+const ComputeProjectMetadataApiVersion = "2026-11-01"
+
+func ResourceComputeProjectMetadata() *schema.Resource {
+	return &schema.Resource{
+		Create: resourceComputeProjectMetadataCreateOrUpdate,
+		Read:   resourceComputeProjectMetadataRead,
+		Update: resourceComputeProjectMetadataCreateOrUpdate,
+		Delete: resourceComputeProjectMetadataDelete,
+		Importer: &schema.ResourceImporter{
+			State: schema.ImportStatePassthrough,
+		},
+
+		Timeouts: &schema.ResourceTimeout{
+			Create: schema.DefaultTimeout(4 * time.Minute),
+			Delete: schema.DefaultTimeout(4 * time.Minute),
+		},
+
+		CustomizeDiff: customdiff.All(
+			tpgresource.DefaultProviderDeletionPolicy("DELETE"),
+			tpgresource.DefaultProviderProject,
+		),
+
+		SchemaVersion: 0,
+
+		Schema: map[string]*schema.Schema{
+			"metadata": {
+				Type:        schema.TypeMap,
+				Required:    true,
+				Elem:        &schema.Schema{Type: schema.TypeString},
+				Description: `A series of key value pairs.`,
+			},
+
+			"project": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				ForceNew:    true,
+				Description: `The ID of the project in which the resource belongs. If it is not provided, the provider project is used.`,
+			},
+			//UDP schema start
+			"deletion_policy": tpgresource.DeletionPolicySchemaEntry("DELETE"),
+			//UDP schema end
+		},
+		UseJSONNumber: true,
+	}
+}
+
+func resourceComputeProjectMetadataCreateOrUpdate(d *schema.ResourceData, meta interface{}) error {
+
+	if tpgresource.DeletionPolicyPreUpdate(d, ResourceComputeProjectMetadata) {
+		return ResourceComputeProjectMetadata().Read(d, meta)
+	}
+
+	config := meta.(*transport_tpg.Config)
+	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
+	if err != nil {
+		return err
+	}
+
+	projectID, err := tpgresource.GetProject(d, config)
+	if err != nil {
+		return err
+	}
+
+	if err = resourceComputeProjectMetadataSet(projectID, userAgent, config, d.Get("metadata").(map[string]interface{}), d.Timeout(schema.TimeoutCreate)); err != nil {
+		return fmt.Errorf("SetCommonInstanceMetadata failed: %s", err)
+	}
+
+	d.SetId(projectID)
+
+	return resourceComputeProjectMetadataRead(d, meta)
+}
+
+func resourceComputeProjectMetadataRead(d *schema.ResourceData, meta interface{}) error {
+	config := meta.(*transport_tpg.Config)
+	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
+	if err != nil {
+		return err
+	}
+
+	// At import time, we have no state to draw from. We'll wrongly pull the
+	// provider default project if we use a normal GetProject, so we need to
+	// rely on the `id` field being set to the project.
+	// At any other time we can use GetProject, as state will have the correct
+	// value; the project pulled from config / the provider / at import time.
+	//
+	// Note that if a user imports a project other than their provider project
+	// and has left the project field unspecified, Terraform will not see a diff
+	// but would create metadata for the provider project on a destroy/create.
+	projectId := d.Id()
+
+	project, err := getComputeProject(config, projectId, userAgent, ComputeProjectMetadataApiVersion)
+	if err != nil {
+		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Project metadata for project %q", projectId))
+	}
+
+	var commonInstanceMetadata map[string]interface{}
+	if v, ok := project["commonInstanceMetadata"].(map[string]interface{}); ok {
+		commonInstanceMetadata = v
+	}
+	err = d.Set("metadata", FlattenMetadata(commonInstanceMetadata))
+	if err != nil {
+		return fmt.Errorf("Error setting metadata: %s", err)
+	}
+
+	if err := d.Set("project", projectId); err != nil {
+		return fmt.Errorf("Error setting project: %s", err)
+	}
+
+	if err := tpgresource.DeletionPolicyReadDefault(d, config, "DELETE"); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func resourceComputeProjectMetadataDelete(d *schema.ResourceData, meta interface{}) error {
+
+	if ok, err := tpgresource.DeletionPolicyPreDelete(d); err != nil {
+		return err
+	} else if ok {
+		return nil
+	}
+
+	config := meta.(*transport_tpg.Config)
+	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
+	if err != nil {
+		return err
+	}
+
+	projectID, err := tpgresource.GetProject(d, config)
+	if err != nil {
+		return err
+	}
+
+	if err = resourceComputeProjectMetadataSet(projectID, userAgent, config, nil, d.Timeout(schema.TimeoutDelete)); err != nil {
+		return fmt.Errorf("SetCommonInstanceMetadata failed: %s", err)
+	}
+
+	return resourceComputeProjectMetadataRead(d, meta)
+}
+
+func resourceComputeProjectMetadataSet(projectID, userAgent string, config *transport_tpg.Config, mdItems map[string]interface{}, timeout time.Duration) error {
+	createMD := func() error {
+		log.Printf("[DEBUG] Loading project service: %s", projectID)
+		project, err := getComputeProject(config, projectID, userAgent, ComputeProjectMetadataApiVersion)
+		if err != nil {
+			return fmt.Errorf("Error loading project '%s': %s", projectID, err)
+		}
+
+		body := map[string]interface{}{}
+		if mdItems != nil {
+			body["items"] = expandComputeMetadata(mdItems)
+		}
+		if commonInstanceMetadata, ok := project["commonInstanceMetadata"].(map[string]interface{}); ok {
+			if fp, ok := commonInstanceMetadata["fingerprint"].(string); ok && fp != "" {
+				body["fingerprint"] = fp
+			}
+		}
+
+		url := fmt.Sprintf("%sprojects/%s/setCommonInstanceMetadata", transport_tpg.VersionedUrl(Product, config), projectID)
+		res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:     config,
+			Method:     "POST",
+			Project:    projectID,
+			RawURL:     url,
+			UserAgent:  userAgent,
+			Body:       body,
+			Timeout:    timeout,
+			ApiVersion: ComputeProjectMetadataApiVersion,
+		})
+		if err != nil {
+			return fmt.Errorf("SetCommonInstanceMetadata failed: %s", err)
+		}
+
+		log.Printf("[DEBUG] SetCommonMetadata: %v", res["selfLink"])
+		projectName, _ := project["name"].(string)
+		return ComputeOperationWaitTime(config, res, projectName, "SetCommonMetadata", userAgent, timeout)
+	}
+
+	err := transport_tpg.MetadataRetryWrapper(createMD)
+	return err
+}
+
+func getComputeProject(config *transport_tpg.Config, projectID, userAgent, apiVersion string) (map[string]interface{}, error) {
+	baseURL := transport_tpg.BaseUrl(Product, config)
+	if apiVersion != "" {
+		baseURL = transport_tpg.VersionedUrl(Product, config)
+	}
+	url := fmt.Sprintf("%sprojects/%s", baseURL, projectID)
+	return transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:     config,
+		Method:     "GET",
+		Project:    projectID,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: apiVersion,
+	})
+}
+
+func init() {
+	registry.Schema{
+		Name:        "google_compute_project_metadata",
+		ProductName: "compute",
+		Type:        registry.SchemaTypeResource,
+		Schema:      ResourceComputeProjectMetadata(),
+	}.Register()
+}

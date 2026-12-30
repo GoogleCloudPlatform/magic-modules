@@ -1,0 +1,5 @@
+resource "google_compute_global_address" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "address_name"}}"
+  description = "Created for Terraform acceptance testing"
+  ip_version  = "IPV6"
+}

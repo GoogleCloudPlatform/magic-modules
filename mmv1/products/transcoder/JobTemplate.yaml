@@ -214,17 +214,11 @@ properties:
                       description: Select the GOP size based on the specified duration. The default is `3s`.
                       default_from_api: true
                     - name: sdr
-                      type: NestedObject
+                      type: EmptyObject
                       description: SDR color format setting for H264.
-                      send_empty_value: true
-                      allow_empty_object: true
-                      properties: []
                     - name: hlg
-                      type: NestedObject
+                      type: EmptyObject
                       description: HLG color format setting for H264.
-                      send_empty_value: true
-                      allow_empty_object: true
-                      properties: []
             - name: audioStream
               type: NestedObject
               description: |
@@ -459,43 +453,25 @@ properties:
               default_from_api: true
               properties:
                 - name: widevine
-                  type: NestedObject
+                  type: EmptyObject
                   description: Widevine configuration.
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
                 - name: fairplay
-                  type: NestedObject
+                  type: EmptyObject
                   description: Fairplay configuration.
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
                 - name: playready
-                  type: NestedObject
+                  type: EmptyObject
                   description: Playready configuration.
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
                 - name: clearkey
-                  type: NestedObject
+                  type: EmptyObject
                   description: Clearkey configuration.
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
             - name: aes128
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Configuration for AES-128 encryption.
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
             - name: sampleAes
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Configuration for SAMPLE-AES encryption.
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
             - name: mpegCenc
               type: NestedObject
               description: |

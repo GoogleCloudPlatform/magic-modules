@@ -6,6 +6,8 @@ resource "google_cloud_run_v2_instance" "{{$.PrimaryResourceId}}" {
   launch_stage         = "GA"
   default_uri_disabled = true
   invoker_iam_disabled = true
+  iap_enabled          = true
+  ssh_enabled          = false
 
   labels = {
     env = "staging"
@@ -13,6 +15,15 @@ resource "google_cloud_run_v2_instance" "{{$.PrimaryResourceId}}" {
 
   annotations = {
     test-annotation = "initial-value"
+  }
+
+  vpc_access {
+    egress = "ALL_TRAFFIC"
+    network_interfaces {
+      network    = "default"
+      subnetwork = "default"
+      tags       = ["tag1", "tag2"]
+    }
   }
 
   containers {

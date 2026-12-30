@@ -14,8 +14,8 @@
 ---
 name: ApiOperation
 description: |-
-  An API operation represents a single operation (such as an HTTP operation)
-  within an API version in API Hub. Operations managed by Terraform
+  An API operation represents a single operation (such as an HTTP operation or
+  an MCP tool) within an API version in API Hub. Operations managed by Terraform
   must belong to a version that has no parsed operations from a spec.
 references:
   guides:
@@ -24,9 +24,15 @@ references:
   api: https://cloud.google.com/apigee/docs/reference/apis/apihub/rest/v1/projects.locations.apis.versions.operations
 docs:
   note: |-
-    An API Hub instance (`google_apihub_api_hub_instance`), parent API, and
-    parent version without parsed operations must already exist in the project
-    and location.
+    An API Hub instance (`google_apihub_api_hub_instance`), parent API
+    (`google_apihub_api`), and parent version without parsed operations must
+    already exist in the project and location. For MCP tool operations
+    (`details.mcp_tool`), the parent API must have the `mcp-api` API style
+    (`system-api-style`).
+  warning: |-
+    Switching an operation between `details.http_operation` and
+    `details.mcp_tool`, or changing `details.mcp_tool.name`, recreates the
+    operation.
 id_format: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations/{{api_operation_id}}
 base_url: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations
 self_link: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations/{{api_operation_id}}
@@ -37,7 +43,10 @@ import_format:
   - '{{project}}/{{location}}/{{api}}/{{version}}/{{api_operation_id}}'
   - '{{location}}/{{api}}/{{version}}/{{api_operation_id}}'
 autogen_status: QXBpT3BlcmF0aW9uQXV0b2dlblYyQWdlbnQ=
+custom_diff:
+  - apihubApiOperationCustomizeDiff
 custom_code:
+  constants: templates/terraform/constants/apihub_api_operation.go.tmpl
   pre_update: templates/terraform/pre_update/apihub_api_operation.go.tmpl
 samples:
   - name: apihub_api_operation_basic
@@ -148,6 +157,81 @@ samples:
           project: BootstrapApihubInstanceProject(t)
           api: BootstrapApihubApiOperationHttpApi(t)
           version: BootstrapApihubApiOperationHttpVersion(t)
+  - name: apihub_api_operation_mcp_tool
+    primary_resource_id: default
+    steps:
+      - name: apihub_api_operation_mcp_tool
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
+      - name: apihub_api_operation_mcp_tool_update
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
+      - name: apihub_api_operation_mcp_tool_unset_title
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
+      - name: apihub_api_operation_mcp_tool_unset_children
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
+      - name: apihub_api_operation_mcp_tool_unset_all
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
+      - name: apihub_api_operation_mcp_tool_false_only
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
 parameters:
   - name: location
     type: String
@@ -355,8 +439,10 @@ properties:
         description: Whether the operation is marked as deprecated.
       - name: httpOperation
         type: NestedObject
-        required: true
         description: The HTTP operation details.
+        exactly_one_of:
+          - details.0.http_operation
+          - details.0.mcp_tool
         properties:
           - name: path
             type: NestedObject
@@ -384,3 +470,123 @@ properties:
               - HEAD
               - PATCH
               - TRACE
+      - name: mcpTool
+        type: NestedObject
+        description: The MCP tool operation details.
+        exactly_one_of:
+          - details.0.http_operation
+          - details.0.mcp_tool
+        properties:
+          - name: name
+            type: String
+            required: true
+            immutable: true
+            description: |-
+              The name of the MCP tool, unique within its parent version.
+          - name: title
+            type: String
+            description: Human-readable title for the tool.
+          - name: description
+            type: String
+            description: Description of what the tool does.
+          - name: annotations
+            type: NestedObject
+            # Do not set allow_empty_object: true: GET returns explicit false for
+            # set optional bool hints, while clearing all leaf paths leaves
+            # "annotations": {} on the wire (which must flatten to nil).
+            # Child fields use at_least_one_of so empty annotations {} blocks are
+            # rejected instead of producing a permadiff.
+            description: |-
+              Annotations for the tool. Omitted boolean hints default to `false`
+              when this block is set.
+            properties:
+              - name: title
+                type: String
+                description: |-
+                  A human-readable title for the tool, if different from
+                  `mcp_tool.title`.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
+              - name: readOnlyHint
+                type: Boolean
+                send_empty_value: true
+                description: Hint indicating whether the tool is read-only.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
+              - name: destructiveHint
+                type: Boolean
+                send_empty_value: true
+                description: |-
+                  Hint indicating whether the tool may have destructive side
+                  effects.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
+              - name: idempotentHint
+                type: Boolean
+                send_empty_value: true
+                description: Hint indicating whether the tool is idempotent.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
+              - name: openWorldHint
+                type: Boolean
+                send_empty_value: true
+                description: |-
+                  Hint indicating whether the tool interacts with the open
+                  world, such as the internet.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
+              - name: additionalHints
+                type: KeyValuePairs
+                description: |-
+                  Additional hints which may help tools and are not covered in
+                  the default hints.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
+          - name: inputSchema
+            type: NestedObject
+            description: Input schema for the MCP tool.
+            properties:
+              - name: jsonSchema
+                type: JsonValue
+                required: true
+                description: |-
+                  The JSON schema object encoded as a JSON string.
+          - name: outputSchema
+            type: NestedObject
+            description: Output schema for the MCP tool.
+            properties:
+              - name: jsonSchema
+                type: JsonValue
+                required: true
+                description: |-
+                  The JSON schema object encoded as a JSON string.

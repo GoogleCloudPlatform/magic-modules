@@ -1,0 +1,12 @@
+resource "google_identity_platform_tenant" "{{$.PrimaryResourceId}}" {
+  display_name             = "tf-test-my-tenant"
+  allow_password_signup    = false
+  enable_email_link_signin = true
+  disable_auth             = true
+  client {
+    permissions {
+      disabled_user_signup   = true
+      disabled_user_deletion = true
+    }
+  }
+}

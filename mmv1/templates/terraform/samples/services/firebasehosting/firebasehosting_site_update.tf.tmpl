@@ -1,0 +1,12 @@
+resource "google_firebase_web_app" "after" {
+  provider     = google-beta
+  project      = "{{index $.TestEnvVars "project_id"}}"
+  display_name = "tf-test Test web app after for Firebase Hosting"
+}
+
+resource "google_firebase_hosting_site" "{{$.PrimaryResourceId}}" {
+  provider = google-beta
+  project  = "{{index $.TestEnvVars "project_id"}}"
+  site_id  = "{{index $.ResourceIdVars "site_id"}}"
+  app_id   = google_firebase_web_app.after.app_id
+}

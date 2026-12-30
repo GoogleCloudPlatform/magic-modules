@@ -1,0 +1,52 @@
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_backend_service" "{{$.PrimaryResourceId}}" {
+  name                  = "{{index $.ResourceIdVars "service_name"}}"
+  description           = "Hello World 1234"
+  protocol              = "TCP"
+  timeout_sec           = {{index $.Vars "timeout_sec"}}
+  load_balancing_scheme = "INTERNAL_MANAGED"
+
+  backend {
+    group      = google_compute_instance_group_manager.foobar.instance_group
+    preference = "{{index $.Vars "preference"}}"
+  }
+
+  health_checks = [google_compute_health_check.health_check.self_link]
+}
+
+resource "google_compute_instance_group_manager" "foobar" {
+  name = "{{index $.ResourceIdVars "igm_name"}}"
+  version {
+    instance_template = google_compute_instance_template.foobar.self_link
+    name              = "primary"
+  }
+  base_instance_name = "tf-test-foobar"
+  zone               = "us-central1-f"
+  target_size        = 1
+}
+
+resource "google_compute_instance_template" "foobar" {
+  name         = "{{index $.ResourceIdVars "it_name"}}"
+  machine_type = "e2-medium"
+
+  network_interface {
+    network = "default"
+  }
+
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+    auto_delete  = true
+    boot         = true
+  }
+}
+
+resource "google_compute_health_check" "health_check" {
+  name = "{{index $.ResourceIdVars "hc_name"}}"
+  http_health_check {
+    port = 80
+  }
+}

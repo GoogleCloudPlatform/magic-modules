@@ -1,0 +1,21 @@
+resource "google_apihub_api_operation" "{{$.PrimaryResourceId}}" {
+  project          = "{{index $.Vars "project"}}"
+  location         = "us-central1"
+  api              = "{{index $.Vars "api"}}"
+  version          = "{{index $.Vars "version"}}"
+  api_operation_id = "{{index $.ResourceIdVars "api_operation_id"}}"
+
+  details {
+    mcp_tool {
+      name  = "{{index $.ResourceIdVars "tool_name"}}"
+      title = "Get Weather Updated"
+
+      annotations {
+        read_only_hint   = true
+        destructive_hint = true
+        idempotent_hint  = true
+        open_world_hint  = true
+      }
+    }
+  }
+}

@@ -1,0 +1,61 @@
+if d.HasChange("api_products") || d.HasChange("scopes") {
+	var consumerKey string
+	if creds, ok := d.Get("credentials").([]interface{}); ok && len(creds) > 0 {
+		if cred, ok := creds[0].(map[string]interface{}); ok {
+			consumerKey, _ = cred["consumer_key"].(string)
+		}
+	}
+	if consumerKey == "" {
+		return fmt.Errorf("cannot update api_products/scopes in place: no existing consumer_key found in state for AppGroupApp %q", d.Id())
+	}
+
+	keyURL := url + "/keys/" + apigeePathEscape(consumerKey)
+
+	var added, removed []interface{}
+	if d.HasChange("api_products") {
+		oldRaw, newRaw := d.GetChange("api_products")
+		oldSet, newSet := oldRaw.(*schema.Set), newRaw.(*schema.Set)
+		added = newSet.Difference(oldSet).List()
+		removed = oldSet.Difference(newSet).List()
+	}
+
+	// Add products and/or replace scopes in one POST .../keys/{key}.
+	// Always include appGroupAppKey.scopes when adding products so Apigee does
+	// not clear existing scopes.
+	if len(added) > 0 || d.HasChange("scopes") {
+		body := map[string]interface{}{
+			"appGroupAppKey": map[string]interface{}{
+				"scopes": d.Get("scopes").(*schema.Set).List(),
+			},
+		}
+		if len(added) > 0 {
+			body["apiProducts"] = added
+		}
+		if _, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:               config,
+			Method:               "POST",
+			Project:              billingProject,
+			RawURL:               keyURL,
+			UserAgent:            userAgent,
+			Body:                 body,
+			Timeout:              d.Timeout(schema.TimeoutUpdate),
+			ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{transport_tpg.IsApigeeRetryableError},
+		}); err != nil {
+			return fmt.Errorf("Error updating AppGroupApp key: %s", err)
+		}
+	}
+
+	for _, p := range removed {
+		if _, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:               config,
+			Method:               "DELETE",
+			Project:              billingProject,
+			RawURL:               keyURL + "/apiproducts/" + apigeePathEscape(p.(string)),
+			UserAgent:            userAgent,
+			Timeout:              d.Timeout(schema.TimeoutUpdate),
+			ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{transport_tpg.IsApigeeRetryableError},
+		}); err != nil {
+			return fmt.Errorf("Error removing api product %q from AppGroupApp key: %s", p, err)
+		}
+	}
+}

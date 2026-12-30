@@ -35,6 +35,11 @@ async:
 custom_code:
   encoder: templates/terraform/encoders/sql_source_representation_instance.go.tmpl
   decoder: templates/terraform/decoders/sql_source_representation_instance.go.tmpl
+extra_metadata_fields:
+  - api_field: 'onPremisesConfiguration.hostPort'
+    field: 'host'
+  - api_field: 'onPremisesConfiguration.hostPort'
+    field: 'port'
 samples:
   - name: sql_source_representation_instance_basic
     primary_resource_id: instance
@@ -52,6 +57,26 @@ samples:
           - password
         resource_id_vars:
           name: my-instance
+  - name: sql_source_representation_instance_full
+    primary_resource_id: instance
+    steps:
+      - name: sql_source_representation_instance_full
+        ignore_read_extra:
+          - password
+        resource_id_vars:
+          name: my-instance
+        test_env_vars:
+          project: PROJECT_NAME
+  - name: sql_source_representation_instance_source_instance_unset
+    primary_resource_id: instance
+    exclude_basic_doc: true
+    steps:
+      - name: sql_source_representation_instance_source_instance_unset
+        resource_id_vars:
+          name: my-instance
+          name_second: my-instance-2
+        test_env_vars:
+          project: PROJECT_NAME
 properties:
   - name: name
     type: String
@@ -115,3 +140,50 @@ properties:
         type: String
         description: |
           The private key file for the client certificate on the external server. Required only for server-client authentication. Include only if SSL/TLS is used on the external server.
+      - name: dmsManaged
+        type: Boolean
+        output: true
+        description: |
+          Indicates whether the resource is managed by Database Migration Service.
+      - name: kind
+        type: String
+        output: true
+        description: |
+          This is always `sql#onPremisesConfiguration`.
+      - name: selectedObjects
+        type: Array
+        description: |
+          A list of objects that the user selects for replication from an external source instance.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: database
+              type: String
+              required: true
+              description: |
+                The name of the database to migrate.
+      - name: sourceInstance
+        type: NestedObject
+        description: |
+          The reference to Cloud SQL instance if the source is Cloud SQL.
+        properties:
+          - name: name
+            type: String
+            description: |
+              The name of the Cloud SQL instance being referenced. This does not include the project ID.
+          - name: region
+            type: String
+            description: |
+              The region of the Cloud SQL instance being referenced.
+          - name: project
+            type: String
+            description: |
+              The project ID of the Cloud SQL instance being referenced. The default is the same project ID as the instance references it.
+      - name: sslOption
+        type: Enum
+        description: |
+          SSL option for replica connection to the on-premises source.
+        enum_values:
+          - DISABLE
+          - REQUIRE
+          - VERIFY_CA

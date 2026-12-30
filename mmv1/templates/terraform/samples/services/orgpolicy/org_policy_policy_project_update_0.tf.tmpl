@@ -1,0 +1,31 @@
+resource "google_org_policy_policy" "{{$.PrimaryResourceId}}" {
+  name   = "projects/${google_project.basic.name}/policies/gcp.resourceLocations"
+  parent = "projects/${google_project.basic.name}"
+
+  spec {
+    rules {
+      condition {
+        description = "A new sample condition for the policy"
+        expression  = "false"
+        location    = "new-sample-location.log"
+        title       = "new-sample-condition"
+      }
+
+      values {
+        allowed_values = ["projects/new-allowed-project"]
+        denied_values  = ["projects/new-denied-project"]
+      }
+    }
+
+    rules {
+      deny_all = "TRUE"
+    }
+  }
+}
+
+resource "google_project" "basic" {
+  project_id = "{{index $.ResourceIdVars "project_id"}}"
+  name       = "{{index $.ResourceIdVars "project_id"}}"
+  org_id     = "{{index $.TestEnvVars "org_id"}}"
+  deletion_policy = "DELETE"
+}

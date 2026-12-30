@@ -85,6 +85,19 @@ samples:
         resource_id_vars:
           network_name: example-network
           psa_range_name: psa-range
+  - name: service_networking_vpc_service_controls_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: example-network
+      psa_range_name: psa-range
+    steps:
+      - name: service_networking_vpc_service_controls_update
+        vars:
+          enabled: true
+      - name: service_networking_vpc_service_controls_update
+        vars:
+          enabled: false
 parameters:
   - name: network
     type: String

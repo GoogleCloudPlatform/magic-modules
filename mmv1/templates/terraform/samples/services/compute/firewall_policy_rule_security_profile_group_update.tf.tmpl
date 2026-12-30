@@ -1,0 +1,53 @@
+resource "google_folder" "folder" {
+  display_name        = "{{index $.ResourceIdVars "folder_name"}}"
+  parent              = "organizations/{{index $.TestEnvVars "org_id"}}"
+  deletion_protection = false
+}
+
+resource "google_network_security_security_profile" "security_profile" {
+  name     = "{{index $.ResourceIdVars "sp_name"}}"
+  type     = "THREAT_PREVENTION"
+  parent   = "organizations/{{index $.TestEnvVars "org_id"}}"
+  location = "global"
+}
+
+resource "google_network_security_security_profile_group" "security_profile_group" {
+  name                      = "{{index $.ResourceIdVars "spg_name"}}"
+  parent                    = "organizations/{{index $.TestEnvVars "org_id"}}"
+  location                  = "global"
+  description               = "My security profile group."
+  threat_prevention_profile = google_network_security_security_profile.security_profile.id
+}
+
+resource "google_network_security_security_profile_group" "security_profile_group_updated" {
+  name                      = "{{index $.ResourceIdVars "spg_updated_name"}}"
+  parent                    = "organizations/{{index $.TestEnvVars "org_id"}}"
+  location                  = "global"
+  description               = "My security profile group."
+  threat_prevention_profile = google_network_security_security_profile.security_profile.id
+}
+
+resource "google_compute_firewall_policy" "fw_policy" {
+  parent      = google_folder.folder.name
+  short_name  = "{{index $.ResourceIdVars "policy_name"}}"
+  description = "Resource created for Terraform acceptance testing"
+}
+
+resource "google_compute_firewall_policy_rule" "{{$.PrimaryResourceId}}" {
+  firewall_policy        = google_compute_firewall_policy.fw_policy.id
+  description            = "Resource created for Terraform acceptance testing"
+  priority               = 9000
+  enable_logging         = true
+  action                 = "apply_security_profile_group"
+  security_profile_group = "//networksecurity.googleapis.com/${google_network_security_security_profile_group.security_profile_group_updated.id}"
+  direction              = "INGRESS"
+  disabled               = false
+
+  match {
+    layer4_configs {
+      ip_protocol = "tcp"
+      ports       = [80, 8080]
+    }
+    src_ip_ranges = ["11.100.0.1/32"]
+  }
+}

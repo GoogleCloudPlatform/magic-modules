@@ -62,7 +62,6 @@ samples:
       project: 'PROJECT_NAME'
     steps:
       - name: 'bigquery_reservation_assignment_condition'
-        config_path: 'templates/terraform/samples/services/bigqueryreservation/bigquery_reservation_assignment_condition.tf.tmpl'
         vars:
           precedence: '10'
           expression: "job.labels['env'] == 'prod'"
@@ -83,7 +82,6 @@ samples:
           title: null
           description: null
       - name: 'bigquery_reservation_assignment_full'
-        config_path: 'templates/terraform/samples/services/bigqueryreservation/bigquery_reservation_assignment_full.tf.tmpl'
         vars:
           principal: null
   - name: 'bigquery_reservation_assignment_full_with_principal'

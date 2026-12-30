@@ -1,0 +1,83 @@
+resource "google_cloud_run_v2_worker_pool" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "cloud_run_worker_pool_name"}}"
+  description = "description updating"
+  location = "us-central1"
+  deletion_protection = false
+
+  annotations = {
+    generated-by = "magic-modules-files"
+  }
+
+  binary_authorization {
+    use_default = true
+    breakglass_justification = "Some justification"
+  }
+  labels = {
+    label-1 = "value-update"
+  }
+  client = "client-update"
+  client_version = "client-version-update"
+
+  template {
+    revision = "{{index $.ResourceIdVars "cloud_run_worker_pool_name"}}-001"
+    labels = {
+      label-1 = "value-update"
+    }
+    service_account = google_service_account.service_account.email
+    annotations = {
+      generated-by = "magic-modules"
+    }
+    client = "tempplate-client-update"
+    client_version = "template-client-version-update"
+    containers {
+      name = "container-update"
+      image = "us-docker.pkg.dev/cloudrun/container/worker-pool"
+      sandbox_launcher = false
+      args    = ["arg1", "arg2"]
+      command = ["/bin/sh", "-c"]
+      env {
+        name = "SOURCE_UPDATE"
+        value = "remote-update"
+      }
+      env {
+        name = "TARGET_UPDATE"
+        value = "home-update"
+      }
+      resources {
+        limits = {
+          cpu = "2"
+          memory = "8Gi"
+        }
+      }
+      startup_probe {
+        initial_delay_seconds = 0
+        timeout_seconds       = 1
+        period_seconds        = 3
+        failure_threshold     = 3
+
+        http_get {
+          path = "/"
+          port = 8080
+          http_headers {
+            name = "TEST-HEADER-1"
+            value = "test-value-1"
+          }
+          http_headers {
+            name = "TEST-HEADER-2"
+            value = "test-value-2"
+          }
+        }
+      }
+      working_dir = "/home"
+    }
+  }
+  instance_splits {
+    type = "INSTANCE_SPLIT_ALLOCATION_TYPE_REVISION"
+    revision = "{{index $.ResourceIdVars "cloud_run_worker_pool_name"}}-001"
+  }
+}
+
+resource "google_service_account" "service_account" {
+  account_id   = "{{index $.ResourceIdVars "account_id"}}"
+  display_name = "Test Service Account"
+}

@@ -777,6 +777,8 @@ when deciding to remove nodes from a cluster. Can be `BALANCED` or `OPTIMIZE_UTI
 
 * `default_compute_class_enabled` - (Optional) Specifies whether default compute class behaviour is enabled. If enabled, cluster autoscaler will use Compute Class with name default for all the workloads, if not overriden.
 
+* `default_compute_class` - (Optional) Specifies the name of the built-in default compute class to use for all workloads if not overridden (for example, `autopilot` or `autopilot-spot`). Requires `default_compute_class_enabled` to be set to `true`. See the [default ComputeClass documentation](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/run-pods-default-compute-classes#built-in-cc-cluster-default) for supported values and minimum GKE version requirements.
+
 <a name="nested_resource_limits"></a>The `resource_limits` block supports:
 
 * `resource_type` - (Required) The type of the resource. For example, `cpu` and
@@ -951,7 +953,7 @@ maintenance_policy {
       *   `minutes`: The minute of the hour (integer value between 0 and 59).
       *   `seconds`: The second of the minute (integer value between 0 and 59).
 
-  *   `window_duration`: The length of each maintenance window instance. Specified as a sequence of decimal numbers, each with an optional fraction and a unit suffix, such as `"300s"`, `"1.5m"`, and `"2h45m"`. Valid time units are "ns", "us" (or "µs"), "ms", "s", "m", "h". The value must be a positive duration.
+  *   `window_duration`: The length of each maintenance window instance. A duration in seconds with up to nine fractional digits, ending with 's'. Example: `"14400s"`. The value must be a positive duration. Note: Go duration units other than `"s"` (such as `"4h"`, `"1.5m"`, `"2h45m"`) are deprecated and will be removed in a future major release.
 
   *   `recurrence`: Defines when the window recurs, using the [RFC5545](https://tools.ietf.org/html/rfc5545#section-3.8.5.3) RRULE format.
 
@@ -969,7 +971,7 @@ maintenance_policy {
       minutes = 0
       seconds = 0
     }
-    window_duration = "4h"
+    window_duration = "14400s"
     recurrence      = "FREQ=DAILY"
   }
 }
@@ -988,7 +990,7 @@ maintenance_policy {
       minutes = 0
       seconds = 0
     }
-    window_duration = "8h"
+    window_duration = "28800s"
     recurrence      = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
   }
 }

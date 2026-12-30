@@ -1,0 +1,45 @@
+resource "google_certificate_manager_trust_config" "trust_config_1" {
+  name        = "{{index $.ResourceIdVars "trust_config_1"}}"
+  description = "initial trust config"
+  location    = "global"
+
+  trust_stores {
+    trust_anchors {
+      pem_certificate = file("../../test-fixtures/cert.pem")
+    }
+    intermediate_cas {
+      pem_certificate = file("../../test-fixtures/cert.pem")
+    }
+  }
+}
+
+resource "google_certificate_manager_trust_config" "trust_config_2" {
+  name        = "{{index $.ResourceIdVars "trust_config_2"}}"
+  description = "updated trust config"
+  location    = "global"
+
+  trust_stores {
+    trust_anchors {
+      pem_certificate = file("../../test-fixtures/cert.pem")
+    }
+    intermediate_cas {
+      pem_certificate = file("../../test-fixtures/cert.pem")
+    }
+  }
+}
+
+resource "google_network_security_server_tls_policy" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "name"}}"
+  description = "updated mTLS policy switched back to strict REJECT_INVALID"
+  location    = "global"
+  allow_open  = "false"
+
+  mtls_policy {
+    client_validation_mode         = "REJECT_INVALID"
+    client_validation_trust_config = google_certificate_manager_trust_config.trust_config_2.id
+  }
+
+  labels = {
+    env = "strict"
+  }
+}

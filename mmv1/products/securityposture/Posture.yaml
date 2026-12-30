@@ -59,6 +59,14 @@ samples:
           posture_id: 'posture_example'
         test_env_vars:
           org_id: 'ORG_TARGET'
+  - name: 'securityposture_posture_update'
+    primary_resource_id: 'posture_test'
+    exclude_basic_doc: true
+    test_env_vars:
+      org_id: 'ORG_TARGET'
+    steps:
+      - name: 'securityposture_posture_update_initial'
+      - name: 'securityposture_posture_update'
 parameters:
   - name: 'parent'
     type: String

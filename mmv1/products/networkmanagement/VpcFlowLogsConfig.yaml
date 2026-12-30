@@ -72,6 +72,54 @@ samples:
           network_name: basic-subnet-test-network
           subnetwork_name: basic-subnet-test-subnetwork
           vpc_flow_logs_config_id: basic-subnet-test-id
+  - name: network_management_vpc_flow_logs_config_network_update
+    primary_resource_id: network-test
+    exclude_basic_doc: true
+    resource_id_vars:
+      flow_logs_network: "flow-logs-network-"
+      flow_logs_network_update: "flow-logs-network-update-"
+      network_id: "network-id-"
+    steps:
+      - name: network_management_vpc_flow_logs_config_network_update_basic
+      - name: network_management_vpc_flow_logs_config_network_update
+  - name: network_management_vpc_flow_logs_config_subnet_update
+    primary_resource_id: subnet-test
+    exclude_basic_doc: true
+    resource_id_vars:
+      flow_logs_subnet: "flow-logs-subnet-"
+      flow_logs_subnet_update: "flow-logs-subnet-update-"
+      subnet_id: "subnet-id-"
+      subnet_network: "subnet-network-"
+    steps:
+      - name: network_management_vpc_flow_logs_config_subnet_update_basic
+      - name: network_management_vpc_flow_logs_config_subnet_update
+  - name: network_management_vpc_flow_logs_config_update_interconnect
+    primary_resource_id: interconnect-test
+    exclude_basic_doc: true
+    resource_id_vars:
+      vpc_flow_logs_config_id: "full-interconnect-test-id"
+      interconnect_attachment_name: "full-interconnect-test-id"
+      network_name: "full-interconnect-test-network"
+      router_name: "full-interconnect-test-router"
+    steps:
+      - name: network_management_vpc_flow_logs_config_interconnect_basic
+      - name: network_management_vpc_flow_logs_config_update_interconnect
+  - name: network_management_vpc_flow_logs_config_update_vpn
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      address_name: "example-address"
+      udp4500_forwarding_rule_name: "example-fr4500"
+      udp500_forwarding_rule_name: "example-fr500"
+      esp_forwarding_rule_name: "example-fresp"
+      target_vpn_gateway_name: "example-gateway"
+      network_name: "example-network"
+      route_name: "example-route"
+      vpn_tunnel_name: "example-tunnel"
+      vpc_flow_logs_config_id: "id-example-"
+    steps:
+      - name: network_management_vpc_flow_logs_config_vpn_basic
+      - name: network_management_vpc_flow_logs_config_update_vpn
 parameters:
   - name: location
     type: String

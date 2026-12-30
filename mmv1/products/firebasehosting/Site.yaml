@@ -69,6 +69,23 @@ samples:
         min_version: beta
         test_env_vars:
           project_id: PROJECT_NAME
+  - name: firebasehosting_site_update
+    primary_resource_id: update
+    exclude_basic_doc: true
+    resource_id_vars:
+      site_id: site-update-app
+    test_env_vars:
+      project_id: PROJECT_NAME
+    steps:
+      - name: firebasehosting_site_update_initial
+      - name: firebasehosting_site_update
+  - name: firebasehosting_site_upsert
+    primary_resource_id: create2
+    exclude_basic_doc: true
+    resource_id_vars:
+      site_id: site-upsert
+    test_env_vars:
+      project_id: PROJECT_NAME
 parameters:
   - name: site_id
     type: String

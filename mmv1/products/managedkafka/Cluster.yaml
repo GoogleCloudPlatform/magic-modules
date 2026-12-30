@@ -75,6 +75,29 @@ samples:
       - name: 'managedkafka_cluster_public'
         resource_id_vars:
           cluster_id: 'my-cluster'
+  - name: managedkafka_cluster_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      cluster_id: my-cluster
+      ca_pool_id: pool
+    test_vars_overrides:
+      ca_pool_id: '"tf-test-pool-" + randomSuffix'
+    steps:
+      - name: managedkafka_cluster_update_initial
+        ignore_read_extra:
+          # API returns update_options empty when allow_broker_downscale_on_cluster_upscale is false.
+          - update_options
+      - name: managedkafka_cluster_update
+        vars:
+          allow_broker_downscale: 'true'
+      - name: managedkafka_cluster_update
+        vars:
+          allow_broker_downscale: 'false'
+        ignore_read_extra:
+          # API returns update_options empty when allow_broker_downscale_on_cluster_upscale is false.
+          - update_options
+      - name: managedkafka_cluster_update_tls_empty
 parameters:
   - name: 'location'
     type: String

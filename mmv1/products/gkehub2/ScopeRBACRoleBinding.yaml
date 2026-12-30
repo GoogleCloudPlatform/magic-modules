@@ -55,6 +55,12 @@ samples:
     exclude_test: true
     steps:
       - name: gkehub_scope_rbac_custom_role_binding_basic
+  - name: gkehub_scope_rbac_role_binding_update
+    primary_resource_id: scoperbacrolebinding
+    exclude_basic_doc: true
+    steps:
+      - name: gkehub_scope_rbac_role_binding_update_basic
+      - name: gkehub_scope_rbac_role_binding_update
 parameters:
   - name: scope_id
     type: String

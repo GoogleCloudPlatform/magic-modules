@@ -1,0 +1,54 @@
+resource "google_apihub_api_operation" "{{$.PrimaryResourceId}}" {
+  project          = "{{index $.Vars "project"}}"
+  location         = "us-central1"
+  api              = "{{index $.Vars "api"}}"
+  version          = "{{index $.Vars "version"}}"
+  api_operation_id = "{{index $.ResourceIdVars "api_operation_id"}}"
+
+  details {
+    mcp_tool {
+      name        = "{{index $.ResourceIdVars "tool_name"}}"
+      title       = "Get Weather Updated"
+      description = "Fetches detailed weather forecast"
+
+      annotations {
+        title            = "Weather Tool Annotation Updated"
+        read_only_hint   = false
+        destructive_hint = false
+        idempotent_hint  = false
+        open_world_hint  = false
+        additional_hints = {
+          category = "forecast"
+        }
+      }
+
+      input_schema {
+        json_schema = jsonencode({
+          type = "object"
+          properties = {
+            city = {
+              type = "string"
+            }
+            units = {
+              type = "string"
+            }
+          }
+        })
+      }
+
+      output_schema {
+        json_schema = jsonencode({
+          type = "object"
+          properties = {
+            temp = {
+              type = "number"
+            }
+            condition = {
+              type = "string"
+            }
+          }
+        })
+      }
+    }
+  }
+}

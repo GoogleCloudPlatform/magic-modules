@@ -1,0 +1,19 @@
+resource "google_saas_runtime_saas" "{{$.PrimaryResourceId}}" {
+  saas_id  = "{{index $.ResourceIdVars "saas_name"}}"
+  location = "global"
+  locations {
+    name = "us-central1"
+  }
+  locations {
+    name = "europe-west1"
+  }
+  locations {
+    name = "us-east1"
+  }
+  labels = {
+    "label-one": "foo"
+  }
+  annotations = {
+    "annotation-one": "bar"
+  }
+}

@@ -1,0 +1,53 @@
+resource "google_dns_managed_zone" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "zone_name"}}"
+  dns_name    = "private.example.com."
+  description = "Example private DNS zone"
+  visibility  = "private"
+
+  private_visibility_config {
+    networks {
+      network_url = google_compute_network.network_1.self_link
+    }
+  }
+
+  forwarding_config {
+    target_name_servers {
+      ipv4_address    = "172.16.1.10"
+      forwarding_path = "{{index $.Vars "first_forwarding_path"}}"
+    }
+    target_name_servers {
+      ipv4_address    = "{{index $.Vars "second_nameserver"}}"
+      forwarding_path = "{{index $.Vars "second_forwarding_path"}}"
+    }
+  }
+}
+
+resource "google_dns_managed_zone" "private_ipv6" {
+  name        = "{{index $.ResourceIdVars "ipv6_zone_name"}}"
+  dns_name    = "private.example.com."
+  description = "Example private DNS zone"
+  visibility  = "private"
+
+  private_visibility_config {
+    networks {
+      network_url = google_compute_network.network_2.self_link
+    }
+  }
+
+  forwarding_config {
+    target_name_servers {
+      ipv6_address    = "{{index $.Vars "ipv6_nameserver"}}"
+      forwarding_path = "{{index $.Vars "ipv6_forwarding_path"}}"
+    }
+  }
+}
+
+resource "google_compute_network" "network_1" {
+  name                    = "{{index $.ResourceIdVars "network_1_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_network" "network_2" {
+  name                    = "{{index $.ResourceIdVars "network_2_name"}}"
+  auto_create_subnetworks = false
+}

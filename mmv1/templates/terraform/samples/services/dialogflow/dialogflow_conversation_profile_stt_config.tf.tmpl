@@ -1,0 +1,9 @@
+resource "google_dialogflow_conversation_profile" "{{$.PrimaryResourceId}}" {
+  display_name  = "{{index $.ResourceIdVars "profile_name"}}"
+  location      = "global"
+  language_code = "en-US"
+  stt_config {
+    language_code              = "en-US"
+    alternative_language_codes = {{index $.Vars "alternative_language_codes"}}
+  }
+}

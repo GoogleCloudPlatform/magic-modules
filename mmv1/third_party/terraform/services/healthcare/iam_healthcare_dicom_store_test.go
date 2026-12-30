@@ -360,6 +360,9 @@ resource "google_healthcare_dicom_store_iam_policy" "foo" {
 
 data "google_healthcare_dicom_store_iam_policy" "foo" {
   dicom_store_id = google_healthcare_dicom_store.dicom_store.id
+  depends_on = [
+    google_healthcare_dicom_store_iam_policy.foo
+  ]
 }
 `, account, datasetName, dicomStoreName, roleId)
 }

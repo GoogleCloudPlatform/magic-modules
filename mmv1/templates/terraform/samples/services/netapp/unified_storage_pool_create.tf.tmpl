@@ -1,0 +1,18 @@
+data "google_compute_network" "default" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}
+
+resource "google_netapp_storage_pool" "{{$.PrimaryResourceId}}" {
+  name          = "{{index $.ResourceIdVars "pool_name"}}"
+  location      = "us-central1-a"
+  service_level = "FLEX"
+  type          = "UNIFIED"
+  capacity_gib  = "2048"
+  network       = data.google_compute_network.default.id
+  description   = "this is a test description"
+  labels = {
+    key   = "test"
+    value = "pool"
+  }
+  total_throughput_mibps = "{{index $.Vars "total_throughput_mibps"}}"
+}

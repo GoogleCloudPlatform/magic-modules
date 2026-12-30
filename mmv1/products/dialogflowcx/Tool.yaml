@@ -66,6 +66,23 @@ samples:
         resource_id_vars:
           agent_name: dialogflowcx-agent-connector
         min_version: beta
+  - name: dialogflowcx_tool_update
+    primary_resource_id: my_tool
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent
+      sa1_name: dfcx-sa1-
+      sa2_name: dfcx-sa2-
+    test_vars_overrides:
+      # Preserve legacy agent display name format to match recorded VCR cassette
+      agent_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: dialogflowcx_tool_update_initial
+      - name: dialogflowcx_tool_update_api_key
+      - name: dialogflowcx_tool_update_service_agent_auth
+      - name: dialogflowcx_tool_update_service_account_auth
+      - name: dialogflowcx_tool_update_service_account_auth_update
+      - name: dialogflowcx_tool_update_bearer_token
 parameters:
   - name: parent
     type: String
@@ -299,13 +316,10 @@ properties:
                 The document processing mode for the data store connection. Should only be set for PUBLIC_WEB and UNSTRUCTURED data stores. If not set it is considered as DOCUMENTS, as this is the legacy mode.
                 See [DocumentProcessingMode](https://cloud.google.com/dialogflow/cx/docs/reference/rest/v3/DataStoreConnection#documentprocessingmode) for valid values.
       - name: fallbackPrompt
-        type: NestedObject
+        type: EmptyObject
         description: |
           Fallback prompt configurations to use.
         required: true
-        allow_empty_object: true
-        send_empty_value: true
-        properties: [] # Meant to be an empty object with no properties.
   - name: functionSpec
     type: NestedObject
     description: |

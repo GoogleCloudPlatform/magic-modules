@@ -15,6 +15,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
+const ComputeProjectDefaultNetworkTierApiVersion = "2026-11-01"
+
 func ResourceComputeProjectDefaultNetworkTier() *schema.Resource {
 	return &schema.Resource{
 		Create: resourceComputeProjectDefaultNetworkTierCreateOrUpdate,
@@ -72,18 +74,15 @@ func resourceComputeProjectDefaultNetworkTierCreateOrUpdate(d *schema.ResourceDa
 		"networkTier": d.Get("network_tier").(string),
 	}
 
-	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config))
-	if err != nil {
-		return fmt.Errorf("SetDefaultNetworkTier failed: %s", err)
-	}
-	url = fmt.Sprintf("%sprojects/%s/setDefaultNetworkTier", url, projectID)
+	url := fmt.Sprintf("%sprojects/%s/setDefaultNetworkTier", transport_tpg.VersionedUrl(Product, config), projectID)
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "POST",
-		Project:   projectID,
-		RawURL:    url,
-		UserAgent: userAgent,
-		Body:      request,
+		Config:     config,
+		Method:     "POST",
+		Project:    projectID,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		Body:       request,
+		ApiVersion: ComputeProjectDefaultNetworkTierApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("SetDefaultNetworkTier failed: %s", err)
@@ -108,17 +107,14 @@ func resourceComputeProjectDefaultNetworkTierRead(d *schema.ResourceData, meta i
 
 	projectId := d.Id()
 
-	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config))
-	if err != nil {
-		return err
-	}
-	url = fmt.Sprintf("%sprojects/%s", url, projectId)
+	url := fmt.Sprintf("%sprojects/%s", transport_tpg.VersionedUrl(Product, config), projectId)
 	project, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   projectId,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    projectId,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: ComputeProjectDefaultNetworkTierApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Project data for project %q", projectId))

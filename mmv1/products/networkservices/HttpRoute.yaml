@@ -98,6 +98,15 @@ samples:
           resource_name: my-http-route
           backend_service_name: my-backend-service
           health_check_name: my-health-check
+  - name: network_services_http_route_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      http_route_name: http-route-
+    steps:
+      - name: network_services_http_route_update_start
+      - name: network_services_http_route_update
+      - name: network_services_http_route_update_omit_optional
 parameters:
   - name: name
     type: String

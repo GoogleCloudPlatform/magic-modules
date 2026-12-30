@@ -1,0 +1,20 @@
+resource "google_lustre_instance" "{{$.PrimaryResourceId}}" {
+  instance_id                 = "{{index $.ResourceIdVars "name"}}"
+  location                    = "us-east4-a"
+  filesystem                  = "testfs"
+  capacity_gib                = 9000
+  network                     = data.google_compute_network.lustre-network.id
+  description                 = "test-description"
+  per_unit_storage_throughput = 1000
+  target_version              = "latest"
+  labels = {
+    test = "test-label"
+  }
+  timeouts {
+    create = "120m"
+  }
+}
+
+data "google_compute_network" "lustre-network" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}

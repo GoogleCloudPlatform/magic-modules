@@ -47,6 +47,10 @@ Read this index at decision points; open only the source the task needs. Format 
 - Add resource documentation — `docs/content/document/add-documentation.md`
 - Handwritten docs style guide — `docs/content/document/handwritten-docs-style-guide.md`
 
+**Convert (TGC):**
+
+- Add or extend a TGC resource, generate, and test — `docs/content/convert/add-new-resource-tgc.md`
+
 **Best practices (judgment calls with team positions):**
 
 - Immutable fields / ForceNew — `docs/content/best-practices/immutable-fields.md`

@@ -16,7 +16,6 @@ here, upstream — never in the downstream repos.
   where provider knowledge lives. Refer to this to check for relevant patterns or instructions.
 - **[docs/content/code-review/review-pr.md](docs/content/code-review/review-pr.md)** — PR review
   checklist and normative requirements (schema, exhaustive tests, docs, and release notes).
-- **`.agents/archive/`** — parked tracks (currently TGC). Not maintained; do not use as reference.
 
 ## Ground rules
 
@@ -24,6 +23,7 @@ here, upstream — never in the downstream repos.
   behavior flags (`ignore_read`, `ImportStateVerifyIgnore`) without an adjacent
   comment justifying the API behavior that requires them.
 - **Verify before opening a PR**: generate, build, and run the tests relevant to what you changed.
+- **Keep unit tests on package-owned logic**: test custom behavior, invariants, and regressions owned by the package under test—not declarative schemas, shared helpers, stdlib wrappers, or static literals (see [.agents/knowledge/test/unit-test-scope.md](.agents/knowledge/test/unit-test-scope.md)).
 - **Validate provider changes**: use [.agents/skills/utils/validate-provider-changes/SKILL.md](.agents/skills/utils/validate-provider-changes/SKILL.md) with `--exhaustive` to verify `SET`/`MODIFY`/`UNSET` test coverage, docs, and schema compatibility.
 - **Check added Cloud docs links**: when adding or modifying `cloud.google.com` or `docs.cloud.google.com` links, run `cd tools/template-check && go run main.go check-cloud-links --base-ref upstream/main --include-untracked` (also run by `make check` / [run-pre-gen-checks](.agents/skills/utils/run-pre-gen-checks/SKILL.md)). It queries live URLs over HTTP(S) and fails only on HTTP 404 (not run in CI).
 - **Prepare PR links with the helper script**: follow [.agents/skills/operations/prepare-pr-link/SKILL.md](.agents/skills/operations/prepare-pr-link/SKILL.md) and always generate compare URLs via `.agents/scripts/build_pr_link.py` (enforces the 63-char hard title cap, target `<= 60`, and release-note syntax).

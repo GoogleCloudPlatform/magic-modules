@@ -1,0 +1,11 @@
+resource "google_storage_managed_folder" "{{$.PrimaryResourceId}}" {
+  bucket        = "{{index $.ResourceIdVars "bucket_name"}}"
+  name          = "{{index $.ResourceIdVars "folder_name"}}"
+  force_destroy = true
+  rapid_cache_config {
+    policies {
+      rapid_cache_id  = "{{index $.ResourceIdVars "rapid_cache_id"}}"
+      ingest_on_write = "{{index $.Vars "ingest_on_write"}}"
+    }
+  }
+}

@@ -33,8 +33,8 @@ the [API]({{$.References.Api}}).
 ## Example Usage
 
 ```hcl
-{{- if $.Samples }}
-{{- $sample := index $.Samples 0 }}
+{{- if $.DocSamples }}
+{{- $sample := index $.DocSamples 0 }}
 data "{{$.TerraformName}}" "default" {
 {{- if eq $.MinVersionObj.Name "beta" }}
   provider = google-beta

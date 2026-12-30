@@ -1,0 +1,9 @@
+resource "google_netapp_kmsconfig" "{{$.PrimaryResourceId}}" {
+  name            = "{{index $.ResourceIdVars "kms_name"}}"
+  description     = "kmsconfig update"
+  crypto_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
+  location        = "us-east4"
+  labels = {
+    "foo" : "bar",
+  }
+}

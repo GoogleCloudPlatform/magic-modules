@@ -77,6 +77,16 @@ samples:
       - name: beyondcorp_security_gateway_spa
         resource_id_vars:
           security_gateway_name: default-spa
+  - name: beyondcorp_security_gateway_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      security_gateway_name: default
+    test_vars_overrides:
+      security_gateway_name: '"default" + randomSuffix'
+    steps:
+      - name: beyondcorp_security_gateway_basic
+      - name: beyondcorp_security_gateway_update
 parameters:
   - name: location
     type: String
@@ -249,8 +259,5 @@ properties:
                 type: String
                 description: Contains uri path fragment where HTTP request is sent.
   - name: logging
-    type: NestedObject
-    send_empty_value: true
-    allow_empty_object: true
+    type: EmptyObject
     description: Settings related to Cloud Logging.
-    properties: [] # Meant to be an empty object with no properties for now.

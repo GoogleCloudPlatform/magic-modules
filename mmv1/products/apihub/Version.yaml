@@ -1,0 +1,461 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Version
+description: |-
+  A version of an API resource in API Hub. An API can have multiple versions,
+  and each version can be associated with specs, operations, definitions,
+  deployments, and attributes.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/apigee/docs/apihub/what-is-api-hub
+    Manage APIs: https://cloud.google.com/apigee/docs/apihub/manage-apis
+  api: https://cloud.google.com/apigee/docs/reference/apis/apihub/rest/v1/projects.locations.apis.versions
+docs:
+  note: |-
+    An API Hub instance (`google_apihub_api_hub_instance`) and parent API
+    (`google_apihub_api`) must already exist in the project and location.
+# Sweeper generation is skipped automatically because base_url requires the parent api parameter.
+base_url: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions
+self_link: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version_id}}
+create_url: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions?versionId={{version_id}}
+update_mask: true
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version_id}}
+autogen_status: VmVyc2lvbkF1dG9nZW5WMkFnZW50
+deletion_policy_custom_docs: true
+custom_code:
+  pre_delete: templates/terraform/pre_delete/apihub_api.go.tmpl
+samples:
+  - name: apihub_version_basic
+    primary_resource_id: default
+    resource_id_vars:
+      api_id: example-api
+      version_id: example-version
+    vars:
+      project: null
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+    steps:
+      - name: apihub_version_basic
+  - name: apihub_version_full
+    primary_resource_id: default
+    resource_id_vars:
+      api_id: example-api-full
+      version_id: example-version-full
+      enum_attr_id: ver-enum-attr
+      string_attr_id: ver-string-attr
+      json_attr_id: ver-json-attr
+      uri_attr_id: ver-uri-attr
+      deployment_1_id: example-deployment-1
+      deployment_2_id: example-deployment-2
+    vars:
+      project: null
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+    steps:
+      - name: apihub_version_full
+      - name: apihub_version_full_update
+      - name: apihub_version_full_unset_rest
+      - name: apihub_version_full_unset_enum
+      - name: apihub_version_basic
+  - name: apihub_version_force_delete
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      api_id: example-api-force
+      version_id: example-version-force
+      spec_id: example-spec-force
+    vars:
+      project: null
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+    ignore_read_extra:
+      - deletion_policy
+      - specs
+    steps:
+      - name: apihub_version_force_delete
+        vars:
+          deletion_policy: PREVENT
+      - name: apihub_version_force_delete
+        vars:
+          deletion_policy: FORCE
+virtual_fields:
+  - name: deletion_policy
+    type: String
+    # Excluded from schema generation due to Universal Deletion Policy; used for custom docs only.
+    exclude: true
+    description: |-
+      The deletion policy for the version resource. Defaults to `DELETE`.
+      Setting `FORCE` deletes the version along with any specs from this version.
+      Setting `DELETE` deletes the version only if it has no specs.
+
+      When a `terraform destroy` or `terraform apply` would delete the resource,
+      the command will fail if this field is set to `PREVENT` in Terraform state.
+      When set to `ABANDON`, the command will remove the resource from Terraform
+      management without updating or deleting the resource in the API.
+parameters:
+  - name: location
+    type: String
+    required: true
+    description: The location of the API Hub instance, for example `us-central1`.
+    immutable: true
+    url_param_only: true
+  - name: api
+    type: String
+    required: true
+    description: The ID of the parent API resource.
+    immutable: true
+    url_param_only: true
+  - name: version_id
+    type: String
+    required: true
+    description: |-
+      The ID to use for the API version, which becomes the final component of
+      the version's resource name. It must be unique within the parent API,
+      4-500 characters long, and can contain letters, numbers, hyphens (`-`),
+      and underscores (`_`). The full resource name length is limited to 700
+      characters.
+    immutable: true
+    url_param_only: true
+properties:
+  - name: name
+    type: String
+    description: |-
+      The name of the version.
+
+      Format:
+      `projects/{project}/locations/{location}/apis/{api}/versions/{version}`
+    output: true
+  - name: displayName
+    type: String
+    required: true
+    description: The display name of the version.
+  - name: description
+    type: String
+    description: The description of the version.
+  - name: documentation
+    type: NestedObject
+    description: The documentation of the version.
+    properties:
+      - name: externalUri
+        type: String
+        required: true
+        description: The URI of the externally hosted documentation.
+  - name: specs
+    type: Array
+    description: |-
+      The specs associated with this version.
+      Note that an API version can be associated with multiple specs.
+      Format is
+      `projects/{project}/locations/{location}/apis/{api}/versions/{version}/specs/{spec}`
+    output: true
+    item_type:
+      type: String
+  - name: apiOperations
+    type: Array
+    description: |-
+      The operations contained in the API version.
+      These operations are added to the version when a new spec is
+      added or when an existing spec is updated. Format is
+      `projects/{project}/locations/{location}/apis/{api}/versions/{version}/operations/{operation}`
+    output: true
+    item_type:
+      type: String
+  - name: definitions
+    type: Array
+    description: |-
+      The definitions contained in the API version.
+      These definitions are added to the version when a new spec is
+      added or when an existing spec is updated. Format is
+      `projects/{project}/locations/{location}/apis/{api}/versions/{version}/definitions/{definition}`
+    output: true
+    item_type:
+      type: String
+  - name: deployments
+    type: Array
+    is_set: true
+    description: |-
+      The deployments linked directly to this API version. Only directly-linked
+      deployments are returned; deployments linked to this version's specs or
+      operations are not included.
+      Note: A particular API version could be deployed to multiple deployments
+      (for dev deployment, UAT deployment, etc).
+      Format is
+      `projects/{project}/locations/{location}/deployments/{deployment}`
+    item_type:
+      type: String
+  - name: selectedDeployment
+    type: String
+    description: |-
+      The selected deployment for a Version resource. Must be present in
+      `deployments`.
+      Format is
+      `projects/{project}/locations/{location}/deployments/{deployment}`
+  - name: createTime
+    type: String
+    description: The time at which the version was created.
+    output: true
+  - name: updateTime
+    type: String
+    description: The time at which the version was last updated.
+    output: true
+  - name: versionLifecycle
+    # Reserved Terraform meta-argument.
+    api_name: lifecycle
+    type: NestedObject
+    description: |-
+      The lifecycle of the API version.
+      This maps to the `projects/{project}/locations/{location}/attributes/system-lifecycle`
+      system-defined attribute. All values must be from the list of allowed
+      values defined for the attribute.
+      Note: Renamed from `lifecycle` to `version_lifecycle` because `lifecycle`
+      is a reserved Terraform meta-argument.
+    properties:
+      - name: attribute
+        type: String
+        description: |-
+          The name of the attribute.
+          Format: `projects/{project}/locations/{location}/attributes/{attribute}`
+        output: true
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The attribute values of data type enum.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The attribute values in case attribute data type is enum.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value.
+                - name: displayName
+                  type: String
+                  description: The display name of the allowed value.
+                  output: true
+                - name: description
+                  type: String
+                  description: The detailed description of the allowed value.
+                  output: true
+                - name: immutable
+                  type: Boolean
+                  description: |-
+                    When set to true, the allowed value cannot be updated or deleted by the
+                    user. It can only be true for system-defined attributes.
+                  output: true
+  - name: compliance
+    type: NestedObject
+    description: |-
+      The compliance associated with the API version.
+      This maps to the `projects/{project}/locations/{location}/attributes/system-compliance`
+      system-defined attribute. All values must be from the list of allowed
+      values defined for the attribute.
+    properties:
+      - name: attribute
+        type: String
+        description: |-
+          The name of the attribute.
+          Format: `projects/{project}/locations/{location}/attributes/{attribute}`
+        output: true
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The attribute values of data type enum.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The attribute values in case attribute data type is enum.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value.
+                - name: displayName
+                  type: String
+                  description: The display name of the allowed value.
+                  output: true
+                - name: description
+                  type: String
+                  description: The detailed description of the allowed value.
+                  output: true
+                - name: immutable
+                  type: Boolean
+                  description: |-
+                    When set to true, the allowed value cannot be updated or deleted by the
+                    user. It can only be true for system-defined attributes.
+                  output: true
+  - name: accreditation
+    type: NestedObject
+    description: |-
+      The accreditations associated with the API version.
+      This maps to the `projects/{project}/locations/{location}/attributes/system-accreditation`
+      system-defined attribute. All values must be from the list of allowed
+      values defined for the attribute.
+    properties:
+      - name: attribute
+        type: String
+        description: |-
+          The name of the attribute.
+          Format: `projects/{project}/locations/{location}/attributes/{attribute}`
+        output: true
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The attribute values of data type enum.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The attribute values in case attribute data type is enum.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value.
+                - name: displayName
+                  type: String
+                  description: The display name of the allowed value.
+                  output: true
+                - name: description
+                  type: String
+                  description: The detailed description of the allowed value.
+                  output: true
+                - name: immutable
+                  type: Boolean
+                  description: |-
+                    When set to true, the allowed value cannot be updated or deleted by the
+                    user. It can only be true for system-defined attributes.
+                  output: true
+  - name: attributes
+    type: Map
+    key_name: attribute
+    description: |-
+      The list of user-defined attributes associated with the Version resource.
+      Each block's `attribute` key must be the full attribute resource name, in
+      the format `projects/{project}/locations/{location}/attributes/{attribute}`.
+      Exactly one of `enum_values`, `string_values`, `json_values`, or
+      `uri_values` must be set per attribute according to the attribute's
+      `data_type`.
+    value_type:
+      type: NestedObject
+      properties:
+        - name: enumValues
+          type: NestedObject
+          description: The attribute values associated with a resource in case attribute data type is enum.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The attribute values in case attribute data type is enum.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: id
+                    type: String
+                    required: true
+                    description: The ID of the allowed value.
+                  - name: displayName
+                    type: String
+                    description: The display name of the allowed value.
+                    output: true
+                  - name: description
+                    type: String
+                    description: The detailed description of the allowed value.
+                    output: true
+                  - name: immutable
+                    type: Boolean
+                    description: |-
+                      When set to true, the allowed value cannot be updated or deleted by the
+                      user. It can only be true for system-defined attributes.
+                    output: true
+        - name: stringValues
+          type: NestedObject
+          description: The attribute values associated with a resource in case attribute data type is string.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The attribute values in case attribute data type is string.
+              item_type:
+                type: String
+        - name: jsonValues
+          type: NestedObject
+          description: The attribute values associated with a resource in case attribute data type is JSON.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The attribute values in case attribute data type is JSON.
+              item_type:
+                type: String
+        - name: uriValues
+          type: NestedObject
+          description: The attribute values associated with a resource in case attribute data type is URL, URI, or IP.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The attribute values in case attribute data type is URI.
+              item_type:
+                type: String
+  - name: sourceMetadata
+    type: Array
+    description: The list of sources and metadata from the sources of the version.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: sourceType
+          type: String
+          description: The type of the source, such as `PLUGIN`.
+          output: true
+        - name: originalResourceId
+          type: String
+          description: The unique identifier of the resource at the source.
+          output: true
+        - name: originalResourceCreateTime
+          type: String
+          description: The time at which the resource was created at the source.
+          output: true
+        - name: originalResourceUpdateTime
+          type: String
+          description: The time at which the resource was last updated at the source.
+          output: true
+        - name: pluginInstanceActionSource
+          type: NestedObject
+          description: The source of the resource is a plugin instance action.
+          output: true
+          properties:
+            - name: pluginInstance
+              type: String
+              description: |-
+                The resource name of the source plugin instance.
+                Format is
+                `projects/{project}/locations/{location}/plugins/{plugin}/instances/{instance}`
+              output: true
+            - name: actionId
+              type: String
+              description: The id of the plugin instance action.
+              output: true

@@ -143,6 +143,16 @@ The following arguments are supported:
 * `disk_name` - Name of the disk. When not provided, this defaults
     to the name of the instance.
 
+* `description` - An optional description of this disk.
+
+* `enable_confidential_compute` - Whether this disk is using confidential compute mode.
+
+* `index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `licenses` - A list of publicly visible licenses. Reserved for Google's use.
+
+* `replica_zones` - A list of short names or self_links of zones in which to create a regional disk.
+
 * `provisioned_iops` - Indicates how many IOPS to provision for the disk. This
     sets the number of I/O operations per second that the disk can handle.
     Values must be between 10,000 and 120,000. For more details, see the

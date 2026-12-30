@@ -100,6 +100,83 @@ samples:
           bucket_1_string_value: HIGH
       - name: dlp_deidentify_template_with_template_id_record
         config_path: templates/terraform/samples/services/dlp/dlp_deidentify_template_with_template_id_record.tf.tmpl
+  - name: dlp_deidentify_template_image_transformations_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      organization: ORG_ID
+    steps:
+      - name: dlp_deidentify_template_image_transformations_basic
+      - name: dlp_deidentify_template_image_transformations_update
+  - name: dlp_deidentify_template_info_type_transformations_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_env_vars:
+      organization: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKey(t).CryptoKey.Name
+    steps:
+      - name: dlp_deidentify_template_info_type_transformations_start
+      - name: dlp_deidentify_template_info_type_transformations_update
+  - name: dlp_deidentify_template_primitive_transformations_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_env_vars:
+      organization: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKey(t).CryptoKey.Name
+    steps:
+      - name: dlp_deidentify_template_primitive_transformations_start
+      - name: dlp_deidentify_template_primitive_transformations_update
+  - name: dlp_deidentify_template_bucketing_config_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    test_env_vars:
+      organization: ORG_ID
+    steps:
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_integer_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_float_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_timestamp_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_time_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_date_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_day_of_week_value
+  - name: dlp_deidentify_template_date_shift_config_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_env_vars:
+      organization: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKey(t).CryptoKey.Name
+    steps:
+      - name: dlp_deidentify_template_primitive_transformations_date_shift_config_transient
+      - name: dlp_deidentify_template_primitive_transformations_date_shift_config_unwrapped
+      - name: dlp_deidentify_template_primitive_transformations_date_shift_config_kms_wrapped
+  - name: dlp_deidentify_template_fixed_size_bucketing_config_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    test_env_vars:
+      organization: ORG_ID
+    steps:
+      - name: dlp_deidentify_template_primitive_transformations_fixed_size_bucketing_config_integer_value
+      - name: dlp_deidentify_template_primitive_transformations_fixed_size_bucketing_config_float_value
+  - name: dlp_deidentify_template_record_transformations_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_env_vars:
+      organization: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKey(t).CryptoKey.Name
+    steps:
+      - name: dlp_deidentify_template_record_transformations_start
+      - name: dlp_deidentify_template_record_transformations_update
 parameters:
   - name: parent
     type: String
@@ -225,20 +302,12 @@ properties:
                                   - SENSITIVITY_MODERATE
                                   - SENSITIVITY_HIGH
                 - name: allInfoTypes
-                  type: NestedObject
+                  type: EmptyObject
                   description: Apply transformation to all findings not specified in other ImageTransformation's selectedInfoTypes.
-                  # The fields below are necessary to include the "allInfoTypes" transformation in the payload
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
                   # Meant to be an empty object with no properties - see here : https://cloud.google.com/dlp/docs/reference/rest/v2/projects.deidentifyTemplates#allinfotypes
                 - name: allText
-                  type: NestedObject
+                  type: EmptyObject
                   description: Apply transformation to all text that doesn't match an infoType.
-                  # The fields below are necessary to include the "allText" transformation in the payload
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
                   # Meant to be an empty object with no properties - see here : https://cloud.google.com/dlp/docs/reference/rest/v2/projects.deidentifyTemplates#alltext
       - name: infoTypeTransformations
         type: NestedObject
@@ -1033,14 +1102,10 @@ properties:
                             # [0-23]
                             - HOUR_OF_DAY
                     - name: redactConfig
-                      type: NestedObject
+                      type: EmptyObject
                       description: |
                         Redact a given value. For example, if used with an InfoTypeTransformation transforming PHONE_NUMBER, and input 'My phone number is 206-555-0123', the output would be 'My phone number is '.
-                      # The fields below are necessary to include the "redactConfig" transformation in the payload
-                      # A side-effect is null values when the field is unused, see: https://github.com/hashicorp/terraform-provider-google/issues/13201
-                      send_empty_value: true
-                      allow_empty_object: true
-                      properties: []
+                      # EmptyObject sends null when the field is unused, see: https://github.com/hashicorp/terraform-provider-google/issues/13201
                       # Meant to be an empty object with no properties - see here : https://cloud.google.com/dlp/docs/reference/rest/v2/projects.deidentifyTemplates#redactconfig
                     - name: cryptoHashConfig
                       type: NestedObject
@@ -1352,14 +1417,10 @@ properties:
                                 - SATURDAY
                                 - SUNDAY
                     - name: redactConfig
-                      type: NestedObject
+                      type: EmptyObject
                       description: |
                         Redact a given value. For example, if used with an InfoTypeTransformation transforming PHONE_NUMBER, and input 'My phone number is 206-555-0123', the output would be 'My phone number is '.
-                      # The fields below are necessary to include the "redactConfig" transformation in the payload
-                      # A side-effect is null values when the field is unused, see: https://github.com/hashicorp/terraform-provider-google/issues/13201
-                      send_empty_value: true
-                      allow_empty_object: true
-                      properties: []
+                      # EmptyObject sends null when the field is unused, see: https://github.com/hashicorp/terraform-provider-google/issues/13201
                       # Meant to be an empty object with no properties - see here : https://cloud.google.com/dlp/docs/reference/rest/v2/projects.deidentifyTemplates#redactconfig
                     - name: characterMaskConfig
                       type: NestedObject
@@ -2317,14 +2378,10 @@ properties:
                                           - SATURDAY
                                           - SUNDAY
                               - name: redactConfig
-                                type: NestedObject
+                                type: EmptyObject
                                 description: |
                                   Redact a given value. For example, if used with an InfoTypeTransformation transforming PHONE_NUMBER, and input 'My phone number is 206-555-0123', the output would be 'My phone number is '.
-                                # The fields below are necessary to include the "redactConfig" transformation in the payload
-                                # A side-effect is null values when the field is unused, see: https://github.com/hashicorp/terraform-provider-google/issues/13201
-                                send_empty_value: true
-                                allow_empty_object: true
-                                properties: []
+                                # EmptyObject sends null when the field is unused, see: https://github.com/hashicorp/terraform-provider-google/issues/13201
                                 # Meant to be an empty object with no properties - see here : https://cloud.google.com/dlp/docs/reference/rest/v2/projects.deidentifyTemplates#redactconfig
                               - name: characterMaskConfig
                                 type: NestedObject
@@ -2762,14 +2819,10 @@ properties:
                                                 - SATURDAY
                                                 - SUNDAY
                               - name: replaceWithInfoTypeConfig
-                                type: NestedObject
+                                type: EmptyObject
                                 description: |
                                   Replace each matching finding with the name of the info type.
-                                # The fields below are necessary to include the "replaceWithInfoTypeConfig" transformation in the payload
-                                # A side-effect is null values when the field is unused, see: https://github.com/hashicorp/terraform-provider-google/issues/13201
-                                send_empty_value: true
-                                allow_empty_object: true
-                                properties: []
+                                # EmptyObject sends null when the field is unused, see: https://github.com/hashicorp/terraform-provider-google/issues/13201
                                 # Meant to be an empty object with no properties - see here : https://cloud.google.com/dlp/docs/reference/rest/v2/projects.deidentifyTemplates#DeidentifyTemplate.ReplaceWithInfoTypeConfig
                               - name: timePartConfig
                                 type: NestedObject
@@ -3178,22 +3231,16 @@ properties:
           Mode for handling transformation errors. If left unspecified, the default mode is TransformationErrorHandling.ThrowError.
         properties:
           - name: throwError
-            type: NestedObject
+            type: EmptyObject
             description: |
               Throw an error
             exactly_one_of:
               - deidentify_config.0.transformation_error_handling.0.throw_error
               - deidentify_config.0.transformation_error_handling.0.leave_untransformed
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []
           - name: leaveUntransformed
-            type: NestedObject
+            type: EmptyObject
             description: |
               Ignore errors
             exactly_one_of:
               - deidentify_config.0.transformation_error_handling.0.throw_error
               - deidentify_config.0.transformation_error_handling.0.leave_untransformed
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []

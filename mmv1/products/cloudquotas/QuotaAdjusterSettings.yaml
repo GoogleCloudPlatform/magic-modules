@@ -52,6 +52,16 @@ samples:
           parent: '"projects/104740170505" + randomSuffix'
           # for backward compatible
           enablement: '"ENABLED" + randomSuffix'
+  - name: 'cloudquotas_quota_adjuster_settings_update'
+    primary_resource_id: 'adjuster_settings'
+    exclude_basic_doc: true
+    steps:
+      - name: 'cloudquotas_quota_adjuster_settings_update'
+        vars:
+          enablement: 'ENABLED'
+      - name: 'cloudquotas_quota_adjuster_settings_update'
+        vars:
+          enablement: 'DISABLED'
 parameters:
   - name: 'parent'
     type: String

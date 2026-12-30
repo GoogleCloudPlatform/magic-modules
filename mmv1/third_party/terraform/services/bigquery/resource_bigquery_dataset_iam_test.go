@@ -252,6 +252,9 @@ resource "google_bigquery_dataset_iam_policy" "policy" {
 
 data "google_bigquery_dataset_iam_policy" "policy" {
   dataset_id  = google_bigquery_dataset.dataset.dataset_id
+  depends_on = [
+    google_bigquery_dataset_iam_policy.policy
+  ]
 }
 `, dataset, account, role)
 }
@@ -356,6 +359,9 @@ resource "google_bigquery_dataset_iam_policy" "policy" {
 
 data "google_bigquery_dataset_iam_policy" "policy" {
   dataset_id  = google_bigquery_dataset.dataset.dataset_id
+  depends_on = [
+    google_bigquery_dataset_iam_policy.policy
+  ]
 }
 `, dataset, owner, account, role, condTitle2050, condDesc2050, condExpr2050)
 }

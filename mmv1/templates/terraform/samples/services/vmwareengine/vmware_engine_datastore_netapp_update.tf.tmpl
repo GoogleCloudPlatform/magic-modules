@@ -1,0 +1,45 @@
+# Create a network or use datasource to reference existing network
+data "google_compute_network" "vpc_network" {
+  name      = "{{index $.ResourceIdVars "network_name"}}"
+}
+
+# Create a Netapp storage pool
+resource "google_netapp_storage_pool" "test_pool" {
+  name          = "tf-test-netapp-storage-pool%{random_suffix}"
+  location      = "us-east4"
+  zone          = "us-east4-b"
+  replica_zone  = "us-east4-a"
+  service_level = "FLEX"
+  capacity_gib  = "2048"
+  network       = data.google_compute_network.vpc_network.id
+  lifecycle {
+    ignore_changes = [
+      qos_type,
+    ]
+  }
+}
+
+# Create a netapp volume
+resource "google_netapp_volume" "test_volume" {
+  location            = "us-east4"
+  name                = "tf-test-netapp-volume%{random_suffix}"
+  capacity_gib        = "100"
+  share_name          = "share1"
+  storage_pool        = google_netapp_storage_pool.test_pool.name
+  protocols           = [ "NFSV3" ]
+  deletion_policy     = "DEFAULT"
+  restricted_actions  = [ "DELETE" ]
+}
+
+# Create a VmwareEngine Datastore, referencing the netapp volume
+resource "google_vmwareengine_datastore" "{{$.PrimaryResourceId}}" {
+  name        = "tf-test-netapp-datastore%{random_suffix}"
+  location    = "us-east4"
+  description = "{{index $.Vars "description"}}"
+
+  nfs_datastore {
+    google_file_service {
+      netapp_volume = google_netapp_volume.test_volume.id
+    }
+  }
+}

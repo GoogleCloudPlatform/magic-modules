@@ -223,40 +223,6 @@ func TestAccRedisInstance_regionFromLocation(t *testing.T) {
 	})
 }
 
-func TestAccRedisInstance_redisInstanceAuthEnabled(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckRedisInstanceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccRedisInstance_redisInstanceAuthEnabled(context),
-			},
-			{
-				ResourceName:            "google_redis_instance.cache",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"region"},
-			},
-			{
-				Config: testAccRedisInstance_redisInstanceAuthDisabled(context),
-			},
-			{
-				ResourceName:            "google_redis_instance.cache",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"region"},
-			},
-		},
-	})
-}
-
 func TestAccRedisInstance_downgradeRedisVersion(t *testing.T) {
 	t.Parallel()
 
@@ -355,28 +321,6 @@ resource "google_redis_instance" "test" {
   location_id    = "%s"
 }
 `, name, zone)
-}
-
-func testAccRedisInstance_redisInstanceAuthEnabled(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_redis_instance" "cache" {
-  name           = "tf-test-memory-cache%{random_suffix}"
-  region         = "northamerica-south1"
-  memory_size_gb = 1
-  auth_enabled = true
-}
-`, context)
-}
-
-func testAccRedisInstance_redisInstanceAuthDisabled(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_redis_instance" "cache" {
-  name           = "tf-test-memory-cache%{random_suffix}"
-  region         = "northamerica-south1"
-  memory_size_gb = 1
-  auth_enabled = false
-}
-`, context)
 }
 
 func testAccRedisInstance_redis5(name string) string {

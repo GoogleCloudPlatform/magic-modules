@@ -64,7 +64,6 @@ samples:
       - name: dialogflow_regional_document_basic
   - name: dialogflow_regional_document_content_uri
     primary_resource_id: default
-    config_path: templates/terraform/samples/services/dialogflow/dialogflow_regional_document_content_uri.tf.tmpl
     resource_id_vars:
       bucket_name: dialogflow-doc-bucket
       knowledge_base_name: gcs-knowledge-base

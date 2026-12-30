@@ -57,6 +57,30 @@ samples:
           bucket_name: my-bucket
         ignore_read_extra:
           - force_destroy
+  - name: storage_managed_folder_rapid_cache_config
+    primary_resource_id: folder
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/storage/storage_managed_folder_rapid_cache_config.tf.tmpl
+    resource_id_vars:
+      bucket_name: my-bucket
+      folder_name: datasets
+      rapid_cache_id: us-east1-b
+    test_vars_overrides:
+      bucket_name: storage.BootstrapSharedTestAnywhereCache(t, "managed-folder", "US-EAST1", "us-east1-b").Bucket
+      folder_name: '"datasets-" + randomSuffix + "/"'
+      rapid_cache_id: storage.BootstrapSharedTestAnywhereCache(t, "managed-folder", "US-EAST1", "us-east1-b").AnywhereCacheID
+    # force_destroy is a client-side virtual field that the API never returns.
+    ignore_read_extra:
+      - force_destroy
+    steps:
+      - name: storage_managed_folder_rapid_cache_config
+        vars:
+          ingest_on_write: enabled
+      - name: storage_managed_folder_rapid_cache_config_unspecified
+        vars:
+          ingest_on_write: unspecified
+      - name: storage_managed_folder_rapid_cache_config_cleared
+        config_path: templates/terraform/samples/services/storage/storage_managed_folder_rapid_cache_config_cleared.tf.tmpl
 virtual_fields:
   - name: force_destroy
     description: |

@@ -252,6 +252,16 @@ properties:
     type: String
     description: The current Release object for this Unit.
     output: true
+  - name: satisfiesPzi
+    type: Boolean
+    description: Reserved for future use.
+    output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: |
+      Indicates whether the resource location satisfies Zone Separation
+      constraints. This is false by default.
+    output: true
   - name: scheduledOperations
     type: Array
     description: List of scheduled UnitOperations for this unit.

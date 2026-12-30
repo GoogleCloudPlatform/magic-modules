@@ -1,0 +1,115 @@
+resource "google_data_loss_prevention_job_trigger" "{{$.PrimaryResourceId}}" {
+  parent       = "projects/{{index $.TestEnvVars "project"}}"
+  description  = "Description"
+  display_name = "Displayname"
+
+  triggers {
+    schedule {
+      recurrence_period_duration = "86400s"
+    }
+  }
+
+  inspect_job {
+    inspect_template_name = "fake"
+    actions {
+      save_findings {
+        output_config {
+          table {
+            project_id = "project"
+            dataset_id = "dataset"
+          }
+        }
+      }
+    }
+    storage_config {
+      cloud_storage_options {
+        file_set {
+          url = "gs://mybucket/directory/"
+        }
+      }
+    }
+    inspect_config {
+      content_options = ["CONTENT_TEXT"]
+
+      info_types {
+        name = "EMAIL_ADDRESS"
+      }
+
+      custom_info_types {
+        info_type {
+          name = "MY_REGEX_TYPE"
+        }
+        likelihood = "UNLIKELY"
+        regex {
+          pattern = "([0-9]{3})-([0-9]{4})"
+        }
+        detection_rules {
+          hotword_rule {
+            hotword_regex {
+              pattern       = "(patient|member) id"
+              group_indexes = [1]
+            }
+            proximity {
+              window_before = 50
+              window_after  = 20
+            }
+            likelihood_adjustment {
+              fixed_likelihood = "VERY_LIKELY"
+            }
+          }
+        }
+        detection_rules {
+          hotword_rule {
+            hotword_regex {
+              pattern       = "(internal|test)"
+              group_indexes = [1]
+            }
+            proximity {
+              window_before = 30
+              window_after  = 10
+            }
+            likelihood_adjustment {
+              relative_likelihood = -1
+            }
+          }
+        }
+      }
+
+      custom_info_types {
+        info_type {
+          name = "MY_DRIVE_LABEL_TYPE"
+        }
+        file_label_info_type {
+          google_drive_label {
+            label_id = "label-id-1"
+            label_fields_to_match {
+              id    = "field-id-1"
+              value = "confidential"
+            }
+          }
+        }
+      }
+
+      custom_info_types {
+        info_type {
+          name = "MY_SENSITIVITY_LABEL_TYPE"
+        }
+        file_label_info_type {
+          sensitivity_label {
+            guid = "12345678-1234-1234-1234-1234567890ab"
+          }
+        }
+      }
+
+      custom_info_types {
+        info_type {
+          name = "MY_METADATA_TYPE"
+        }
+        metadata_key_value_expression {
+          key_regex   = "env.*"
+          value_regex = "prod.*"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+resource "google_identity_platform_oauth_idp_config" "{{$.PrimaryResourceId}}" {
+  name          = "{{index $.ResourceIdVars "name"}}"
+  display_name  = "Another display name"
+  client_id     = "different"
+  issuer        = "different-issuer"
+  enabled       = false
+  client_secret = "secret2"
+  response_type {
+    id_token = true
+    code = false
+  }
+}

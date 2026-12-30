@@ -76,6 +76,28 @@ samples:
           workforce_pool_id: example-pool
         test_env_vars:
           org_id: ORG_ID
+  - name: iam_workforce_pool_full_update
+    primary_resource_id: my_pool
+    region_override: global
+    exclude_basic_doc: true
+    resource_id_vars:
+      workforce_pool_id: my-pool-
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: iam_workforce_pool_full
+      - name: iam_workforce_pool_full_update
+  - name: iam_workforce_pool_minimal_update
+    primary_resource_id: my_pool
+    region_override: global
+    exclude_basic_doc: true
+    resource_id_vars:
+      workforce_pool_id: my-pool-
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: iam_workforce_pool_basic
+      - name: iam_workforce_pool_minimal_update
 parameters:
   - name: location
     type: String

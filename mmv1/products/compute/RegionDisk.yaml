@@ -35,7 +35,6 @@ references:
     'Adding or Resizing Regional Persistent Disks': 'https://cloud.google.com/compute/docs/disks/regional-persistent-disk'
   api: 'https://cloud.google.com/compute/docs/reference/rest/v1/regionDisks'
 docs:
-cai_resource_kind: 'RegionDisk'
 base_url: 'projects/{{project}}/regions/{{region}}/disks'
 api_version:
   ga: '2026-11-01'
@@ -174,6 +173,14 @@ samples:
           kms_key_name: 'projects/keys-project/locations/us-central1/keyRings/key-ring/cryptoKeys/crypto-key'
         test_vars_overrides:
           kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
+  - name: 'region_disk_vss_windows_default'
+    primary_resource_id: 'foobar'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'region-disk'
+    test_vars_overrides:
+      disk_name: '"tf-test-" + randomSuffix'
 parameters:
   - name: 'region'
     type: ResourceRef

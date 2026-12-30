@@ -1,0 +1,118 @@
+resource "google_ces_app" "app" {
+  provider = google-beta
+  app_id = "{{index $.ResourceIdVars "app_id"}}"
+  location = "us"
+  display_name = "{{index $.ResourceIdVars "app_display_name"}}"
+
+  language_settings {
+    default_language_code    = "en-US"
+  }
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+}
+
+resource "google_ces_toolset" "toolset" {
+  provider = google-beta
+  toolset_id = "{{index $.ResourceIdVars "toolset_update_id"}}"
+  location = "us"
+  app      = google_ces_app.app.app_id
+  display_name = "Basic toolset display name updated"
+  description = "Test description updated"
+  execution_type = "SYNCHRONOUS"
+
+  open_api_toolset {
+    open_api_schema = <<-EOT
+      openapi: 3.0.0
+      info:
+        title: My Sample API Updated
+        version: 1.1.0
+        description: A simple API example updated
+      servers:
+        - url: https://api.example.com/v2
+      paths: {}
+    EOT
+    ignore_unknown_fields = true
+  }
+}
+
+resource "google_ces_evaluation" "{{$.PrimaryResourceId}}" {
+  provider = google-beta
+  evaluation_id = "{{index $.ResourceIdVars "evaluation_id"}}"
+  display_name = "my-evaluation-scenario-toolset-updated"
+  location     = "us"
+  app          = google_ces_app.app.app_id
+  description  = "Full evaluation for testing scenario with toolset updated"
+  tags         = ["test", "updated", "scenario", "toolset"]
+
+  scenario {
+    task = "Updated Test task"
+    max_turns = 10
+    rubrics = ["projects/${google_ces_app.app.project}/locations/us/apps/${google_ces_app.app.app_id}/rubrics/dummy-rubric-updated"]
+    user_goal_behavior = "USER_GOAL_REJECTED"
+    task_completion_behavior = "TASK_REJECTED"
+    variable_overrides = {
+      key = "updated_value"
+    }
+    evaluation_expectations = ["projects/${google_ces_app.app.project}/locations/us/apps/${google_ces_app.app.app_id}/evaluationExpectations/dummy-exp-updated"]
+
+    user_facts {
+      name = "user_name"
+      value = "Jane Doe"
+    }
+
+    scenario_expectations {
+      tool_expectation {
+        expected_tool_call {
+          id = "tool-call-id-updated"
+          toolset_tool {
+            toolset = "projects/${google_ces_app.app.project}/locations/us/apps/${google_ces_app.app.app_id}/toolsets/${google_ces_toolset.toolset.toolset_id}"
+            tool_id = "dummy-tool-updated"
+          }
+          args = {
+            param = "updated_value"
+          }
+        }
+        mock_tool_response {
+          id = "tool-call-id-updated"
+          response = { result = "mocked_updated" }
+          toolset_tool {
+            toolset = "projects/${google_ces_app.app.project}/locations/us/apps/${google_ces_app.app.app_id}/toolsets/${google_ces_toolset.toolset.toolset_id}"
+            tool_id = "dummy-tool-updated"
+          }
+        }
+      }
+    }
+
+    scenario_expectations {
+      agent_response {
+        role = "agent"
+        chunks {
+          text = "Hello Updated"
+        }
+        chunks {
+          tool_call {
+            id = "tool-call-id-3-updated"
+            toolset_tool {
+              toolset = "projects/${google_ces_app.app.project}/locations/us/apps/${google_ces_app.app.app_id}/toolsets/${google_ces_toolset.toolset.toolset_id}"
+              tool_id = "dummy-tool-updated"
+            }
+            args = {
+              param = "updated_value"
+            }
+          }
+        }
+        chunks {
+          tool_response {
+            id = "tool-call-id-3-updated"
+            response = { result = "success_updated" }
+            toolset_tool {
+              toolset = "projects/${google_ces_app.app.project}/locations/us/apps/${google_ces_app.app.app_id}/toolsets/${google_ces_toolset.toolset.toolset_id}"
+              tool_id = "dummy-tool-updated"
+            }
+          }
+        }
+      }
+    }
+  }
+}

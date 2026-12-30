@@ -48,6 +48,26 @@ samples:
         resource_id_vars:
           workload_identity_pool_id: example-pool
           workload_identity_pool_namespace_id: example-namespace
+  - name: iam_workload_identity_pool_namespace_minimal_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      workload_identity_pool_id: example-pool
+      workload_identity_pool_namespace_id: example-namespace
+    steps:
+      - name: iam_workload_identity_pool_namespace_update_minimal
+        config_path: templates/terraform/samples/services/iambeta/iam_workload_identity_pool_namespace_basic.tf.tmpl
+      - name: iam_workload_identity_pool_namespace_update
+  - name: iam_workload_identity_pool_namespace_full_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      workload_identity_pool_id: example-pool
+      workload_identity_pool_namespace_id: example-namespace
+    steps:
+      - name: iam_workload_identity_pool_namespace_update_full
+        config_path: templates/terraform/samples/services/iambeta/iam_workload_identity_pool_namespace_full.tf.tmpl
+      - name: iam_workload_identity_pool_namespace_update
 parameters:
   - name: workload_identity_pool_id
     type: String

@@ -83,6 +83,12 @@ samples:
           display_name: apple-tenant
         test_vars_overrides:
           display_name: '"tf-test-apple"'
+  - name: identity_platform_tenant_default_supported_idp_config_update
+    primary_resource_id: idp_config
+    exclude_basic_doc: true
+    steps:
+      - name: identity_platform_tenant_default_supported_idp_config_update_initial
+      - name: identity_platform_tenant_default_supported_idp_config_update
 parameters:
 properties:
   - name: name

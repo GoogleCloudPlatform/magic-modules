@@ -1,0 +1,18 @@
+resource "google_developer_connect_connection" "{{$.PrimaryResourceId}}" {
+  location = "us-central1"
+  connection_id = "{{index $.ResourceIdVars "connection_name"}}"
+  annotations = {}
+  labels = {}
+  
+  crypto_key_config {
+    key_reference = "projects/devconnect-terraform-creds/locations/us-central1/keyRings/tf-keyring/cryptoKeys/tf-crypto-key"
+  }
+
+  github_enterprise_config {
+    host_uri = "https://ghe-asia.proctor-staging-test.com"
+    app_id = 866372
+    private_key_secret_version = "projects/devconnect-terraform-creds/secrets/ghe-private-key-update/versions/latest"
+    webhook_secret_secret_version = "projects/devconnect-terraform-creds/secrets/ghe-webhook-secret-update/versions/latest"
+    app_installation_id = 808867
+  }
+}

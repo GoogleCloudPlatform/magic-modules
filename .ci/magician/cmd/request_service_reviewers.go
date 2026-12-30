@@ -23,7 +23,7 @@ import (
 
 	"github.com/GoogleCloudPlatform/magic-modules/tools/issue-labeler/labeler"
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // requestServiceReviewersCmd represents the requestServiceReviewers command
@@ -126,8 +126,7 @@ func execRequestServiceReviewers(prNumber string, gh GithubClient, enrolledTeams
 			// Don't re-request review if there's an active review request
 			if _, ok := requestedReviewersSet[member.Login]; ok {
 				hasReviewer = true
-			}
-			if _, ok := previousReviewersSet[member.Login]; ok {
+			} else if _, ok := previousReviewersSet[member.Login]; ok {
 				hasReviewer = true
 				reviewersToRequest = append(reviewersToRequest, member.Login)
 			}

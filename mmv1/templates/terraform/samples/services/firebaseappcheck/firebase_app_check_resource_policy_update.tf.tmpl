@@ -1,0 +1,5 @@
+resource "google_firebase_app_check_resource_policy" "{{$.PrimaryResourceId}}" {
+  service_id       = "oauth2.googleapis.com"
+  enforcement_mode = "{{index $.Vars "enforcement_mode"}}"
+  target_resource  = "//oauth2.googleapis.com/projects/{{index $.TestEnvVars "project_name"}}/oauthClients/tf-test%{random_suffix}"
+}

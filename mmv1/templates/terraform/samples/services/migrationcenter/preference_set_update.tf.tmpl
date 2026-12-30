@@ -1,0 +1,16 @@
+resource "google_migration_center_preference_set" "{{$.PrimaryResourceId}}" {
+  location          = "us-central1"
+  preference_set_id = "{{index $.ResourceIdVars "set_name"}}"
+  description       = "Terraform integration test updated description"
+  display_name      = "Terraform integration test updated display"
+  virtual_machine_preferences {
+    vmware_engine_preferences {
+      cpu_overcommit_ratio = 1.4
+    }
+    sizing_optimization_strategy = "SIZING_OPTIMIZATION_STRATEGY_MODERATE"
+    commitment_plan              = "COMMITMENT_PLAN_ONE_YEAR"
+    region_preferences {
+      preferred_regions = ["us-central1"]
+    }
+  }
+}

@@ -47,6 +47,19 @@ samples:
       - name: agent_registry_service_mcp_server
         resource_id_vars:
           service: service
+  - name: agent_registry_service_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      service: service
+      url_suffix: suffix
+    test_vars_overrides:
+      service: '"tf-test-service-" + randomSuffix'
+      url_suffix: randomSuffix
+    steps:
+      - name: agent_registry_service_update
+      - name: agent_registry_service_basic
+      - name: agent_registry_service_update
 parameters:
   - name: location
     type: String

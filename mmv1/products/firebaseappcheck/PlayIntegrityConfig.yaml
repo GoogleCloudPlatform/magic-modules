@@ -77,6 +77,28 @@ samples:
         min_version: beta
       - name: firebase_app_check_play_integrity_config_full_unset
         min_version: beta
+  - name: firebase_app_check_play_integrity_config_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    min_version: beta
+    external_providers: [random, time]
+    resource_id_vars:
+      package_name: package.name.playintegrity
+    test_env_vars:
+      project_id: PROJECT_NAME
+    test_vars_overrides:
+      package_name: '"package.name.playintegrity" + randomSuffix'
+    steps:
+      - name: firebase_app_check_play_integrity_config_update_minimal
+        config_path: templates/terraform/samples/services/firebaseappcheck/firebase_app_check_play_integrity_config_minimal.tf.tmpl
+      - name: firebase_app_check_play_integrity_config_update_full
+        config_path: templates/terraform/samples/services/firebaseappcheck/firebase_app_check_play_integrity_config_full.tf.tmpl
+        resource_id_vars:
+          token_ttl: 7200s
+        test_vars_overrides:
+          token_ttl: '"7200s"'
+      - name: firebase_app_check_play_integrity_config_update_minimal
+        config_path: templates/terraform/samples/services/firebaseappcheck/firebase_app_check_play_integrity_config_minimal.tf.tmpl
 parameters:
   - name: app_id
     type: String

@@ -5,6 +5,8 @@ import (
 	"log"
 	"maps"
 	"os"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -458,4 +460,172 @@ func BootstrapComputeStoragePoolInZone(t *testing.T, storagePoolName, storagePoo
 	}
 
 	return storagePoolResourceName
+}
+
+const (
+	SharedNetworkEdgeSecurityPolicyPrefix  = "tf-bootstrap-ddos-policy-"
+	SharedNetworkEdgeSecurityServicePrefix = "tf-bootstrap-edge-sec-"
+)
+
+var bootstrapNetworkEdgeSecurityServiceMu sync.Mutex
+
+// BootstrapNetworkEdgeSecurityService ensures a persistent NetworkEdgeSecurityService
+// (and its backing CLOUD_ARMOR_NETWORK DDoS policy in ADVANCED_PREVIEW mode) exists in
+// the given region. Only one NetworkEdgeSecurityService can exist per project per region,
+// so bootstrapping a shared instance avoids collisions across concurrent test runs.
+func BootstrapNetworkEdgeSecurityService(t *testing.T, region string) string {
+	policyName := SharedNetworkEdgeSecurityPolicyPrefix + region
+	serviceName := SharedNetworkEdgeSecurityServicePrefix + region
+	if os.Getenv("VCR_PATH") != "" && os.Getenv("VCR_MODE") == "REPLAYING" {
+		return serviceName
+	}
+
+	projectID := envvar.GetTestProjectFromEnv()
+	config := transport_tpg.BootstrapConfig(t)
+	if config == nil {
+		return ""
+	}
+
+	bootstrapNetworkEdgeSecurityServiceMu.Lock()
+	defer bootstrapNetworkEdgeSecurityServiceMu.Unlock()
+
+	baseURL := transport_tpg.BaseUrl(Product, config)
+	serviceURL := fmt.Sprintf("%sprojects/%s/regions/%s/networkEdgeSecurityServices/%s", baseURL, projectID, region, serviceName)
+
+	log.Printf("[DEBUG] Getting shared network edge security service %q in %q", serviceName, region)
+	_, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   projectID,
+		RawURL:    serviceURL,
+		UserAgent: config.UserAgent,
+	})
+	if err == nil {
+		return serviceName
+	}
+	if !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+		t.Fatalf("Error getting shared network edge security service %q: %s", serviceName, err)
+	}
+
+	// Ensure backing regional DDoS security policy exists.
+	policyURL := fmt.Sprintf("%sprojects/%s/regions/%s/securityPolicies/%s", baseURL, projectID, region, policyName)
+	policy, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   projectID,
+		RawURL:    policyURL,
+		UserAgent: config.UserAgent,
+	})
+	if err != nil && transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+		log.Printf("[DEBUG] DDoS security policy %q not found in %q, bootstrapping", policyName, region)
+		createPolicyURL := fmt.Sprintf("%sprojects/%s/regions/%s/securityPolicies", baseURL, projectID, region)
+		policyObj := map[string]interface{}{
+			"name":        policyName,
+			"description": "Bootstrapped regional security policy enabling advanced network DDoS protection for acceptance tests",
+			"type":        "CLOUD_ARMOR_NETWORK",
+			"ddosProtectionConfig": map[string]interface{}{
+				"ddosProtection": "ADVANCED_PREVIEW",
+			},
+		}
+		res, createErr := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "POST",
+			Project:   projectID,
+			RawURL:    createPolicyURL,
+			UserAgent: config.UserAgent,
+			Body:      policyObj,
+			Timeout:   4 * time.Minute,
+		})
+		if createErr != nil && !transport_tpg.IsGoogleApiErrorWithCode(createErr, 409) {
+			t.Fatalf("Error bootstrapping shared DDoS security policy %q: %s", policyName, createErr)
+		}
+		if createErr == nil {
+			if waitErr := ComputeOperationWaitTime(config, res, projectID, "Error bootstrapping shared DDoS security policy", config.UserAgent, 4*time.Minute); waitErr != nil {
+				t.Fatalf("Error waiting for shared DDoS security policy %q: %s", policyName, waitErr)
+			}
+		}
+		err = transport_tpg.Retry(transport_tpg.RetryOptions{
+			RetryFunc: func() error {
+				var getErr error
+				policy, getErr = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+					Config:    config,
+					Method:    "GET",
+					Project:   projectID,
+					RawURL:    policyURL,
+					UserAgent: config.UserAgent,
+				})
+				return getErr
+			},
+			Timeout:              2 * time.Minute,
+			ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{transport_tpg.IsNotFoundRetryableError("bootstrapped DDoS security policy")},
+		})
+	}
+	if err != nil {
+		t.Fatalf("Error getting shared DDoS security policy %q: %s", policyName, err)
+	}
+	policySelfLink, ok := policy["selfLink"].(string)
+	if !ok || policySelfLink == "" {
+		t.Fatalf("Error getting selfLink for shared DDoS security policy %q", policyName)
+	}
+
+	log.Printf("[DEBUG] Network edge security service %q not found in %q, bootstrapping", serviceName, region)
+	createServiceURL := fmt.Sprintf("%sprojects/%s/regions/%s/networkEdgeSecurityServices?networkEdgeSecurityService=%s", baseURL, projectID, region, serviceName)
+	serviceObj := map[string]interface{}{
+		"name":           serviceName,
+		"description":    "Bootstrapped network edge security service for acceptance tests",
+		"securityPolicy": policySelfLink,
+	}
+	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "POST",
+		Project:   projectID,
+		RawURL:    createServiceURL,
+		UserAgent: config.UserAgent,
+		Body:      serviceObj,
+		Timeout:   4 * time.Minute,
+	})
+	if err != nil {
+		isSingletonRace := transport_tpg.IsGoogleApiErrorWithCode(err, 409) ||
+			(transport_tpg.IsGoogleApiErrorWithCode(err, 400) && strings.Contains(err.Error(), "already has a Network Edge Security Service"))
+		if !isSingletonRace {
+			t.Fatalf("Error bootstrapping shared network edge security service %q: %s", serviceName, err)
+		}
+		log.Printf("[DEBUG] Network edge security service creation in %q raced with concurrent run; waiting for %q", region, serviceName)
+		waitErr := transport_tpg.Retry(transport_tpg.RetryOptions{
+			RetryFunc: func() error {
+				_, getErr := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+					Config:    config,
+					Method:    "GET",
+					Project:   projectID,
+					RawURL:    serviceURL,
+					UserAgent: config.UserAgent,
+				})
+				return getErr
+			},
+			Timeout:              2 * time.Minute,
+			ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{transport_tpg.IsNotFoundRetryableError("bootstrapped network edge security service")},
+		})
+		if waitErr != nil {
+			t.Fatalf("Error bootstrapping shared network edge security service %q (initial create error: %v): %s", serviceName, err, waitErr)
+		}
+	} else {
+		if waitErr := ComputeOperationWaitTime(config, res, projectID, "Error bootstrapping shared network edge security service", config.UserAgent, 4*time.Minute); waitErr != nil {
+			t.Fatalf("Error waiting for shared network edge security service %q: %s", serviceName, waitErr)
+		}
+	}
+
+	service, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   projectID,
+		RawURL:    serviceURL,
+		UserAgent: config.UserAgent,
+	})
+	if err != nil {
+		t.Fatalf("Error getting shared network edge security service %q: %s", serviceName, err)
+	}
+	if service == nil {
+		t.Fatalf("Error getting shared network edge security service %q: is nil", serviceName)
+	}
+	return service["name"].(string)
 }

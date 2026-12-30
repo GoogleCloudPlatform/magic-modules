@@ -184,23 +184,3 @@ diff --git a/mmv1/third_party/terraform/services/compute/DEPRECATED_LegacyApiary
 		t.Fatalf("expected 0 matches, got %d: %+v", len(matches), matches)
 	}
 }
-
-func TestCheckedPathspecs(t *testing.T) {
-	expected := []string{
-		"mmv1/templates/terraform/**.tmpl",
-		"mmv1/third_party/terraform/**.go",
-		"mmv1/third_party/terraform/**.go.tmpl",
-		"mmv1/third_party/cai2hcl/**.go",
-		"mmv1/third_party/tgc*/**.go",
-		"mmv1/third_party/tgc*/**.go.tmpl",
-	}
-
-	if len(checkedPathspecs) != len(expected) {
-		t.Fatalf("expected %d pathspecs, got %d", len(expected), len(checkedPathspecs))
-	}
-	for i, p := range expected {
-		if checkedPathspecs[i] != p {
-			t.Errorf("expected pathspec %d to be %q, got %q", i, p, checkedPathspecs[i])
-		}
-	}
-}

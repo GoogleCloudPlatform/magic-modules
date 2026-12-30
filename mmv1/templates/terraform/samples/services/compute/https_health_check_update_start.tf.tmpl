@@ -1,0 +1,5 @@
+resource "google_compute_https_health_check" "{{$.PrimaryResourceId}}" {
+  name         = "{{index $.ResourceIdVars "health_check_name"}}"
+  description  = "Resource created for Terraform acceptance testing"
+  request_path = "/not_default"
+}

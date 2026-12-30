@@ -54,6 +54,22 @@ samples:
     exclude_test: true
     steps:
       - name: cloudids_endpoint
+  - name: cloudids_endpoint_update
+    primary_resource_id: endpoint
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/cloudids/cloudids_endpoint_update.tf.tmpl
+    resource_id_vars:
+      endpoint_name: cloud-ids-
+      network_name: cloud-ids-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "cloud-ids-endpoint-1")
+    steps:
+      - name: cloudids_endpoint_basic
+        vars:
+          threat_exceptions: '["12", "67"]'
+      - name: cloudids_endpoint_update
+        vars:
+          threat_exceptions: '["33"]'
 parameters:
   - name: location
     type: String

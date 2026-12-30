@@ -1,0 +1,32 @@
+resource "google_netapp_storage_pool" "default" {
+  name = "{{index $.ResourceIdVars "pool_name"}}"
+  location = "us-central1-a"
+  service_level = "FLEX"
+  capacity_gib = "2048"
+  type = "UNIFIED"
+  network = data.google_compute_network.default.id
+}
+
+resource "google_netapp_host_group" "test_host_group" {
+  name = "{{index $.ResourceIdVars "host_group_name"}}"
+  location = "us-central1"
+  os_type = "LINUX"
+  type = "ISCSI_INITIATOR"
+  hosts = ["iqn.1994-05.com.redhat:8518f79d5366"]
+}
+
+resource "google_netapp_volume" "{{$.PrimaryResourceId}}" {
+  location = "us-central1-a"
+  name = "{{index $.ResourceIdVars "volume_name"}}"
+  capacity_gib = "100"
+  storage_pool = google_netapp_storage_pool.default.name
+  protocols = ["ISCSI"]
+  block_devices {
+    host_groups = [google_netapp_host_group.test_host_group.id]
+    os_type = "LINUX"
+  }
+}
+
+data "google_compute_network" "default" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}

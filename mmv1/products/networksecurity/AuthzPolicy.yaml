@@ -164,6 +164,37 @@ samples:
       - name: network_security_authz_policy_http_rules_mcp_snis_update4
       - name: network_security_authz_policy_http_rules_mcp_snis_update5
       - name: network_security_authz_policy_http_rules_mcp_snis_update6
+  - name: network_security_authz_policy_http_rules
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      lb_network: lb-network
+      backend_subnet: backend-subnet
+      proxy_only_subnet: proxy-only-subnet
+      ip_address: l7-ilb-ip-address
+      health_check: l7-ilb-basic-check
+      backend_service: l7-ilb-backend-service
+      url_map: l7-ilb-map
+      target_proxy: l7-ilb-proxy
+      forwarding_rule: l7-ilb-forwarding-rule
+      authz_service: authz-service
+      authz_ext: my-authz-ext
+      authz_policy: my-authz-policy
+    test_vars_overrides:
+      lb_network: '"tf-test-lb-network-" + randomSuffix'
+      backend_subnet: '"tf-test-backend-subnet-" + randomSuffix'
+      proxy_only_subnet: '"tf-test-proxy-only-subnet-" + randomSuffix'
+      ip_address: '"tf-test-l7-ilb-ip-address-" + randomSuffix'
+      health_check: '"tf-test-l7-ilb-basic-check-" + randomSuffix'
+      backend_service: '"tf-test-l7-ilb-backend-service-" + randomSuffix'
+      url_map: '"tf-test-l7-ilb-map-" + randomSuffix'
+      target_proxy: '"tf-test-l7-ilb-proxy-" + randomSuffix'
+      forwarding_rule: '"tf-test-l7-ilb-forwarding-rule-" + randomSuffix'
+      authz_service: '"tf-test-authz-service-" + randomSuffix'
+      authz_ext: '"tf-test-my-authz-ext-" + randomSuffix'
+      authz_policy: '"tf-test-my-authz-policy-" + randomSuffix'
+    test_env_vars:
+      project: PROJECT_NAME
 parameters:
   - name: name
     type: String

@@ -36,6 +36,9 @@ samples:
         ignore_read_extra:
           - state
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API after
+          # Create returns PENDING when omitted.
+          - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
           job_template_id: example-job-template
@@ -46,6 +49,8 @@ samples:
         ignore_read_extra:
           - state
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
           pub_sub_topic_name: transcoder-notifications
@@ -58,6 +63,8 @@ samples:
         ignore_read_extra:
           - state
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.1.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
           secret_manager_secret_id: transcoder-encryption-key
@@ -67,7 +74,10 @@ samples:
       - name: transcoder_job_overlays
         ignore_read_extra:
           - state
+          - start_time
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
   - name: transcoder_job_manifests
@@ -78,6 +88,8 @@ samples:
           - state
           - start_time
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
   - name: transcoder_job_h265
@@ -88,6 +100,8 @@ samples:
           - state
           - start_time
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.3.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
   - name: transcoder_job_h265_minimal
@@ -99,8 +113,54 @@ samples:
           - state
           - start_time
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.1.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
+  - name: transcoder_job_vp9
+    primary_resource_id: default
+    steps:
+      - name: transcoder_job_vp9
+        ignore_read_extra:
+          - state
+          - start_time
+          - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.2.audio_stream.0.mapping
+        resource_id_vars:
+          bucket_name: transcoder-job
+  - name: transcoder_job_vp9_minimal
+    primary_resource_id: default
+    exclude_basic_doc: true
+    steps:
+      - name: transcoder_job_vp9_minimal
+        ignore_read_extra:
+          - state
+          - start_time
+          - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.1.audio_stream.0.mapping
+        resource_id_vars:
+          bucket_name: transcoder-job
+  - name: transcoder_job_audio_text_streams
+    primary_resource_id: default
+    ignore_read_extra:
+      - state
+      - start_time
+      - end_time
+    resource_id_vars:
+      bucket_name: transcoder-job
+  - name: transcoder_job_audio_text_streams_minimal
+    primary_resource_id: default
+    exclude_basic_doc: true
+    ignore_read_extra:
+      - state
+      - start_time
+      - end_time
+      # text_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+      - config.0.elementary_streams.2.text_stream.0.mapping
+    resource_id_vars:
+      bucket_name: transcoder-job
 parameters:
   - name: location
     type: String
@@ -235,6 +295,14 @@ properties:
                       type: Integer
                       required: true
                       description: The target video frame rate in frames per second (FPS).
+                    - name: frameRateConversionStrategy
+                      type: Enum
+                      description: |
+                        Frame rate conversion strategy for desired frame rate. The default is `DOWNSAMPLE`.
+                      enum_values:
+                        - DOWNSAMPLE
+                        - DROP_DUPLICATE
+                      default_from_api: true
                     - name: bitrateBps
                       type: Integer
                       required: true
@@ -251,6 +319,23 @@ properties:
                       type: Integer
                       description: Target CRF level. The default is `21`.
                       default_from_api: true
+                    - name: allowOpenGop
+                      type: Boolean
+                      description: |
+                        Specifies whether an open Group of Pictures (GOP) structure should be allowed or not. The default is `false`.
+                    - name: gopFrameCount
+                      type: Integer
+                      description: |
+                        Select the GOP size based on the specified frame count. Must be greater than zero.
+                        Cannot be set together with `gop_duration`.
+                    - name: gopDuration
+                      type: Time
+                      description: Select the GOP size based on the specified duration. The default is `3s`.
+                      default_from_api: true
+                    - name: enableTwoPass
+                      type: Boolean
+                      description: |
+                        Use two-pass encoding strategy to achieve better video quality. `rate_control_mode` must be `vbr`. The default is `false`.
                     - name: vbvSizeBits
                       type: Integer
                       description: Size of the Video Buffering Verifier (VBV) buffer in bits.
@@ -263,30 +348,36 @@ properties:
                       type: String
                       description: The entropy coder to use. The default is `cabac`.
                       default_from_api: true
+                    - name: bPyramid
+                      type: Boolean
+                      description: |
+                        Allow B-pyramid for reference frame selection. This may not be supported on all decoders. The default is `false`.
+                    - name: bFrameCount
+                      type: Integer
+                      description: |
+                        The number of consecutive B-frames. Must be greater than or equal to zero. Must be less than `gop_frame_count` if set. The default is 0.
+                    - name: aqStrength
+                      type: Double
+                      description: |
+                        Specify the intensity of the adaptive quantizer (AQ). Must be between 0 and 1, where 0 disables the quantizer and 1 maximizes the quantizer. The default is 0.
                     - name: profile
                       type: String
                       description: Enforces the specified codec profile.
                       default_from_api: true
+                    - name: tune
+                      type: String
+                      description: |
+                        Enforces the specified codec tune. The available options are FFmpeg-compatible.
                     - name: preset
                       type: String
                       description: Enforces the specified codec preset. The default is `veryfast`.
                       default_from_api: true
-                    - name: gopDuration
-                      type: Time
-                      description: Select the GOP size based on the specified duration. The default is `3s`.
-                      default_from_api: true
                     - name: sdr
-                      type: NestedObject
+                      type: EmptyObject
                       description: SDR color format setting for H264.
-                      send_empty_value: true
-                      allow_empty_object: true
-                      properties: []
                     - name: hlg
-                      type: NestedObject
+                      type: EmptyObject
                       description: HLG color format setting for H264.
-                      send_empty_value: true
-                      allow_empty_object: true
-                      properties: []
                 - name: h265
                   type: NestedObject
                   description: |
@@ -401,23 +492,92 @@ properties:
                         Enforces the specified codec preset. The default is `veryfast`. The available options are FFmpeg-compatible.
                       default_from_api: true
                     - name: sdr
-                      type: NestedObject
+                      type: EmptyObject
                       description: SDR color format setting for H265.
-                      send_empty_value: true
-                      allow_empty_object: true
-                      properties: []
                     - name: hlg
-                      type: NestedObject
+                      type: EmptyObject
                       description: HLG color format setting for H265.
-                      send_empty_value: true
-                      allow_empty_object: true
-                      properties: []
                     - name: hdr10
-                      type: NestedObject
+                      type: EmptyObject
                       description: HDR10 color format setting for H265.
-                      send_empty_value: true
-                      allow_empty_object: true
-                      properties: []
+                - name: vp9
+                  type: NestedObject
+                  description: |
+                    VP9 codec settings.
+                  properties:
+                    - name: widthPixels
+                      type: Integer
+                      description: |
+                        The width of the video in pixels. Must be an even integer.
+                        When not specified, the width is adjusted to match the specified height and input aspect ratio.
+                        If both are omitted, the input width is used.
+                      default_from_api: true
+                    - name: heightPixels
+                      type: Integer
+                      description: |
+                        The height of the video in pixels. Must be an even integer.
+                        When not specified, the height is adjusted to match the specified width and input aspect ratio.
+                        If both are omitted, the input height is used.
+                      default_from_api: true
+                    - name: frameRate
+                      type: Double
+                      required: true
+                      description: |
+                        The target video frame rate in frames per second (FPS). Must be less than or equal to 120.
+                    - name: frameRateConversionStrategy
+                      type: Enum
+                      description: |
+                        Frame rate conversion strategy for desired frame rate. The default is `DOWNSAMPLE`.
+                      enum_values:
+                        - DOWNSAMPLE
+                        - DROP_DUPLICATE
+                      default_from_api: true
+                    - name: bitrateBps
+                      type: Integer
+                      required: true
+                      description: |
+                        The video bitrate in bits per second. The minimum value is 1,000.
+                        The maximum value is 480,000,000.
+                    - name: pixelFormat
+                      type: String
+                      description: |
+                        Pixel format to use. The default is `yuv420p`.
+                        Supported pixel formats: `yuv420p`, `yuv422p`, `yuv444p`, `yuv420p10`, `yuv422p10`, `yuv444p10`, `yuv420p12`, `yuv422p12`, `yuv444p12`.
+                      default_from_api: true
+                    - name: rateControlMode
+                      type: String
+                      description: |
+                        Specify the mode. The default is `vbr`.
+                        Supported rate control modes: `vbr` (variable bitrate).
+                      default_from_api: true
+                    - name: crfLevel
+                      type: Integer
+                      description: |
+                        Target CRF level. Must be between 10 and 36, where 10 is the highest quality and 36 is the most efficient compression. The default is 21.
+                      default_from_api: true
+                    - name: gopFrameCount
+                      type: Integer
+                      description: |
+                        Select the GOP size based on the specified frame count. Must be greater than zero.
+                        Cannot be set together with `gop_duration`.
+                    - name: gopDuration
+                      type: Time
+                      description: |
+                        Select the GOP size based on the specified duration. The default is `3s`.
+                        Cannot be set together with `gop_frame_count`.
+                      default_from_api: true
+                    - name: profile
+                      type: String
+                      description: |
+                        Enforces the specified codec profile.
+                        Supported profiles: `profile0` (default), `profile1`, `profile2`, `profile3`.
+                      default_from_api: true
+                    - name: sdr
+                      type: EmptyObject
+                      description: SDR color format setting for VP9.
+                    - name: hlg
+                      type: EmptyObject
+                      description: HLG color format setting for VP9.
             - name: audioStream
               type: NestedObject
               description: |
@@ -448,6 +608,99 @@ properties:
                   description: |
                     The audio sample rate in Hertz. The default is `48000`.
                   default_from_api: true
+                - name: mapping
+                  type: Array
+                  description: |
+                    The mapping for the `JobConfig.edit_list` atoms with audio `EditAtom.inputs`.
+                  # Asynchronously populated by the Transcoder API when omitted.
+                  default_from_api: true
+                  item_type:
+                    type: NestedObject
+                    properties:
+                      - name: atomKey
+                        type: String
+                        required: true
+                        description: |
+                          The `EditAtom.key` that references the atom with audio inputs in the `JobConfig.edit_list`.
+                      - name: inputKey
+                        type: String
+                        required: true
+                        description: |
+                          The `Input.key` that identifies the input file.
+                      - name: inputTrack
+                        type: Integer
+                        required: true
+                        description: |
+                          The zero-based index of the track in the input file.
+                      - name: inputChannel
+                        type: Integer
+                        required: true
+                        description: |
+                          The zero-based index of the channel in the input audio stream.
+                      - name: outputChannel
+                        type: Integer
+                        required: true
+                        description: |
+                          The zero-based index of the channel in the output audio stream.
+                      - name: gainDb
+                        type: Double
+                        description: |
+                          Audio volume control in dB. Negative values decrease volume, positive values increase. The default is 0.
+                - name: languageCode
+                  type: String
+                  description: |
+                    The BCP-47 language code, such as `en-US` or `sr-Latn`. For more information, see
+                    https://www.unicode.org/reports/tr35/#Unicode_locale_identifier. Not supported in MP4 files.
+                - name: displayName
+                  type: String
+                  description: |
+                    The name for this particular audio stream that will be added to the HLS/DASH manifest. Not supported in MP4 files.
+            - name: textStream
+              type: NestedObject
+              description: |
+                Encoding of a text stream. For example, closed captions or subtitles.
+              properties:
+                - name: codec
+                  type: String
+                  # Set client-side default matching the documented API default ("webvtt"):
+                  # when omitted, the API rejects an empty codec during job creation.
+                  default_value: webvtt
+                  description: |
+                    The codec for this text stream. The default is `webvtt`.
+                    Supported text codecs: `srt`, `ttml`, `cea608`, `cea708`, `webvtt`.
+                - name: languageCode
+                  type: String
+                  description: |
+                    The BCP-47 language code, such as `en-US` or `sr-Latn`. For more information, see
+                    https://www.unicode.org/reports/tr35/#Unicode_locale_identifier. Not supported in MP4 files.
+                - name: displayName
+                  type: String
+                  description: |
+                    The name for this particular text stream that will be added to the HLS/DASH manifest. Not supported in MP4 files.
+                - name: mapping
+                  type: Array
+                  description: |
+                    The mapping for the `JobConfig.edit_list` atoms with text `EditAtom.inputs`.
+                  # Asynchronously populated by the Transcoder API when omitted.
+                  default_from_api: true
+                  item_type:
+                    type: NestedObject
+                    properties:
+                      - name: atomKey
+                        type: String
+                        required: true
+                        description: |
+                          The `EditAtom.key` that references atom with text inputs in the `JobConfig.edit_list`.
+                      - name: inputKey
+                        type: String
+                        required: true
+                        description: |
+                          The `Input.key` that identifies the input file.
+                      - name: inputTrack
+                        type: Integer
+                        required: true
+                        description: |
+                          The zero-based index of the track in the input file.
       - name: muxStreams
         type: Array
         description: |
@@ -652,43 +905,25 @@ properties:
               default_from_api: true
               properties:
                 - name: widevine
-                  type: NestedObject
+                  type: EmptyObject
                   description: Widevine configuration.
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
                 - name: fairplay
-                  type: NestedObject
+                  type: EmptyObject
                   description: Fairplay configuration.
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
                 - name: playready
-                  type: NestedObject
+                  type: EmptyObject
                   description: Playready configuration.
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
                 - name: clearkey
-                  type: NestedObject
+                  type: EmptyObject
                   description: Clearkey configuration.
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
             - name: aes128
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Configuration for AES-128 encryption.
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
             - name: sampleAes
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Configuration for SAMPLE-AES encryption.
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
             - name: mpegCenc
               type: NestedObject
               description: |

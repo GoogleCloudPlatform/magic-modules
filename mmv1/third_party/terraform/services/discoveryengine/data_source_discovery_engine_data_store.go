@@ -156,6 +156,21 @@ func dataSourceGoogleDiscoveryEngineDataStoreRead(d *schema.ResourceData, meta i
 	if err := d.Set("create_time", flattenDiscoveryEngineDataStoreCreateTime(res["createTime"], d, config)); err != nil {
 		return fmt.Errorf("Error reading DataStore: %s", err)
 	}
+	if err := d.Set("identity_mapping_store", flattenDiscoveryEngineDataStoreIdentityMappingStore(res["identityMappingStore"], d, config)); err != nil {
+		return fmt.Errorf("Error reading DataStore: %s", err)
+	}
+	if err := d.Set("is_infobot_faq_data_store", flattenDiscoveryEngineDataStoreIsInfobotFaqDataStore(res["isInfobotFaqDataStore"], d, config)); err != nil {
+		return fmt.Errorf("Error reading DataStore: %s", err)
+	}
+	if err := d.Set("natural_language_query_understanding_config", flattenDiscoveryEngineDataStoreNaturalLanguageQueryUnderstandingConfig(res["naturalLanguageQueryUnderstandingConfig"], d, config)); err != nil {
+		return fmt.Errorf("Error reading DataStore: %s", err)
+	}
+	if err := d.Set("serving_config_data_store", flattenDiscoveryEngineDataStoreServingConfigDataStore(res["servingConfigDataStore"], d, config)); err != nil {
+		return fmt.Errorf("Error reading DataStore: %s", err)
+	}
+	if err := d.Set("workspace_config", flattenDiscoveryEngineDataStoreWorkspaceConfig(res["workspaceConfig"], d, config)); err != nil {
+		return fmt.Errorf("Error reading DataStore: %s", err)
+	}
 
 	d.SetId(fmt.Sprintf("projects/%s/locations/%s/collections/default_collection/dataStores/%s", project, location, resolvedId))
 

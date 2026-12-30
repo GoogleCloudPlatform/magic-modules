@@ -203,15 +203,12 @@ properties:
     description: The timestamp when the resource was created.
     output: true
   - name: deprovision
-    type: NestedObject
+    type: EmptyObject
     description: |-
       Deprovision is the unit operation that deprovision the underlying
       resources represented by a Unit. Can only execute if the Unit is currently
       provisioned.
     immutable: true
-    send_empty_value: true
-    allow_empty_object: true
-    properties: []
   - name: durationLimits
     type: NestedObject
     description: |-

@@ -14,7 +14,6 @@ import (
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	"github.com/hashicorp/terraform-provider-google/google/services/filestore"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/networkconnectivityv1"
-	"github.com/hashicorp/terraform-provider-google/google/services/tags"
 )
 
 func testResourceFilestoreInstanceStateDataV0() map[string]interface{} {
@@ -408,57 +407,6 @@ resource "google_filestore_instance" "instance" {
   }
 }
 `, name, location, tier)
-}
-
-func TestAccFilestoreInstance_tags(t *testing.T) {
-	t.Parallel()
-
-	tagKey := tags.BootstrapSharedTestOrganizationTagKey(t, "filestore-instances-tagkey", nil)
-	context := map[string]interface{}{
-		"org":           envvar.GetTestOrgFromEnv(t),
-		"tagKey":        tagKey,
-		"tagValue":      tags.BootstrapSharedTestOrganizationTagValue(t, "filestore-instances-tagvalue", tagKey),
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckFilestoreInstanceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccFileInstanceTags(context),
-			},
-			{
-				ResourceName:            "google_filestore_instance.instance",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"zone", "location", "networks.0.reserved_ip_range", "tags"},
-			},
-		},
-	})
-}
-
-func testAccFileInstanceTags(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_filestore_instance" "instance" {
-  name = "tf-test-instance-%{random_suffix}"
-  zone = "us-central1-b"
-  tier = "BASIC_HDD"
-  file_shares {
-    capacity_gb = 1024
-    name        = "share1"
-  }
-  networks {
-    network           = "default"
-    modes             = ["MODE_IPV4"]
-    reserved_ip_range = "172.19.31.8/29"
-  }
-  tags = {
-    "%{org}/%{tagKey}" = "%{tagValue}"
-  }
-}
-`, context)
 }
 
 func TestAccFilestoreInstance_replication(t *testing.T) {

@@ -1,0 +1,14 @@
+data "google_project" "test_project" {
+}
+
+resource "google_integration_connectors_endpoint_attachment" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "endpoint_attachment_name"}}"
+  location    = "us-central1"
+  description = "{{index $.Vars "description"}}"
+  # Third party dependency, see https://github.com/GoogleCloudPlatform/magic-modules/pull/9616#discussion_r1429029155
+  service_attachment = "projects/connectors-example/regions/us-central1/serviceAttachments/test"
+  labels = {
+    {{index $.Vars "label_key"}} = "{{index $.Vars "label_val"}}"
+  }
+  endpoint_global_access = {{index $.Vars "endpoint_global_access"}}
+}

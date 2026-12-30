@@ -102,6 +102,20 @@ samples:
           deletion_protection: "false"
         ignore_read_extra:
           - deletion_protection
+  - name: firebasehosting_customdomain_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    test_env_vars:
+      project_id: PROJECT_NAME
+    steps:
+      - name: firebasehosting_customdomain_update
+        vars:
+          cert_preference: GROUPED
+          redirect_target: destination.domain.com
+      - name: firebasehosting_customdomain_update
+        vars:
+          cert_preference: PROJECT_GROUPED
+          redirect_target: destination2.domain.com
 virtual_fields:
   - name: wait_dns_verification
     description: |

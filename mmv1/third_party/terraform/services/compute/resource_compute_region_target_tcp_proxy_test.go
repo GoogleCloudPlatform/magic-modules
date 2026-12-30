@@ -37,6 +37,10 @@ func TestAccComputeRegionTargetTcpProxy_update(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
+				// Refresh region_backend_service state so computed used_by reflects google_compute_region_target_tcp_proxy.foobar created after it.
+				RefreshState: true,
+			},
+			{
 				ResourceName:      "google_compute_region_backend_service.foobar",
 				ImportState:       true,
 				ImportStateVerify: true,

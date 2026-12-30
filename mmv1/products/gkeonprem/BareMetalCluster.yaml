@@ -67,6 +67,36 @@ samples:
       - name: gkeonprem_bare_metal_cluster_bgplb
         resource_id_vars:
           name: cluster-bgplb
+  - name: gkeonprem_bare_metal_cluster_update_basic
+    primary_resource_id: cluster-metallb
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: cluster-metallb
+    test_vars_overrides:
+      name: '"cluster-metallb" + randomSuffix'
+    steps:
+      - name: gkeonprem_bare_metal_cluster_update_metallb_start
+      - name: gkeonprem_bare_metal_cluster_update_metallb
+  - name: gkeonprem_bare_metal_cluster_update_manual_lb
+    primary_resource_id: cluster-manuallb
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: cluster-manuallb
+    test_vars_overrides:
+      name: '"cluster-manuallb" + randomSuffix'
+    steps:
+      - name: gkeonprem_bare_metal_cluster_update_manuallb_start
+      - name: gkeonprem_bare_metal_cluster_update_manuallb
+  - name: gkeonprem_bare_metal_cluster_update_bgp_lb
+    primary_resource_id: cluster-bgplb
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: cluster-bgplb
+    test_vars_overrides:
+      name: '"cluster-bgplb" + randomSuffix'
+    steps:
+      - name: gkeonprem_bare_metal_cluster_update_bgplb_start
+      - name: gkeonprem_bare_metal_cluster_update_bgplb
 parameters:
   - name: name
     type: String

@@ -8,7 +8,7 @@ replace github.com/GoogleCloudPlatform/magic-modules/mmv1 => ../../mmv1
 
 require (
 	github.com/spf13/cobra v1.10.1
-	gopkg.in/yaml.v3 v3.0.1
+	go.yaml.in/yaml/v3 v3.0.6
 )
 
 require (

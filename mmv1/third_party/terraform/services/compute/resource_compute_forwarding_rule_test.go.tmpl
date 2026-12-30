@@ -128,58 +128,6 @@ func TestAccComputeForwardingRule_internalTcpUdpLbWithMigBackendExampleUpdate(t 
 }
 {{- end }}
 
-func TestAccComputeForwardingRule_networkTier(t *testing.T) {
-	t.Parallel()
-
-	poolName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	ruleName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeForwardingRuleDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeForwardingRule_networkTier(poolName, ruleName),
-			},
-
-			{
-				ResourceName:      "google_compute_forwarding_rule.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
-{{ if ne $.TargetVersionName `ga` -}}
-func TestAccComputeForwardingRule_serviceDirectoryRegistrations(t *testing.T) {
-	t.Parallel()
-
-	poolName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	ruleName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	svcDirNamespace := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeForwardingRuleDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeForwardingRule_serviceDirectoryRegistrations(poolName, ruleName, svcDirNamespace, serviceName),
-			},
-
-			{
-				ResourceName:      "google_compute_forwarding_rule.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-{{- end }}
-
 func TestAccComputeForwardingRule_forwardingRuleVpcPscExampleUpdate(t *testing.T) {
 	t.Parallel()
 
@@ -672,66 +620,6 @@ resource "google_compute_instance" "vm_test" {
 }
 {{- end }}
 
-func testAccComputeForwardingRule_networkTier(poolName, ruleName string) string {
-	return fmt.Sprintf(`
-resource "google_compute_target_pool" "foobar-tp" {
-  description = "Resource created for Terraform acceptance testing"
-  instances   = ["us-central1-a/foo", "us-central1-b/bar"]
-  name        = "%s"
-}
-
-resource "google_compute_forwarding_rule" "foobar" {
-  description = "Resource created for Terraform acceptance testing"
-  ip_protocol = "UDP"
-  name        = "%s"
-  port_range  = "80-81"
-  target      = google_compute_target_pool.foobar-tp.self_link
-
-  network_tier = "STANDARD"
-}
-`, poolName, ruleName)
-}
-
-{{ if ne $.TargetVersionName `ga` -}}
-func testAccComputeForwardingRule_serviceDirectoryRegistrations(poolName, ruleName, svcDirNamespace, serviceName string) string {
-	return fmt.Sprintf(`
-resource "google_compute_target_pool" "foo-tp" {
-  description = "Resource created for Terraform acceptance testing"
-  instances   = ["us-central1-a/foo", "us-central1-b/bar"]
-  name        = "%s-foo"
-}
-
-resource "google_compute_forwarding_rule" "foobar" {
-  description = "Resource created for Terraform acceptance testing"
-  ip_protocol = "UDP"
-  name        = "%s"
-  port_range  = "80-81"
-  target      = google_compute_target_pool.foo-tp.self_link
-
-  service_directory_registrations {
-    namespace = google_service_directory_namespace.examplens.namespace_id
-    service = google_service_directory_service.examplesvc.service_id
-  }
-}
-
-resource "google_service_directory_namespace" "examplens" {
-  namespace_id = "%s"
-  location     = "us-central1"
-}
-
-resource "google_service_directory_service" "examplesvc" {
-  service_id = "%s"
-  namespace  = google_service_directory_namespace.examplens.id
-
-  metadata = {
-    stage  = "prod"
-    region = "us-central1"
-  }
-}
-`, poolName, ruleName, svcDirNamespace, serviceName)
-}
-{{- end }}
-
 func testAccComputeForwardingRule_forwardingRuleVpcPscExampleUpdate(context map[string]interface{}, preventDestroy bool) string {
   context["lifecycle_block"] = ""
 	if preventDestroy {
@@ -777,7 +665,6 @@ resource "google_compute_address" "consumer_address" {
   subnetwork   = google_compute_subnetwork.consumer_subnet.id
   address_type = "INTERNAL"
 }
-
 
 // Producer service attachment
 
@@ -878,7 +765,6 @@ resource "google_compute_address" "consumer_address" {
   subnetwork   = google_compute_subnetwork.consumer_subnet.id
   address_type = "INTERNAL"
 }
-
 
 // Producer service attachment
 
@@ -983,7 +869,6 @@ resource "google_compute_address" "consumer_address" {
   subnetwork   = google_compute_subnetwork.consumer_subnet.id
   address_type = "INTERNAL"
 }
-
 
 // Producer service attachment
 
@@ -1155,40 +1040,6 @@ resource "google_compute_network" "custom-test" {
 `, context)
 }
 
-func TestAccComputeForwardingRule_allowGlobalAccessUpdate_Internal(t *testing.T) {
-	t.Parallel()
-
-	suffix := acctest.RandString(t, 10)
-	poolName := fmt.Sprintf("tf-test-%s", suffix)
-	ruleName := fmt.Sprintf("tf-test-%s", suffix)
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeForwardingRuleDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeForwardingRule_allowGlobalAccess_Internal(poolName, ruleName, false),
-			},
-			{
-				ResourceName:            "google_compute_forwarding_rule.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"backend_service", "network", "subnetwork", "region"},
-			},
-			{
-				Config: testAccComputeForwardingRule_allowGlobalAccess_Internal(poolName, ruleName, true),
-			},
-			{
-				ResourceName:            "google_compute_forwarding_rule.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"backend_service", "network", "subnetwork", "region"},
-			},
-		},
-	})
-}
-
 func TestAccComputeForwardingRule_allowGlobalAccessUpdate_InternalManaged(t *testing.T) {
 	t.Parallel()
 
@@ -1222,50 +1073,6 @@ func TestAccComputeForwardingRule_allowGlobalAccessUpdate_InternalManaged(t *tes
 			},
 		},
 	})
-}
-
-func testAccComputeForwardingRule_allowGlobalAccess_Internal(poolName, ruleName string, allowGlobalAccess bool) string {
-	return fmt.Sprintf(`
-resource "google_compute_network" "default" {
-  name                    = "%s-network"
-  auto_create_subnetworks = false
-}
-
-resource "google_compute_subnetwork" "default" {
-  name          = "%s-subnet"
-  ip_cidr_range = "10.0.0.0/16"
-  region        = "us-central1"
-  network       = google_compute_network.default.id
-}
-
-resource "google_compute_health_check" "default" {
-  name               = "%s-hc"
-  check_interval_sec = 1
-  timeout_sec        = 1
-  tcp_health_check {
-    port = "80"
-  }
-}
-
-resource "google_compute_region_backend_service" "default" {
-  name                  = "%s-backend"
-  region                = "us-central1"
-  health_checks         = [google_compute_health_check.default.id]
-  load_balancing_scheme = "INTERNAL"
-  protocol              = "TCP"
-}
-
-resource "google_compute_forwarding_rule" "foobar" {
-  name                  = "%s"
-  region                = "us-central1"
-  network               = google_compute_network.default.id
-  subnetwork            = google_compute_subnetwork.default.id
-  load_balancing_scheme = "INTERNAL"
-  backend_service       = google_compute_region_backend_service.default.id
-  all_ports             = true
-  allow_global_access   = %t
-}
-`, poolName, poolName, poolName, poolName, ruleName, allowGlobalAccess)
 }
 
 func testAccComputeForwardingRule_allowGlobalAccess_InternalManaged(poolName, ruleName string, allowGlobalAccess bool) string {

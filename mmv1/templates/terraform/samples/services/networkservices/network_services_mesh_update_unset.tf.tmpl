@@ -1,0 +1,7 @@
+resource "google_network_services_mesh" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "mesh_name"}}"
+  description = "unset description"
+  labels = {
+    foo = "bar"
+  }
+}

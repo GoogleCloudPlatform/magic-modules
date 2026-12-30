@@ -1,0 +1,40 @@
+resource "google_compute_network" "foobar" {
+  name                    = "{{index $.ResourceIdVars "router_name"}}-net"
+  auto_create_subnetworks = "false"
+}
+
+resource "google_compute_subnetwork" "foobar" {
+  name          = "{{index $.ResourceIdVars "router_name"}}-subnet"
+  network       = google_compute_network.foobar.self_link
+  ip_cidr_range = "10.0.0.0/16"
+  region        = "us-central1"
+}
+
+resource "google_compute_address" "foobar" {
+  name   = "{{index $.ResourceIdVars "router_name"}}-router-nat-addr"
+  region = google_compute_subnetwork.foobar.region
+}
+
+resource "google_compute_router" "foobar" {
+  name    = "{{index $.ResourceIdVars "router_name"}}"
+  region  = google_compute_subnetwork.foobar.region
+  network = google_compute_network.foobar.self_link
+  bgp {
+    asn = 64514
+  }
+}
+
+resource "google_compute_router_nat" "{{$.PrimaryResourceId}}" {
+  name                               = "{{index $.ResourceIdVars "router_name"}}"
+  router                             = google_compute_router.foobar.name
+  region                             = google_compute_router.foobar.region
+  nat_ip_allocate_option             = "MANUAL_ONLY"
+  nat_ips                            = [google_compute_address.foobar.self_link]
+  source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
+  subnetwork {
+    name                    = google_compute_subnetwork.foobar.name
+    source_ip_ranges_to_nat = ["ALL_IP_RANGES"]
+  }
+  enable_endpoint_independent_mapping = {{index $.Vars "enable_eim"}}
+  enable_dynamic_port_allocation      = {{index $.Vars "enable_dpa"}}
+}

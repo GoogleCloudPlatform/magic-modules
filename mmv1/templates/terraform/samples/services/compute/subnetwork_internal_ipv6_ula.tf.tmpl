@@ -1,0 +1,14 @@
+resource "google_compute_network" "custom-test" {
+  name                     = "{{index $.ResourceIdVars "network_name"}}"
+  auto_create_subnetworks  = false
+  enable_ula_internal_ipv6 = true
+}
+
+resource "google_compute_subnetwork" "{{$.PrimaryResourceId}}" {
+  name             = "{{index $.ResourceIdVars "subnetwork_name"}}"
+  ip_cidr_range    = "10.0.0.0/16"
+  region           = "us-central1"
+  network          = google_compute_network.custom-test.self_link
+  stack_type       = "IPV4_IPV6"
+  ipv6_access_type = "INTERNAL"
+}

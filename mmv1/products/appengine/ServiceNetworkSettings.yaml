@@ -54,6 +54,17 @@ samples:
         resource_id_vars:
           bucket_name: appengine-static-content
           service_name: internalapp
+  - name: app_engine_service_network_settings_update
+    primary_resource_id: main
+    exclude_basic_doc: true
+    resource_id_vars:
+      ae_networksettings: "ae-networksettings"
+      app: "app-"
+    test_vars_overrides:
+      ae_networksettings: '"tf-test-" + randomSuffix + "-ae-networksettings"'
+    steps:
+      - name: app_engine_service_network_settings_update_basic
+      - name: app_engine_service_network_settings_update
 parameters:
 properties:
   - name: service

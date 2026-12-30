@@ -1,0 +1,35 @@
+resource "google_network_services_http_route" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "http_route_name"}}"
+  description = "update description"
+  labels = {
+    foo = "bar"
+  }
+  hostnames = ["example"]
+  rules {
+    matches {
+      query_parameters {
+        query_parameter = "key"
+        exact_match     = "value"
+      }
+      full_path_match = "example"
+    }
+    action {
+      request_mirror_policy {
+        destination {
+          service_name = "new"
+          weight       = 1
+        }
+      }
+    }
+  }
+  rules {
+    matches {
+      full_path_match = "/direct"
+    }
+    action {
+      direct_response {
+        status = 204
+      }
+    }
+  }
+}

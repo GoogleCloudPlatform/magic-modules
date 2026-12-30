@@ -49,6 +49,28 @@ samples:
           name: 'compute_googleapis_com-CPUS-per-project_us-east1'
         test_env_vars:
           project: 'PROJECT_NAME'
+  - name: 'cloudquotas_quota_preference_update'
+    primary_resource_id: 'my_preference'
+    exclude_basic_doc: true
+    external_providers:
+      - 'time'
+    resource_id_vars:
+      project_id: 'my-project'
+    test_vars_overrides:
+      project_id: '"tf-test" + randomSuffix'
+    test_env_vars:
+      org_id: 'ORG_ID'
+      billing_account: 'BILLING_ACCT'
+    steps:
+      - name: 'cloudquotas_quota_preference_update_initial'
+      - name: 'cloudquotas_quota_preference_update_increase'
+        ignore_read_extra:
+          # Custom flattener intentionally returns prior state (API omits annotations on read).
+          - 'quota_config.0.annotations'
+      - name: 'cloudquotas_quota_preference_update_decrease'
+        ignore_read_extra:
+          # Custom flattener intentionally returns prior state (API omits annotations on read).
+          - 'quota_config.0.annotations'
 parameters:
   - name: 'parent'
     type: String

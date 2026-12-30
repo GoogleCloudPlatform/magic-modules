@@ -1,0 +1,19 @@
+resource "google_discovery_engine_data_store" "{{$.PrimaryResourceId}}" {
+  location                     = "global"
+  data_store_id                = "{{index $.ResourceIdVars "data_store_id"}}"
+  display_name                 = "tf-test-settings-datastore"
+  industry_vertical            = "GENERIC"
+  content_config               = "NO_CONTENT"
+  solution_types               = ["SOLUTION_TYPE_SEARCH"]
+  create_advanced_site_search  = false
+  skip_default_schema_creation = false
+  is_infobot_faq_data_store    = false
+
+  natural_language_query_understanding_config {
+    mode = "ENABLED"
+  }
+
+  serving_config_data_store {
+    disabled_for_serving = true
+  }
+}

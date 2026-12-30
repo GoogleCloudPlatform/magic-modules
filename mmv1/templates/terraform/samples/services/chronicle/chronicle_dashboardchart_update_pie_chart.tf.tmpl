@@ -1,0 +1,91 @@
+resource "google_chronicle_native_dashboard" "my_dashboard" {
+  location     = "us"
+  instance     = "{{index $.TestEnvVars "chronicle_id"}}"
+  display_name = "tf-test-dashboard-%{random_suffix}"
+  access       = "DASHBOARD_PRIVATE"
+  type         = "CUSTOM"
+
+  filters {
+    id                            = "GlobalTimeFilter"
+    display_name                  = "Global Time Filter"
+    data_source                   = "GLOBAL"
+    is_standard_time_range_filter = true
+
+    filter_operator_and_field_values {
+      filter_operator = "PAST"
+      field_values    = ["1", "DAY"]
+    }
+  }
+}
+
+resource "google_chronicle_dashboard_chart" "{{$.PrimaryResourceId}}" {
+  location         = google_chronicle_native_dashboard.my_dashboard.location
+  instance         = google_chronicle_native_dashboard.my_dashboard.instance
+  native_dashboard = google_chronicle_native_dashboard.my_dashboard.name
+
+  chart_layout {
+    start_x = 0
+    span_x  = 24
+    start_y = 24
+    span_y  = 12
+  }
+
+  dashboard_chart {
+    display_name = "Doughnut Chart"
+    tile_type    = "TILE_TYPE_VISUALIZATION"
+
+    chart_datasource {
+      data_sources = ["IOC_MATCHES"]
+    }
+
+    visualization {
+      series {
+        series_type = "PIE"
+        radius      = ["40%", "70%"]
+
+        encode {
+          value     = "Count"
+          item_name = "Type"
+        }
+
+        item_style {
+          color        = "#00FF00"
+          border_width = 2
+          border_color = "#FFFFFF"
+        }
+
+        item_colors {
+          colors {
+            key = "key"
+            value {
+              color = "#00FF00"
+              label = "item colors" 
+            }
+          }
+        }
+      }
+    }
+  }
+
+  dashboard_query {
+    query = <<-EOT
+      $IOC_Type = ioc.ioc_type
+      
+      match:
+        $IOC_Type
+      
+      outcome:
+        $IOC_Count = count(ioc.ioc_value) 
+      
+      order:
+        $IOC_Count desc
+    EOT
+
+    input {
+      relative_time {
+        time_unit      = "DAY"
+        start_time_val = "1"
+      }
+    }
+  }
+}

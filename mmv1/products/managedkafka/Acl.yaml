@@ -50,6 +50,15 @@ samples:
           cluster_id: my-cluster
         test_vars_overrides:
           acl_id: '"topic/mytopic"'
+  - name: managedkafka_acl_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      cluster_id: my-cluster
+      acl_id: my-acl
+    steps:
+      - name: managedkafka_acl_update_initial
+      - name: managedkafka_acl_update
 parameters:
   - name: location
     type: String

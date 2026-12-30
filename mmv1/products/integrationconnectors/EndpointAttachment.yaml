@@ -52,6 +52,22 @@ samples:
           endpoint_attachment_name: test-endpoint-attachment
         test_env_vars:
           region: REGION
+  - name: integration_connectors_endpoint_attachment_update
+    primary_resource_id: sampleendpointattachment
+    exclude_basic_doc: true
+    resource_id_vars:
+      endpoint_attachment_name: test-endpoint-attachment
+    steps:
+      - vars:
+          description: tf created description
+          label_key: foo
+          label_val: bar
+          endpoint_global_access: "false"
+      - vars:
+          description: tf updated description
+          label_key: bar
+          label_val: foo
+          endpoint_global_access: "true"
 parameters:
   - name: location
     type: String

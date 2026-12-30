@@ -81,6 +81,17 @@ samples:
           agent_name: dialogflowcx-agent
         test_env_vars:
           service_account: SERVICE_ACCT
+  - name: dialogflowcx_webhook_update
+    primary_resource_id: my_webhook
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent
+    test_vars_overrides:
+      # Preserve legacy agent display name format to match recorded VCR cassette
+      agent_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: dialogflowcx_webhook_update_initial
+      - name: dialogflowcx_webhook_update
 parameters:
   - name: parent
     type: String

@@ -240,6 +240,9 @@ resource "google_dataproc_job_iam_policy" "policy" {
 data "google_dataproc_job_iam_policy" "policy" {
   job_id      = google_dataproc_job.pyspark.reference[0].job_id
   region      = "us-east1"
+  depends_on = [
+    google_dataproc_job_iam_policy.policy
+  ]
 }
 
 `, cluster, subnetworkName, job, account, role)

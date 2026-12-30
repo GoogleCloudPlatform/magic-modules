@@ -1,0 +1,37 @@
+resource "google_compute_network" "primary" {
+  name                    = "{{index $.ResourceIdVars "network_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "primary" {
+  name          = "{{index $.ResourceIdVars "subnetwork_name"}}"
+  ip_cidr_range = "10.0.0.0/16"
+  region        = "us-central1"
+  network       = google_compute_network.primary.id
+}
+
+resource "google_vpc_access_connector" "primary" {
+  name          = "{{index $.ResourceIdVars "connector_name"}}"
+  region        = "us-central1"
+  network       = google_compute_network.primary.name
+  ip_cidr_range = "10.8.0.0/28"
+
+  # The API currently requires explicit capacity settings
+  min_instances = 2
+  max_instances = 3
+}
+
+resource "google_cloud_run_v2_worker_pool" "{{$.PrimaryResourceId}}" {
+  name                = "{{index $.ResourceIdVars "cloud_run_worker_pool_name"}}"
+  location            = "us-central1"
+  deletion_protection = false
+
+  template {
+    containers {
+      image = "gcr.io/cloudrun/hello"
+    }
+    vpc_access {
+      connector = google_vpc_access_connector.primary.id
+    }
+  }
+}

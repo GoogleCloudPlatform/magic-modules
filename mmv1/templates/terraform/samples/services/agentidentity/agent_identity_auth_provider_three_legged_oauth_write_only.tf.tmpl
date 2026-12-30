@@ -1,0 +1,17 @@
+resource "google_agent_identity_auth_provider" "{{$.PrimaryResourceId}}" {
+  location         = "us-central1"
+  auth_provider_id = "tf-test-3lo-wo-%{random_suffix}"
+  description      = "Test covering three-legged OAuth write-only configuration"
+
+  auth_provider_type_params {
+    three_legged_oauth {
+      authorization_url        = "https://auth.example.com/authorize"
+      client_id                = "test-client-id-wo"
+      client_secret_wo         = "test-client-secret-wo"
+      client_secret_wo_version = "1"
+      default_continue_uri     = "https://example.com/callback"
+      enable_pkce              = true
+      token_url                = "https://auth.example.com/token"
+    }
+  }
+}

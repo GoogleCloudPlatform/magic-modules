@@ -17,9 +17,11 @@ resource "google_access_context_manager_service_perimeter_dry_run_ingress_policy
     sources {
       resource = "projects/1234" 
     }
-    identities = ["group:database-admins@google.com"]
-    identities = ["principal://iam.googleapis.com/locations/global/workforcePools/1234/subject/janedoe"]
-    identities = ["principalSet://iam.googleapis.com/locations/global/workforcePools/1234/*"]
+    identities = [
+      "group:database-admins@google.com",
+      "principal://iam.googleapis.com/locations/global/workforcePools/1234/subject/janedoe",
+      "principalSet://iam.googleapis.com/locations/global/workforcePools/1234/*",
+    ]
   }
   ingress_to {
     resources = [ "*" ]

@@ -1,0 +1,28 @@
+resource "google_dns_policy" "{{$.PrimaryResourceId}}" {
+  name                      = "{{index $.ResourceIdVars "policy_name"}}"
+  enable_inbound_forwarding = {{index $.Vars "enable_inbound_forwarding"}}
+
+  alternative_name_server_config {
+    target_name_servers {
+      ipv4_address = "{{index $.Vars "first_nameserver"}}"
+    }
+    target_name_servers {
+      ipv4_address    = "{{index $.Vars "second_nameserver"}}"
+      forwarding_path = "private"
+    }
+  }
+
+  networks {
+    network_url = {{index $.Vars "network"}}
+  }
+}
+
+resource "google_compute_network" "network-1" {
+  name                    = "{{index $.ResourceIdVars "network_1_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_network" "network-2" {
+  name                    = "{{index $.ResourceIdVars "network_2_name"}}"
+  auto_create_subnetworks = false
+}

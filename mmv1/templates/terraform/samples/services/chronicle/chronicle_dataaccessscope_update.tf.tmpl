@@ -1,0 +1,29 @@
+resource "google_chronicle_data_access_label" "custom_data_access_label" {
+  location             = "us"
+  instance             = "{{index $.TestEnvVars "chronicle_id"}}"
+  data_access_label_id = "tf-test-label-id%{random_suffix}"
+  udm_query            = "principal.hostname=\"google-updated.com\""
+}
+
+resource "google_chronicle_data_access_scope" "{{$.PrimaryResourceId}}" {
+  location             = "us"
+  instance             = "{{index $.TestEnvVars "chronicle_id"}}"
+  data_access_scope_id = "tf-test-scope-id%{random_suffix}"
+  description          = "tf-test-scope-description-updated%{random_suffix}"
+  allow_all            = true
+  denied_data_access_labels {
+    log_type = "GITHUB"
+  }
+  denied_data_access_labels {
+    data_access_label = resource.google_chronicle_data_access_label.custom_data_access_label.data_access_label_id
+  }
+  denied_data_access_labels {
+    ingestion_label {
+      ingestion_label_key   = "ingestion_key-updated"
+      ingestion_label_value = "ingestion_value-updated"
+    }
+  }
+  denied_data_access_labels {
+    asset_namespace = "my-namespace-updated"
+  }
+}

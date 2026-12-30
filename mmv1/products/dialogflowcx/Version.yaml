@@ -67,6 +67,17 @@ samples:
       - name: dialogflowcx_version_regional
         resource_id_vars:
           agent_name: issue-12880
+  - name: dialogflowcx_version_update
+    primary_resource_id: version1
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent
+    test_vars_overrides:
+      # Preserve legacy agent display name format to match recorded VCR cassette
+      agent_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: dialogflowcx_version_update_initial
+      - name: dialogflowcx_version_update
 parameters:
   - name: parent
     type: String

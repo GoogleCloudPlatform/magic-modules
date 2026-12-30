@@ -6,7 +6,7 @@ if rules, ok := res["backupRules"].([]interface{}); ok {
                 if ss, ok := raw.(map[string]interface{}); ok {
                     if raw, ok := ss["backupWindow"]; ok {
                         if bw, ok := raw.(map[string]interface{}); ok {
-                            if _, ok := ss["startHourOfDay"]; !ok {
+                            if _, ok := bw["startHourOfDay"]; !ok {
                                 bw["startHourOfDay"] = 0
                             }
                         }

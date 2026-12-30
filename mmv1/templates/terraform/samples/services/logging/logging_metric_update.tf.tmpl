@@ -1,0 +1,9 @@
+resource "google_logging_metric" "{{$.PrimaryResourceId}}" {
+  name   = "{{index $.ResourceIdVars "logging_metric_name"}}"
+  filter = "{{index $.Vars "filter"}}"
+  metric_descriptor {
+    metric_kind  = "DELTA"
+    value_type   = "INT64"
+    display_name = "My metric"
+  }
+}

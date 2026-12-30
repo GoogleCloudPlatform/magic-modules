@@ -1,0 +1,32 @@
+resource "google_project" "new_project" {
+  project_id      = "{{index $.ResourceIdVars "project_id"}}"
+  name            = "{{index $.ResourceIdVars "project_id"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project_service" "cloudquotas" {
+  project = google_project.new_project.project_id
+  service = "cloudquotas.googleapis.com"
+}
+
+resource "google_project_service" "compute" {
+  project    = google_project.new_project.project_id
+  service    = "compute.googleapis.com"
+  depends_on = [google_project_service.cloudquotas]
+}
+
+resource "google_project_service" "billing" {
+  project    = google_project.new_project.project_id
+  service    = "cloudbilling.googleapis.com"
+  depends_on = [google_project_service.compute]
+}
+
+resource "google_cloud_quotas_quota_preference" "{{$.PrimaryResourceId}}" {
+  ignore_safety_checks = "QUOTA_DECREASE_BELOW_USAGE,QUOTA_DECREASE_PERCENTAGE_TOO_HIGH"
+  quota_config {
+    preferred_value = 65
+  }
+  depends_on = [google_project_service.billing]
+}

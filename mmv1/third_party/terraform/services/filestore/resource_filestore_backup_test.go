@@ -6,9 +6,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/filestore"
-	"github.com/hashicorp/terraform-provider-google/google/services/tags"
 )
 
 func TestAccFilestoreBackup_update(t *testing.T) {
@@ -115,70 +113,4 @@ resource "google_filestore_backup" "backup" {
 }
 
 `, instName, bkupName)
-}
-
-func TestAccFilestoreBackup_tags(t *testing.T) {
-	t.Parallel()
-
-	tagKey := tags.BootstrapSharedTestOrganizationTagKey(t, "filestore-backups-tagkey", nil)
-	context := map[string]interface{}{
-		"org":           envvar.GetTestOrgFromEnv(t),
-		"tagKey":        tagKey,
-		"tagValue":      tags.BootstrapSharedTestOrganizationTagValue(t, "filestore-backups-tagvalue", tagKey),
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckFilestoreBackupDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccFilestoreBackupTags(context),
-			},
-			{
-				ResourceName:            "google_filestore_backup.backup",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "description", "location", "tags"},
-			},
-		},
-	})
-}
-
-func testAccFilestoreBackupTags(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_filestore_instance" "instance" {
-  name     = "tf-test-fs-inst-%{random_suffix}"
-  location = "us-central1-b"
-  tier     = "BASIC_HDD"
-
-  file_shares {
-    capacity_gb = 1024
-    name        = "share1"
-  }
-
-  networks {
-    network      = "default"
-    modes        = ["MODE_IPV4"]
-    connect_mode = "DIRECT_PEERING"
-  }
-}
-
-resource "google_filestore_backup" "backup" {
-  name              = "tf-test-fs-bkup-%{random_suffix}"
-  location          = "us-central1"
-  description       = "This is a filestore backup for the test instance"
-  source_instance   = google_filestore_instance.instance.id
-  source_file_share = "share1"
-
-  labels = {
-    "files":"label1",
-    "other-label": "label2"
-  }
-  tags = {
-    "%{org}/%{tagKey}" = "%{tagValue}"
-  }
-}
-`, context)
 }

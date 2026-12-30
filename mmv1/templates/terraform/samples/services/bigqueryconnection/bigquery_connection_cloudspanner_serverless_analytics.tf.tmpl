@@ -1,0 +1,11 @@
+resource "google_bigquery_connection" "{{$.PrimaryResourceId}}" {
+  connection_id = "{{index $.ResourceIdVars "connection_id"}}"
+  location      = "US"
+  friendly_name = "👋"
+  description   = "a riveting description"
+  cloud_spanner {
+    database                 = "projects/project/instances/instance/databases/database"
+    use_parallelism          = true
+    use_serverless_analytics = true
+  }
+}

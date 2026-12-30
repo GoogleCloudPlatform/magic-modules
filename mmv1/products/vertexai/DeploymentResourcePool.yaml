@@ -46,6 +46,32 @@ samples:
       - name: vertex_ai_deployment_resource_pool
         resource_id_vars:
           deployment_resource_pool_id: example-deployment-resource-pool
+  - name: vertex_ai_deployment_resource_pool_full
+    primary_resource_id: deployment_resource_pool
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@gcp-sa-aiplatform.iam.gserviceaccount.com"
+        role: "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+    steps:
+      - name: vertex_ai_deployment_resource_pool_full
+        resource_id_vars:
+          deployment_resource_pool_id: example-drp-full
+          service_account_id: drp-sa
+          kms_key_name: kms-name
+        test_vars_overrides:
+          kms_key_name: 'kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-re-key1").CryptoKey.Name'
+  - name: vertex_ai_deployment_resource_pool_reservation
+    primary_resource_id: deployment_resource_pool
+    steps:
+      - name: vertex_ai_deployment_resource_pool_reservation
+        resource_id_vars:
+          deployment_resource_pool_id: example-drp-res
+          reservation_name: vertex-drp-reservation
+  - name: vertex_ai_deployment_resource_pool_tpu
+    primary_resource_id: deployment_resource_pool
+    steps:
+      - name: vertex_ai_deployment_resource_pool_tpu
+        resource_id_vars:
+          deployment_resource_pool_id: example-drp-tpu
 parameters:
   - name: region
     type: String
@@ -79,6 +105,49 @@ properties:
           - name: acceleratorCount
             type: Integer
             description: The number of accelerators to attach to the machine.
+          - name: gpuPartitionSize
+            type: String
+            description: |-
+              The Nvidia GPU partition size.
+              When specified, the requested accelerators will be partitioned into smaller GPU partitions.
+              For example, if the request is for 8 units of NVIDIA A100 GPUs, and `gpu_partition_size="1g.10gb"`,
+              the service will create 8 * 7 = 56 partitioned MIG instances.
+              The partition size must be a value supported by the requested accelerator.
+              Refer to [Nvidia GPU Partitioning](https://cloud.google.com/kubernetes-engine/docs/how-to/gpus-multi#multi-instance_gpu_partitions)
+              for the available partition sizes.
+              If set, the `accelerator_count` should be set to 1.
+            immutable: true
+          - name: tpuTopology
+            type: String
+            description: |-
+              The topology of the TPUs. Corresponds to the TPU topologies available from GKE.
+              (Example: `tpu_topology: "2x2x1"`).
+            immutable: true
+          - name: reservationAffinity
+            type: NestedObject
+            description: Configuration controlling how this resource pool consumes reservation.
+            immutable: true
+            properties:
+              - name: reservationAffinityType
+                type: String
+                description: |-
+                  Specifies the reservation affinity type.
+                  Possible values: `NO_RESERVATION`, `ANY_RESERVATION`, `SPECIFIC_RESERVATION`.
+                  See the [ReservationAffinity API documentation](https://cloud.google.com/vertex-ai/docs/reference/rest/v1/MachineSpec#type) for more details.
+                required: true
+              - name: key
+                type: String
+                description: |-
+                  Corresponds to the label key of a reservation resource. To target a `SPECIFIC_RESERVATION`
+                  by name, use `compute.googleapis.com/reservation-name` as the key and specify the name
+                  of your reservation as its value.
+              - name: values
+                type: Array
+                description: |-
+                  Corresponds to the label values of a reservation resource. This must be the resource
+                  name of the reservation, reservation block, or reservation sub-block.
+                item_type:
+                  type: String
       - name: minReplicaCount
         type: Integer
         description: The minimum number of machine replicas this DeployedModel will be always deployed on. This value must be greater than or equal to 1. If traffic against the DeployedModel increases, it may dynamically be deployed onto more replicas, and as traffic decreases, some of these extra replicas may be freed.
@@ -88,6 +157,14 @@ properties:
         type: Integer
         description: The maximum number of replicas this DeployedModel may be deployed on when the traffic against it increases. If the requested value is too large, the deployment will error, but if deployment succeeds then the ability to scale the model to that many replicas is guaranteed (barring service outages). If traffic against the DeployedModel increases beyond what its replicas at maximum may handle, a portion of the traffic will be dropped. If this value is not provided, will use min_replica_count as the default value. The value of this field impacts the charge against Vertex CPU and GPU quotas. Specifically, you will be charged for max_replica_count * number of cores in the selected machine type) and (max_replica_count * number of GPUs per replica in the selected machine type).
         immutable: true
+      - name: requiredReplicaCount
+        type: Integer
+        description: |-
+          Number of required available replicas for the deployment to succeed. This field is only
+          needed when partial deployment/mutation is desired. If set, the deploy/mutate operation
+          will succeed once `available_replica_count` reaches `required_replica_count`, and the rest
+          of the replicas will be retried. If not set, the default `required_replica_count` will be
+          `min_replica_count`.
       - name: autoscalingMetricSpecs
         type: Array
         description: A list of the metric specifications that overrides a resource utilization metric.
@@ -103,7 +180,50 @@ properties:
             - name: target
               type: Integer
               description: The target resource utilization in percentage (1% - 100%) for the given metric; once the real usage deviates from the target by a certain percentage, the machine replicas change. The default value is 60 (representing 60%) if not provided.
+      - name: spot
+        type: Boolean
+        description: |-
+          If true, schedule the deployment workload on
+          [spot VMs](https://cloud.google.com/kubernetes-engine/docs/concepts/spot-vms).
+  - name: encryptionSpec
+    type: NestedObject
+    description: |-
+      Customer-managed encryption key spec for a DeploymentResourcePool. If set, this
+      DeploymentResourcePool will be secured by this key. Endpoints and the DeploymentResourcePool
+      they deploy in need to have the same EncryptionSpec.
+    properties:
+      - name: kmsKeyName
+        type: String
+        description: |-
+          Resource name of the Cloud KMS key used to protect the resource. The Cloud KMS key must be
+          in the same region as the resource. It must have the format
+          `projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}`.
+        required: true
+  - name: serviceAccount
+    type: String
+    description: |-
+      The service account that the DeploymentResourcePool's container(s) run as. Specify the email
+      address of the service account. If this service account is not specified, the container(s)
+      run as a service account that doesn't have access to the resource project.
+      Users deploying the Models to this DeploymentResourcePool must have the
+      `iam.serviceAccounts.actAs` permission on this service account.
+  - name: disableContainerLogging
+    type: Boolean
+    description: |-
+      If the DeploymentResourcePool is deployed with custom-trained Models or AutoML Tabular Models,
+      the container(s) of the DeploymentResourcePool will send `stderr` and `stdout` streams to
+      Cloud Logging by default. Please note that the logs incur cost, which are subject to
+      [Cloud Logging pricing](https://cloud.google.com/logging/pricing).
+      User can disable container logging by setting this flag to true.
   - name: createTime
     type: String
     description: A timestamp in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits.
+    output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: Reserved for future use.
+    output: true
+  - name: satisfiesPzi
+    type: Boolean
+    description: Reserved for future use.
     output: true

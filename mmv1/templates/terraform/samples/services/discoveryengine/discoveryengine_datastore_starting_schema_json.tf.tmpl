@@ -1,0 +1,22 @@
+data "google_project" "project" {}
+
+resource "google_discovery_engine_data_store" "{{$.PrimaryResourceId}}" {
+  location                     = "global"
+  data_store_id                = "{{index $.ResourceIdVars "data_store_id"}}"
+  display_name                 = "tf-test-starting-schema-json-datastore"
+  industry_vertical            = "GENERIC"
+  content_config               = "NO_CONTENT"
+  solution_types               = ["SOLUTION_TYPE_SEARCH"]
+  create_advanced_site_search  = false
+  skip_default_schema_creation = false
+
+  starting_schema {
+    name = "projects/${data.google_project.project.project_id}/locations/global/collections/default_collection/dataStores/{{index $.ResourceIdVars "data_store_id"}}/schemas/default_schema"
+    json_schema = jsonencode({
+      "$schema"             = "https://json-schema.org/draft/2020-12/schema"
+      datetime_detection    = true
+      type                  = "object"
+      geolocation_detection = true
+    })
+  }
+}

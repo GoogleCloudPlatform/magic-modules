@@ -46,6 +46,17 @@ samples:
         test_vars_overrides:
           display_name: '"tf-test-tenant"'
           name: '"oidc.oauth-idp-config-" + acctest.RandString(t, 10)'
+  - name: identity_platform_tenant_oauth_idp_config_update
+    primary_resource_id: tenant_oauth_idp_config
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: oidc.oauth-idp-config
+    test_vars_overrides:
+      # Preserve legacy naming to match recorded VCR cassette.
+      name: '"oidc.oauth-idp-config" + randomSuffix'
+    steps:
+      - name: identity_platform_tenant_oauth_idp_config_update_initial
+      - name: identity_platform_tenant_oauth_idp_config_update
 parameters:
 properties:
   - name: name

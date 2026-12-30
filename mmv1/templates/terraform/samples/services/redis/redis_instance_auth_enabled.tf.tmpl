@@ -1,0 +1,6 @@
+resource "google_redis_instance" "{{$.PrimaryResourceId}}" {
+  name           = "{{index $.ResourceIdVars "memory_cache"}}"
+  region         = "northamerica-south1"
+  memory_size_gb = 1
+  auth_enabled = false
+}

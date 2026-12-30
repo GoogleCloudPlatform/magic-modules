@@ -54,6 +54,16 @@ samples:
       - name: 'https_health_check_basic'
         resource_id_vars:
           https_health_check_name: 'authentication-health-check'
+  - name: 'https_health_check_update'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      health_check_name: 'https-health-check'
+    test_vars_overrides:
+      health_check_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'https_health_check_update_start'
+      - name: 'https_health_check_update'
 parameters:
 properties:
   - name: 'checkIntervalSec'

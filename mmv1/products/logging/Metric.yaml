@@ -76,6 +76,42 @@ samples:
       - name: logging_metric_disabled
         resource_id_vars:
           logging_metric_name: my-(custom)/metric
+  - name: logging_metric_update
+    primary_resource_id: logging_metric
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/logging/logging_metric_update.tf.tmpl
+    resource_id_vars:
+      logging_metric_name: my-custom-metric
+    test_vars_overrides:
+      logging_metric_name: '"my-custom-metric-" + randomSuffix'
+    steps:
+      - name: logging_metric_update_initial
+        vars:
+          filter: resource.type=gae_app AND severity>=ERROR
+      - name: logging_metric_update
+        vars:
+          filter: resource.type=gae_app AND severity=ERROR
+  - name: logging_metric_explicit_bucket
+    primary_resource_id: logging_metric
+    exclude_basic_doc: true
+    resource_id_vars:
+      logging_metric_name: my-custom-metric
+    test_vars_overrides:
+      logging_metric_name: '"my-custom-metric-" + randomSuffix'
+  - name: logging_metric_logging_bucket_update
+    primary_resource_id: logging_metric
+    exclude_basic_doc: true
+    resource_id_vars:
+      logging_metric_name: my-custom-metric
+    test_vars_overrides:
+      logging_metric_name: '"my-custom-metric-" + randomSuffix'
+    steps:
+      - name: logging_metric_logging_bucket_update_base
+      - name: logging_metric_logging_bucket_update
+        test_env_vars:
+          project: PROJECT_NAME
+      - name: logging_metric_logging_bucket_update_base_restore
+        config_path: templates/terraform/samples/services/logging/logging_metric_logging_bucket_update_base.tf.tmpl
 parameters:
 properties:
   - name: name

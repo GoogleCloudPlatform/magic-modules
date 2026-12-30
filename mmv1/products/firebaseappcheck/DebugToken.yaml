@@ -57,6 +57,29 @@ samples:
           # Need the time_sleep resource
           # for backward compatible
           display_name: '"Debug Token" + randomSuffix'
+  - name: firebase_app_check_debug_token_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    min_version: beta
+    external_providers: [random, time]
+    config_path: templates/terraform/samples/services/firebaseappcheck/firebase_app_check_debug_token_basic.tf.tmpl
+    resource_id_vars:
+      token: 00000000-AAAA-BBBB-CCCC-000000000000
+    test_env_vars:
+      project_id: PROJECT_NAME
+    test_vars_overrides:
+      token: '"5E728315-E121-467F-BCA1-1FE71130BB98"'
+    steps:
+      - name: firebase_app_check_debug_token_update_1
+        resource_id_vars:
+          display_name: Debug Token 1
+        test_vars_overrides:
+          display_name: '"Debug Token 1"'
+      - name: firebase_app_check_debug_token_update_2
+        resource_id_vars:
+          display_name: Debug Token 2
+        test_vars_overrides:
+          display_name: '"Debug Token 2"'
 parameters:
   - name: app_id
     type: String

@@ -1,0 +1,28 @@
+resource "google_cloud_tasks_queue" "{{$.PrimaryResourceId}}" {
+  name          = "{{index $.ResourceIdVars "name"}}"
+  location      = "us-central1"
+  desired_state = "PAUSED"
+
+  app_engine_routing_override {
+    service  = "main"
+    version  = "2.0"
+    instance = "beta"
+  }
+
+  rate_limits {
+    max_concurrent_dispatches = 4
+    max_dispatches_per_second = 3
+  }
+
+  retry_config {
+    max_attempts       = 6
+    max_retry_duration = "5s"
+    max_backoff        = "4s"
+    min_backoff        = "3s"
+    max_doublings      = 2
+  }
+
+  stackdriver_logging_config {
+    sampling_ratio = 0.1
+  }
+}

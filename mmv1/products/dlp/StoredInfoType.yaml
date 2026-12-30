@@ -47,6 +47,32 @@ custom_code:
   decoder: templates/terraform/decoders/dlp_stored_info_type.go.tmpl
   constants: templates/terraform/constants/dlp_stored_info_type.go.tmpl
   custom_import: templates/terraform/custom_import/dlp_import.go.tmpl
+# The custom decoder unwraps GET responses from currentVersion.config into top-level schema fields.
+extra_metadata_fields:
+  - api_field: 'currentVersion.config.description'
+    field: 'description'
+  - api_field: 'currentVersion.config.dictionary.cloudStoragePath.path'
+    field: 'dictionary.cloud_storage_path.path'
+  - api_field: 'currentVersion.config.dictionary.wordList.words'
+    field: 'dictionary.word_list.words'
+  - api_field: 'currentVersion.config.displayName'
+    field: 'display_name'
+  - api_field: 'currentVersion.config.largeCustomDictionary.bigQueryField.field.name'
+    field: 'large_custom_dictionary.big_query_field.field.name'
+  - api_field: 'currentVersion.config.largeCustomDictionary.bigQueryField.table.datasetId'
+    field: 'large_custom_dictionary.big_query_field.table.dataset_id'
+  - api_field: 'currentVersion.config.largeCustomDictionary.bigQueryField.table.projectId'
+    field: 'large_custom_dictionary.big_query_field.table.project_id'
+  - api_field: 'currentVersion.config.largeCustomDictionary.bigQueryField.table.tableId'
+    field: 'large_custom_dictionary.big_query_field.table.table_id'
+  - api_field: 'currentVersion.config.largeCustomDictionary.cloudStorageFileSet.url'
+    field: 'large_custom_dictionary.cloud_storage_file_set.url'
+  - api_field: 'currentVersion.config.largeCustomDictionary.outputPath.path'
+    field: 'large_custom_dictionary.output_path.path'
+  - api_field: 'currentVersion.config.regex.groupIndexes'
+    field: 'regex.group_indexes'
+  - api_field: 'currentVersion.config.regex.pattern'
+    field: 'regex.pattern'
 samples:
   - name: dlp_stored_info_type_basic
     primary_resource_id: basic

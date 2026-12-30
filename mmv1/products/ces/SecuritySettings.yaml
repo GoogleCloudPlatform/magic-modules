@@ -39,6 +39,22 @@ samples:
     exclude_test: true
     steps:
       - name: 'ces_security_settings_basic'
+  - name: ces_security_settings_update
+    primary_resource_id: security_settings
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      project: "project-"
+    test_env_vars:
+      billing_account: BILLING_ACCT
+      org_id: ORG_ID
+    # The API returns the resource name rather than an explicit project field on read.
+    ignore_read_extra:
+      - project
+    steps:
+      - name: ces_security_settings_update_basic
+      - name: ces_security_settings_update
 parameters:
   - name: 'location'
     type: String

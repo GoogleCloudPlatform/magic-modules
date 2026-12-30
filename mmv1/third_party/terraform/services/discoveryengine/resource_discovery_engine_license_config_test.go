@@ -4,12 +4,12 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/discoveryengine"
 )
 
 func TestAccDiscoveryEngineLicenseConfig_discoveryengineLicenseconfigBasicExample_update(t *testing.T) {
-	t.Skip("License Config creation has been deprecated at the project level for Gemini Enterprise")
 	t.Parallel()
 
 	context := map[string]interface{}{
@@ -22,6 +22,9 @@ func TestAccDiscoveryEngineLicenseConfig_discoveryengineLicenseconfigBasicExampl
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDiscoveryEngineLicenseConfig_discoveryengineLicenseconfigBasicExample_basic(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_discovery_engine_license_config.basic", "state", "ACTIVE"),
+				),
 			},
 			{
 				ResourceName:            "google_discovery_engine_license_config.basic",
@@ -31,8 +34,14 @@ func TestAccDiscoveryEngineLicenseConfig_discoveryengineLicenseconfigBasicExampl
 			},
 			{
 				Config: testAccDiscoveryEngineLicenseConfig_discoveryengineLicenseconfigBasicExample_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_discovery_engine_license_config.basic", plancheck.ResourceActionUpdate),
+					},
+				},
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_discovery_engine_license_config.basic", "last_user_update_time", "2026-08-19T20:00:00Z"),
+					resource.TestCheckResourceAttr("google_discovery_engine_license_config.basic", "state", "ACTIVE"),
 				),
 			},
 			{
@@ -51,7 +60,7 @@ resource "google_discovery_engine_license_config" "basic" {
   location = "global"
   license_config_id = "tf-test-license-config-id%{random_suffix}"
   license_count = 50
-  subscription_tier = "SUBSCRIPTION_TIER_SEARCH_AND_ASSISTANT"
+  subscription_tier = "SUBSCRIPTION_TIER_NOTEBOOK_LM"
   start_date {
     year = 2099
     month = 1
@@ -73,7 +82,7 @@ resource "google_discovery_engine_license_config" "basic" {
   location = "global"
   license_config_id = "tf-test-license-config-id%{random_suffix}"
   license_count = 51
-  subscription_tier = "SUBSCRIPTION_TIER_SEARCH_AND_ASSISTANT"
+  subscription_tier = "SUBSCRIPTION_TIER_NOTEBOOK_LM"
   start_date {
     year = 2099
     month = 1

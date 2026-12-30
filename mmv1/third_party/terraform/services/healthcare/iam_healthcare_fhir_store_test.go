@@ -364,6 +364,9 @@ resource "google_healthcare_fhir_store_iam_policy" "foo" {
 
 data "google_healthcare_fhir_store_iam_policy" "foo" {
   fhir_store_id = google_healthcare_fhir_store.fhir_store.id
+  depends_on = [
+    google_healthcare_fhir_store_iam_policy.foo
+  ]
 }
 
 `, account, datasetName, fhirStoreName, roleId)

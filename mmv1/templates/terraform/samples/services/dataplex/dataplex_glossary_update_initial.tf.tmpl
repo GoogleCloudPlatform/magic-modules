@@ -1,0 +1,5 @@
+resource "google_dataplex_glossary" "{{$.PrimaryResourceId}}" {
+  provider    = google-beta
+  glossary_id = "{{index $.ResourceIdVars "glossary_id"}}"
+  location    = "us-central1"
+}

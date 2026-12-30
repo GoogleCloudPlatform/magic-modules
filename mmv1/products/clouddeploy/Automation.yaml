@@ -61,6 +61,18 @@ samples:
           delivery_pipeline: cd-pipeline
         test_env_vars:
           service_account: SERVICE_ACCT
+  - name: clouddeploy_automation_update
+    primary_resource_id: automation
+    exclude_basic_doc: true
+    resource_id_vars:
+      automation_name: cd-automation
+      pipeline_name: cd-pipeline
+    test_env_vars:
+      service_account: SERVICE_ACCT
+    steps:
+      - name: clouddeploy_automation_update_initial
+      - name: clouddeploy_automation_update
+      - name: clouddeploy_automation_update_initial
 parameters:
   - name: location
     type: String

@@ -72,6 +72,59 @@ samples:
     exclude_test: true
     steps:
       - name: org_policy_policy_parameters_enforce
+  - name: org_policy_policy_enforce_test
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      project_id: id
+    test_env_vars:
+      org_id: ORG_ID
+    ignore_read_extra:
+      # API normalizes CEL condition expressions on read.
+      - spec.0.rules.0.condition.0.expression
+  - name: org_policy_policy_folder_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      folder_name: folder
+    test_env_vars:
+      org_id: ORG_ID
+    ignore_read_extra:
+      # API normalizes CEL condition expressions on read.
+      - spec.0.rules.0.condition.0.expression
+    steps:
+      - name: org_policy_policy_folder_update_initial
+      - name: org_policy_policy_folder_update
+  - name: org_policy_policy_organization_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      constraint_name: custom.disableGkeAutoUpgrade
+    test_vars_overrides:
+      constraint_name: '"custom.tfTestdisableGkeAutoUpgrade" + randomSuffix'
+    test_env_vars:
+      org_id: ORG_TARGET
+    ignore_read_extra:
+      # API normalizes CEL condition expressions on read.
+      - spec.0.rules.0.condition.0.expression
+    steps:
+      - name: org_policy_policy_organization_update_initial
+      - name: org_policy_policy_organization_update
+      - name: org_policy_policy_organization_update_dry_run
+  - name: org_policy_policy_project_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      project_id: id
+    test_env_vars:
+      org_id: ORG_ID
+    ignore_read_extra:
+      # API normalizes CEL condition expressions on read.
+      - spec.0.rules.0.condition.0.expression
+    steps:
+      - name: org_policy_policy_project_update_initial
+      - name: org_policy_policy_project_update_0
+      - name: org_policy_policy_project_update_1
 parameters:
   - name: parent
     type: String

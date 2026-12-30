@@ -114,6 +114,65 @@ samples:
           subnet_name: 'my-subnetwork'
           hub_name: 'my-hub'
           spoke_name: 'my-spoke'
+  - name: 'router_nat_auto_network_tier'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      router_name: 'router-private-nat-'
+    ignore_read_extra:
+      # API omits or defaults auto_network_tier on read when using default project tier or manual/auto allocation.
+      - 'auto_network_tier'
+  - name: 'router_nat_manual_ip_and_subnet'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      router_name: 'router-nat-'
+    ignore_read_extra:
+      # API populates default auto_network_tier on read even with MANUAL_ONLY allocation.
+      - 'auto_network_tier'
+  - name: 'router_nat_nat64_configuration'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      policy_name: 'example-policy'
+      network_name: 'network'
+      subnetwork_name: 'subnetwork-'
+      subnetwork2_name: 'subnetwork-2-'
+      router_name: 'router'
+      nat_name: 'router-nat'
+    steps:
+      - name: 'router_nat_nat64_configuration_start'
+      - name: 'router_nat_nat64_configuration'
+  - name: 'router_nat_port_allocation_methods'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      router_name: 'router-nat-'
+    ignore_read_extra:
+      # API populates default auto_network_tier on read even with MANUAL_ONLY allocation.
+      - 'auto_network_tier'
+    steps:
+      - name: 'router_nat_port_allocation_methods'
+        vars:
+          enable_eim: 'false'
+          enable_dpa: 'true'
+      - name: 'router_nat_port_allocation_methods'
+        vars:
+          enable_eim: 'true'
+          enable_dpa: 'false'
+      - name: 'router_nat_port_allocation_methods'
+        vars:
+          enable_eim: 'false'
+          enable_dpa: 'false'
+      - name: 'router_nat_port_allocation_methods'
+        vars:
+          enable_eim: 'true'
+          enable_dpa: 'false'
+      - name: 'router_nat_port_allocation_methods'
+        vars:
+          enable_eim: 'false'
+          enable_dpa: 'true'
+      - name: 'router_nat_port_allocation_methods_params'
 parameters:
   - name: 'router'
     type: ResourceRef
@@ -352,6 +411,13 @@ properties:
       Defaults to 120s if not set.
     custom_flatten: 'templates/terraform/custom_flatten/default_if_empty.tmpl'
     default_value: 120
+  - name: 'effectiveTcpTimeWaitTimeoutSec'
+    type: Integer
+    description: |
+      Effective timeout (in seconds) for TCP connections that are in TIME_WAIT state.
+      This value is equal to `tcp_time_wait_timeout_sec`.
+      If `tcp_time_wait_timeout_sec` isn't set, the effective timeout is 30s or 120s.
+    output: true
   - name: 'logConfig'
     type: NestedObject
     description: |

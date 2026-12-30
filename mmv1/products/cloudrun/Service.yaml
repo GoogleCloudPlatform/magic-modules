@@ -161,6 +161,14 @@ samples:
       - name: 'cloud_run_service_iap'
         resource_id_vars:
           cloud_run_service_name: 'cloudrun-srv'
+  - name: 'cloud_run_service_iap_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-srv'
+    steps:
+      - name: 'cloud_run_service_iap'
+      - name: 'cloud_run_service_iap_update'
   - name: 'cloud_run_service_sandbox'
     primary_resource_id: 'default'
     resource_id_vars:

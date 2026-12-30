@@ -1,0 +1,13 @@
+resource "google_spanner_instance_config" "{{$.PrimaryResourceId}}" {
+  name         = "{{index $.ResourceIdVars "instance_config_name"}}"
+  display_name = "{{index $.Vars "display_name"}}"
+  base_config  = "nam11"
+  replicas {
+    location = "us-west1"
+    type     = "READ_ONLY"
+  }
+  labels = {
+    "key1" = "value1"
+    "key2" = "value2"
+  }
+}

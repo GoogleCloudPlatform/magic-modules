@@ -1,0 +1,8 @@
+resource "google_cloud_tasks_queue" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "name"}}"
+  location = "us-central1"
+
+  retry_config {
+    max_attempts = 5
+  }
+}

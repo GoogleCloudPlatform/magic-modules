@@ -1,0 +1,69 @@
+resource "google_bigquery_dataset" "bq_dataset" {
+  dataset_id = "{{index $.ResourceIdVars "dataset_id"}}"
+  project    = "{{index $.TestEnvVars "project_number"}}"
+  location   = "us-central1"
+}
+
+resource "google_bigquery_table" "tf_test_table1" {
+  deletion_protection = false
+  dataset_id = google_bigquery_dataset.bq_dataset.dataset_id
+  table_id   = "{{index $.ResourceIdVars "table1_id"}}"
+  project    = "{{index $.TestEnvVars "project_number"}}"
+  schema     = <<EOF
+[
+  {
+    "name": "col1",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Column 1"
+  }
+]
+EOF
+}
+
+resource "google_bigquery_table" "tf_test_table2" {
+  deletion_protection = false
+  dataset_id = google_bigquery_dataset.bq_dataset.dataset_id
+  table_id   = "{{index $.ResourceIdVars "table2_id"}}"
+  project    = "{{index $.TestEnvVars "project_number"}}"
+  schema     = <<EOF
+[
+  {
+    "name": "colA",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Column A"
+  }
+]
+EOF
+}
+
+resource "google_dataplex_entry_link" "{{$.PrimaryResourceId}}" {
+  project = "{{index $.TestEnvVars "project_number"}}"
+  location = "us-central1"
+  entry_group_id = "@bigquery"
+  entry_link_id = "{{index $.ResourceIdVars "entry_link_id"}}"
+  entry_link_type = "projects/655216118709/locations/global/entryLinkTypes/schema-join"
+  entry_references {
+    name = "projects/{{index $.TestEnvVars "project_number"}}/locations/us-central1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/{{index $.TestEnvVars "project_id"}}/datasets/${google_bigquery_dataset.bq_dataset.dataset_id}/tables/${google_bigquery_table.tf_test_table1.table_id}"
+    type = ""
+  }
+  entry_references {
+    name = "projects/{{index $.TestEnvVars "project_number"}}/locations/us-central1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/{{index $.TestEnvVars "project_id"}}/datasets/${google_bigquery_dataset.bq_dataset.dataset_id}/tables/${google_bigquery_table.tf_test_table2.table_id}"
+    type = ""
+  }
+  aspects {
+    aspect_key = "655216118709.global.schema-join"
+	aspect {
+		data = jsonencode({
+			joins       = []
+			userManaged = true
+		})
+		aspect_source {
+			create_time  = "2024-01-01T00:00:00Z"
+			update_time  = "2024-01-01T00:00:00Z"
+			data_version = "1.0.0"
+		}
+	}
+  }
+}

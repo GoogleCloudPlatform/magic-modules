@@ -1,0 +1,22 @@
+resource "google_certificate_manager_trust_config" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "trust_config"}}"
+  description = "sample description for the trust config 2"
+  location    = "global"
+
+  trust_stores {
+    trust_anchors { 
+      pem_certificate = file("../../test-fixtures/cert2.pem")
+    }
+    intermediate_cas { 
+      pem_certificate = file("../../test-fixtures/cert2.pem")
+    }
+  }
+
+  allowlisted_certificates  {
+    pem_certificate = file("../../test-fixtures/cert.pem") 
+  }
+
+  labels = {
+    "bar" = "foo"
+  }
+}

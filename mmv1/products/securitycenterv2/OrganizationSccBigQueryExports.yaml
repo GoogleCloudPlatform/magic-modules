@@ -123,6 +123,13 @@ properties:
     description: |
       The service account that needs permission to create table and upload data to the BigQuery dataset.
     output: true
+  - name: cryptoKeyName
+    type: String
+    description: |
+      The resource name of the Cloud KMS `CryptoKey` used to protect this
+      configuration's data, if configured during Security Command Center
+      activation.
+    output: true
   - name: filter
     type: String
     description: |

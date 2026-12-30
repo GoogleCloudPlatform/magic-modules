@@ -1,0 +1,27 @@
+data "google_project" "project" {
+}
+
+resource "google_dataplex_lake" "example" {
+  name     = "{{index $.ResourceIdVars "lake_name"}}"
+  location = "us-central1"
+  project  = "{{index $.TestEnvVars "project_name"}}"
+}
+
+resource "google_dataplex_task" "{{$.PrimaryResourceId}}" {
+  task_id  = "{{index $.ResourceIdVars "task_id"}}"
+  location = "us-central1"
+  lake     = google_dataplex_lake.example.name
+  trigger_spec {
+    type = "ON_DEMAND"
+  }
+
+  execution_spec {
+    service_account = "${data.google_project.project.number}-compute@developer.gserviceaccount.com"
+  }
+
+  spark {
+    python_script_file = "{{index $.Vars "python_script_file"}}"
+  }
+
+  project = "{{index $.TestEnvVars "project_name"}}"
+}

@@ -64,31 +64,6 @@ func TestRemovesList(t *testing.T) {
 	}
 }
 
-// Test the shouldRetry function
-func TestShouldRetry(t *testing.T) {
-	config := defaultRetryConfig()
-
-	tests := []struct {
-		name       string
-		statusCode int
-		want       bool
-	}{
-		{"Should retry on 500", 500, true},
-		{"Should retry on 503", 503, true},
-		{"Should not retry on 200", 200, false},
-		{"Should not retry on 400", 400, false},
-		{"Should not retry on 404", 404, false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := shouldRetry(tt.statusCode, config); got != tt.want {
-				t.Errorf("shouldRetry() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 // Test the calculateBackoff function
 func TestCalculateBackoff(t *testing.T) {
 	config := retryConfig{

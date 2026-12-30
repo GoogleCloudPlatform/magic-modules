@@ -74,6 +74,13 @@ samples:
       - name: deployment_manager_deployment_imports
         resource_id_vars:
           deployment_name: my-deployment
+  - name: deployment_manager_deployment_create_delete_policy
+    primary_resource_id: deployment
+    exclude_basic_doc: true
+    resource_id_vars:
+      deployment_name: my-deployment
+    test_vars_overrides:
+      deployment_name: '"tf-dm-" + randomSuffix'
 parameters:
   # These properties are query parameters given on create/update/delete.
   # They should be tracked and updatable.

@@ -1,0 +1,10 @@
+resource "google_bigquery_reservation" "{{$.PrimaryResourceId}}" {
+  name              = "{{index $.ResourceIdVars "name"}}"
+  location          = "us-west2"
+  slot_capacity     = 0
+  edition           = "ENTERPRISE_PLUS"
+  ignore_idle_slots = {{index $.Vars "ignore_idle_slots"}}
+  concurrency       = 0
+  max_slots         = {{index $.Vars "max_slots"}}
+  scaling_mode      = "{{index $.Vars "scaling_mode"}}"
+}

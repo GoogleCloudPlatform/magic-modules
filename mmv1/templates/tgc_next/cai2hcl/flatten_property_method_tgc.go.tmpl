@@ -36,7 +36,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
         {{- customTemplate $ $.CustomFlatten false }}
     {{ else }}
 func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
-  {{- if $.IsA "NestedObject" }}
+  {{- if or ($.IsA "NestedObject") ($.IsA "EmptyObject") }}
     {{- if and $.HasRequiredProperty $.FlattenObject }}
       {{- if $.UserProperties }}
   original := make(map[string]interface{}, 0)
@@ -123,19 +123,6 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
     })
   }
   return transformed
-    {{- else if or ($.IsA "KeyValueLabels") (or ($.IsA "KeyValueAnnotations") ($.IsA "KeyValueTerraformLabels")) }}
-  if v == nil {
-    return v
-  }
-
-  transformed := make(map[string]interface{})
-  if l, ok := d.GetOkExists("{{ join $.Lineage ".0." }}"); ok {
-    for k := range l.(map[string]interface{}) {
-      transformed[k] = v.(map[string]interface{})[k]
-    }
-  }
-
-  return transformed
   {{- else if $.IsA "Integer" }}
 	// Handles the string fixed64 format
 	if strVal, ok := v.(string); ok {
@@ -204,7 +191,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
   }
     {{- if $.SetHashFunc }}
   return schema.NewSet({{- $.SetHashFunc }}, v.([]interface{}))
-    {{- else if or ($.ItemType.IsA "String") ($.ItemType.IsA "Enum") }}
+    {{- else if or ($.ItemType.IsA "String") ($.ItemType.IsA "Enum") ($.ItemType.IsA "Duration") }}
   return schema.NewSet(schema.HashString, v.([]interface{}))
     {{- end }}
   {{- else if and ($.IsA "Boolean") ($.Required) }}
@@ -212,7 +199,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
 		return false
 	}
 	return v
-  {{- else if and ($.IsA "String") ($.Required) }}
+  {{- else if and (or ($.IsA "String") ($.IsA "Duration")) ($.Required) }}
 	if v == nil {
 		return "unknown"
 	}
@@ -221,7 +208,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
 		return "unknown"
 	}
 	return v
-  {{- else if and ($.IsA "String") (not $.Required) (not $.DefaultFromApi) (eq $.DefaultValue nil) (not $.SendEmptyValue) }}
+  {{- else if and (or ($.IsA "String") ($.IsA "Duration")) (not $.Required) (not $.DefaultFromApi) (eq $.DefaultValue nil) (not $.SendEmptyValue) }}
 	if v == nil {
 		return nil
 	}

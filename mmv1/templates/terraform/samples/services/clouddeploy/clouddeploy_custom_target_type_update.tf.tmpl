@@ -1,0 +1,32 @@
+resource "google_clouddeploy_custom_target_type" "{{$.PrimaryResourceId}}" {
+  location    = "us-central1"
+  name        = "{{index $.ResourceIdVars "custom_target_type_name"}}"
+  description = "My custom target type"
+  custom_actions {
+    render_action = "renderAction"
+    deploy_action = "deployAction"
+    include_skaffold_modules {
+      configs = ["my-config"]
+      google_cloud_storage {
+        source = "gs://example-bucket/dir/configs/*"
+        path   = "skaffold.yaml"
+      }
+    }
+    include_skaffold_modules {
+      configs = ["my-config2"]
+      git {
+        repo = "http://github.com/example/example-repo.git"
+        path = "configs/skaffold.yaml"
+        ref  = "main"
+      }
+    }
+    include_skaffold_modules {
+      configs = ["my-config3"]
+      google_cloud_build_repo {
+        repository = "projects/example/locations/us-central1/connections/git/repositories/example-repo"
+        path       = "configs/skaffold.yaml"
+        ref        = "main"
+      }
+    }
+  }
+}

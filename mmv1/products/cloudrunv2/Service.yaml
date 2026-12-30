@@ -324,6 +324,170 @@ samples:
           cloud_run_service_name: 'cloudrun-service'
         ignore_read_extra:
           - 'deletion_protection'
+  - name: 'cloudrunv2_service_full_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-service'
+      service_account_id: 'my-account'
+      connector_name: 'run-vpc'
+      subnetwork_name: 'run-subnetwork'
+      network_name: 'run-network'
+    steps:
+      - name: 'cloudrunv2_service_full'
+      - name: 'cloudrunv2_service_full_update'
+        ignore_read_extra:
+          # deletion_protection is a client-side virtual field that is not returned by the API.
+          - 'deletion_protection'
+  - name: 'cloudrunv2_service_tcp_probes_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-service'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API.
+      - 'deletion_protection'
+    steps:
+      - name: 'cloudrunv2_service_tcp_probes_empty'
+      - name: 'cloudrunv2_service_tcp_probes_update'
+  - name: 'cloudrunv2_service_http_probes_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-service'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API.
+      - 'deletion_protection'
+    steps:
+      - name: 'cloudrunv2_service_http_probes_empty'
+      - name: 'cloudrunv2_service_http_probes_update'
+  - name: 'cloudrunv2_service_direct_vpc_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-service'
+    test_env_vars:
+      project: 'PROJECT_NAME'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API.
+      - 'deletion_protection'
+    steps:
+      - name: 'cloudrunv2_service_direct_vpc_default_network'
+      - name: 'cloudrunv2_service_direct_vpc_bin_auth_policy'
+  - name: 'cloudrunv2_service_custom_audience_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-service'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API.
+      - 'deletion_protection'
+      # The API reports the launch stage of the features in use on read, which can differ from the input.
+      - 'launch_stage'
+    steps:
+      - name: 'cloudrunv2_service_custom_audience'
+        vars:
+          custom_audience: 'test'
+      - name: 'cloudrunv2_service_custom_audience'
+        vars:
+          custom_audience: 'test_update'
+      - name: 'cloudrunv2_service_custom_audience_unset'
+  - name: 'cloudrunv2_service_default_uri_disabled'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-service'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API.
+      - 'deletion_protection'
+    steps:
+      - name: 'cloudrunv2_service_default_uri_disabled'
+      - name: 'cloudrunv2_service_no_min_instances'
+  - name: 'cloudrunv2_service_resources_requirements'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-service'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API.
+      - 'deletion_protection'
+      # The API reports the launch stage of the features in use on read, which can differ from the input.
+      - 'launch_stage'
+    steps:
+      - name: 'cloudrunv2_service_without_gpu'
+      - name: 'cloudrunv2_service_with_gpu'
+      - name: 'cloudrunv2_service_without_gpu'
+  - name: 'cloudrunv2_service_manual_scaling'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-manual-scaling-service'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API.
+      - 'deletion_protection'
+      # The API reports the launch stage of the features in use on read, which can differ from the input.
+      - 'launch_stage'
+    steps:
+      - name: 'cloudrunv2_service_manual_scaling'
+        vars:
+          manual_instance_count: 2
+      - name: 'cloudrunv2_service_manual_scaling'
+        vars:
+          manual_instance_count: 10
+  - name: 'cloudrunv2_service_readiness_probe_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-service'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API.
+      - 'deletion_protection'
+      # The API reports the launch stage of the features in use on read, which can differ from the input.
+      - 'launch_stage'
+    steps:
+      - name: 'cloudrunv2_service_readiness_probe_http_empty'
+      - name: 'cloudrunv2_service_readiness_probe_http'
+      - name: 'cloudrunv2_service_readiness_probe_grpc'
+  - name: 'cloudrunv2_service_iap_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-iap-service'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API.
+      - 'deletion_protection'
+    steps:
+      - name: 'cloudrunv2_service_iap_enabled'
+        config_path: 'templates/terraform/samples/services/cloudrunv2/cloudrunv2_service_iap.tf.tmpl'
+      - name: 'cloudrunv2_service_iap_update'
+  - name: 'cloudrunv2_service_ssh_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-ssh-service'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API.
+      - 'deletion_protection'
+    steps:
+      - name: 'cloudrunv2_service_ssh'
+        vars:
+          ssh_enabled: true
+      - name: 'cloudrunv2_service_ssh'
+        vars:
+          ssh_enabled: false
+  - name: 'cloudrunv2_service_zip_deploy_update'
+    primary_resource_id: 'default'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-zip-service'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API.
+      - 'deletion_protection'
+    steps:
+      - name: 'cloudrunv2_service_zip_deploy_initial'
+        config_path: 'templates/terraform/samples/services/cloudrunv2/cloudrunv2_service_zip_deploy.tf.tmpl'
+      - name: 'cloudrunv2_service_zip_deploy_update'
 virtual_fields:
   - name: 'deletion_protection'
     description: |

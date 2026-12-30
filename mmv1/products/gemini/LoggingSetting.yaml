@@ -39,6 +39,14 @@ samples:
       - name: gemini_logging_setting_basic
         resource_id_vars:
           logging_setting_id: ls1-tf
+  - name: gemini_logging_setting_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      setting_id: ls-
+    steps:
+      - name: gemini_logging_setting_update_basic
+      - name: gemini_logging_setting_update
 parameters:
   - name: location
     type: String

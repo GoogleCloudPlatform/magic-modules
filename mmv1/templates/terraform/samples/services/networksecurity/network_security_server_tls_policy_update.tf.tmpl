@@ -1,0 +1,13 @@
+resource "google_network_security_server_tls_policy" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "name"}}"
+  labels = {
+    foo = "bar"
+  }
+  description = "{{index $.Vars "description"}}"
+  allow_open  = "false"
+  server_certificate {
+    certificate_provider_instance {
+      plugin_instance = "google_cloud_private_spiffe"
+    }
+  }
+}

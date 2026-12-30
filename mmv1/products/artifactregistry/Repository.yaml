@@ -335,6 +335,18 @@ samples:
         test_vars_overrides:
           # for backward compatible
           desc: '"example docker repository with vulnerability scanning " + randomSuffix'
+  - name: artifact_registry_repository_remote_with_auth_update
+    primary_resource_id: my-repo
+    exclude_basic_doc: true
+    resource_id_vars:
+      repository_id: my-repository-
+      secret_id: example-secret-
+    ignore_read_extra:
+      # INPUT_ONLY field not returned by the Artifact Registry API on read.
+      - remote_repository_config.0.disable_upstream_validation
+    steps:
+      - name: artifact_registry_repository_remote_with_auth_basic
+      - name: artifact_registry_repository_remote_with_auth_update
 parameters:
   - name: repository_id
     type: String
@@ -458,14 +470,14 @@ properties:
           - RELEASE
           - SNAPSHOT
   - name: mode
-    type: Enum
-    description: The mode configures the repository to serve artifacts from different sources.
+    type: String
+    description: |-
+      The mode configures the repository to serve artifacts from different sources.
+      Default value is `STANDARD_REPOSITORY`.
+      Possible values include `STANDARD_REPOSITORY`, `VIRTUAL_REPOSITORY`, `REMOTE_REPOSITORY`, and `ASSURED_OSS_REPOSITORY` (`AOSS_REPOSITORY`).
+      See the [Artifact Registry REST API documentation](https://cloud.google.com/artifact-registry/docs/reference/rest/v1/projects.locations.repositories#Mode) for all supported values.
     immutable: true
     default_value: STANDARD_REPOSITORY
-    enum_values:
-      - STANDARD_REPOSITORY
-      - VIRTUAL_REPOSITORY
-      - REMOTE_REPOSITORY
   - name: virtualRepositoryConfig
     type: NestedObject
     description: Configuration specific for a Virtual Repository.
@@ -855,13 +867,10 @@ properties:
         custom_flatten: templates/terraform/custom_flatten/artifactregistry_rr_disable_upstream_validation.go.tmpl
         is_missing_in_cai: true
       - name: noCache
-        type: NestedObject
+        type: EmptyObject
         description: |-
           The repository will act as a non-caching proxy (connector mode).
         immutable: true
-        allow_empty_object: true
-        send_empty_value: true
-        properties: [] # Meant to be an empty object with no properties.
   - name: cleanupPolicyDryRun
     type: Boolean
     description: |-
@@ -896,7 +905,6 @@ properties:
       If this is true, an unspecified repo type will be treated as error rather
       than defaulting to standard.
     # Request-time validation flag; not persisted by the API or returned on GET.
-    is_missing_in_cai: true
     ignore_read: true
   - name: platformLogsConfig
     type: NestedObject

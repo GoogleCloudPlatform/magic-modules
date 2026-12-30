@@ -1,0 +1,14 @@
+resource "google_compute_region_backend_service" "{{$.PrimaryResourceId}}" {
+  name                  = "{{index $.ResourceIdVars "service_name"}}"
+  health_checks         = [google_compute_health_check.health_check.self_link]
+  protocol              = "UNSPECIFIED"
+  load_balancing_scheme = "INTERNAL"
+  region                = "us-central1"
+}
+
+resource "google_compute_health_check" "health_check" {
+  name = "{{index $.ResourceIdVars "check_name"}}"
+  http_health_check {
+    port = 80
+  }
+}

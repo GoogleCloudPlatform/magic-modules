@@ -1,0 +1,13 @@
+resource "google_parameter_manager_regional_parameter" "{{$.PrimaryResourceId}}" {
+  parameter_id = "{{index $.ResourceIdVars "parameter_id"}}"
+  location     = "us-central1"
+  format       = "JSON"
+
+  labels = {
+    environment = "test"
+  }
+
+  tags = {
+    "{{index $.TestEnvVars "org"}}/{{index $.ResourceIdVars "tagKey"}}" = "{{index $.ResourceIdVars "tagValue"}}"
+  }
+}

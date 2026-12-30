@@ -1,0 +1,8 @@
+resource "google_data_fusion_instance" "{{$.PrimaryResourceId}}" {
+  name   = "{{index $.ResourceIdVars "instance_name"}}"
+  region = "us-central1"
+  type   = "BASIC"
+  tags = {
+    "{{index $.TestEnvVars "org"}}/{{index $.ResourceIdVars "tag_key"}}" = "{{index $.ResourceIdVars "tag_value"}}"
+  }
+}

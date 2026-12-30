@@ -6,7 +6,8 @@ resource "google_folder" "folder" {
 
 resource "google_compute_firewall_policy" "policy" {
   parent      = "organizations/{{index $.TestEnvVars "org_id"}}"
-  short_name  = "{{index $.ResourceIdVars "policy_name"}}" -> "{{index $.ResourceIdVars "policy_name"}}-recreate"
+  # Update short_name (e.g. from "{{index $.ResourceIdVars "policy_name"}}") to recreate the policy
+  short_name  = "{{index $.ResourceIdVars "policy_name"}}-recreate"
   description = "Example Resource"
   lifecycle {
     create_before_destroy = true

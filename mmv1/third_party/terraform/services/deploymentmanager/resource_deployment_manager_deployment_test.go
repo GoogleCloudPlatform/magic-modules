@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/ioutil"
 	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -14,7 +13,6 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	"github.com/hashicorp/terraform-provider-google/google/services/deploymentmanager"
 	"github.com/hashicorp/terraform-provider-google/google/services/iambeta"
-	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
@@ -63,31 +61,6 @@ func TestAccDeploymentManagerDeployment_deleteInvalidOnCreate(t *testing.T) {
 			{
 				Config:      testAccDeploymentManagerDeployment_invalidCreatePolicy(deploymentName, accountId),
 				ExpectError: regexp.MustCompile("BAD REQUEST"),
-			},
-		},
-	})
-}
-
-func TestAccDeploymentManagerDeployment_createDeletePolicy(t *testing.T) {
-	t.Parallel()
-
-	randStr := acctest.RandString(t, 10)
-	deploymentName := "tf-dm-" + randStr
-	accountId := "tf-dm-" + randStr
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckDeploymentManagerDeploymentDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccDeploymentManagerDeployment_createDeletePolicy(deploymentName, accountId),
-			},
-			{
-				ResourceName:            "google_deployment_manager_deployment.deployment",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"target", "create_policy", "delete_policy", "preview"},
 			},
 		},
 	})
@@ -214,39 +187,6 @@ EOF
   }
 }
 `, deployment, accountId, accountId)
-}
-
-// NOTE: This is not recommended for use as actual Terraform config.
-// This is just meant to test non-default createPolicy/deletePolicy parameters, but
-// users shouldn't be managing resources in both Terraform and DM.
-func testAccDeploymentManagerDeployment_createDeletePolicy(deployment, accountId string) string {
-	return fmt.Sprintf(`
-resource google_service_account "deployment_account" {
-  account_id = "%s"
-  display_name = "test account for Terraform DeploymentManager deployment"
-}
-
-resource "google_deployment_manager_deployment" "deployment" {
-  name = "%s"
-
-  // Deployment Manager will not create or delete resources
-  create_policy = "ACQUIRE"
-  delete_policy = "ABANDON"
-
-  target {
-    config {
-      content = <<EOF
-resources:
-- name: "${google_service_account.deployment_account.account_id}"
-  type: iam.v1.serviceAccount
-  properties:
-    accountId: "${google_service_account.deployment_account.account_id}"
-    displayName: "${google_service_account.deployment_account.display_name}"
-EOF
-    }
-  }
-}
-`, deployment, accountId)
 }
 
 func testAccDeploymentManagerDeployment_imports(deployment, accountId, importYamlPath string) string {
@@ -419,38 +359,6 @@ func testAccCheckDeploymentManagerDestroyInvalidDeployment(t *testing.T, deploym
 		if err == nil {
 			return fmt.Errorf("DeploymentManagerDeployment still exists at %s", url)
 		}
-		return nil
-	}
-}
-
-func testAccCheckDeploymentManagerDeploymentDestroyProducer(t *testing.T) func(s *terraform.State) error {
-	return func(s *terraform.State) error {
-		for name, rs := range s.RootModule().Resources {
-			if rs.Type != "google_deployment_manager_deployment" {
-				continue
-			}
-			if strings.HasPrefix(name, "data.") {
-				continue
-			}
-
-			config := acctest.GoogleProviderConfig(t)
-
-			url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(deploymentmanager.Product, config)+"projects/{{project}}/global/deployments/{{name}}")
-			if err != nil {
-				return err
-			}
-
-			_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-				Config:    config,
-				Method:    "GET",
-				RawURL:    url,
-				UserAgent: config.UserAgent,
-			})
-			if err == nil {
-				return fmt.Errorf("DeploymentManagerDeployment still exists at %s", url)
-			}
-		}
-
 		return nil
 	}
 }

@@ -35,6 +35,15 @@ samples:
     primary_resource_id: category_test_id_full
     steps:
       - name: dataplex_glossary_category_full
+  - name: dataplex_glossary_category_update
+    primary_resource_id: category_test_id_full
+    exclude_basic_doc: true
+    resource_id_vars:
+      glossary_id: glossary
+      category_id: category-full
+    steps:
+      - name: dataplex_glossary_category_update_initial
+      - name: dataplex_glossary_category_update
 parameters:
   - name: location
     type: String

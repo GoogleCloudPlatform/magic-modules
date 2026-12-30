@@ -68,6 +68,26 @@ samples:
         test_vars_overrides:
           # for backward compatible
           policy_orchestrator_id: '"po" + randomSuffix'
+  - name: osconfigv2_policy_orchestrator_update
+    primary_resource_id: policy_orchestrator
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-osconfig.iam.gserviceaccount.com
+        role: roles/osconfig.serviceAgent
+      - member: serviceAccount:service-{project_number}@gcp-sa-osconfig-rollout.iam.gserviceaccount.com
+        role: roles/osconfig.rolloutServiceAgent
+      - member: serviceAccount:service-{project_number}@gcp-sa-progrollout.iam.gserviceaccount.com
+        role: roles/progressiverollout.serviceAgent
+    resource_id_vars:
+      policy_orchestrator_id: test-po
+      orchestrated_resource_id: test-orchestrated-resource
+      os_policy_id: test-os-policy
+    ignore_read_extra:
+      # orchestration_state contains dynamic status fields (e.g. performed_actions, progress) that advance asynchronously in the background as the orchestrator runs.
+      - orchestration_state
+    steps:
+      - name: osconfigv2_policy_orchestrator_basic
+      - name: osconfigv2_policy_orchestrator_update
 parameters:
   - name: policyOrchestratorId
     type: String

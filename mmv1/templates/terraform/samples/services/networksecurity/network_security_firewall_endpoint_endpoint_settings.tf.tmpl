@@ -1,0 +1,15 @@
+resource "google_network_security_firewall_endpoint" "{{$.PrimaryResourceId}}" {
+  name               = "{{index $.ResourceIdVars "resource_name"}}"
+  parent             = "projects/{{index $.TestEnvVars "project"}}"
+  location           = "us-central1-a"
+  billing_project_id = "{{index $.TestEnvVars "project"}}"
+
+  endpoint_settings {
+    content_cloud_region          = "{{index $.Vars "content_cloud_region"}}"
+    http_partial_response_blocked = {{index $.Vars "http_partial_response_blocked"}}
+  }
+
+  labels = {
+    foo = "bar"
+  }
+}

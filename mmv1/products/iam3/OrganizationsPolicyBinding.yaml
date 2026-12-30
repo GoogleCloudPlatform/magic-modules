@@ -77,6 +77,22 @@ samples:
           account_id: ap-sa-
           access_policy_id: my-org-policy-
           org_binding_id: my-org-access-binding-
+  - name: iam_organizations_policy_binding_update
+    primary_resource_id: my_org_binding
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      pab_policy_id: my-pab-policy
+      display_name: org-binding-display
+      org_binding_id: test-org-binding
+    test_vars_overrides:
+      display_name: '"test org binding" + randomSuffix'
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: iam_organizations_policy_binding
+      - name: iam_organizations_policy_binding_update
 parameters:
   - name: organization
     type: String
