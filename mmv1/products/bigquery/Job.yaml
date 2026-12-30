@@ -596,8 +596,10 @@ properties:
                       description: |
                         The value that is used to quote data sections in a CSV file.
                         BigQuery converts the string to ISO-8859-1 encoding, and then uses the first byte of the encoded string to split the data in its raw, binary state.
-                        The default value is a double-quote (`"`).
+                        The default value is a double-quote (`"`). If your data does not contain quoted sections, set the property value to an empty string.
                         If your data contains quoted newline characters, you must also set `allow_quoted_newlines` to `true`.
+                      default_value: '"\""'
+                      send_empty_value: true
                     - name: 'skipLeadingRows'
                       type: Integer
                       description: |

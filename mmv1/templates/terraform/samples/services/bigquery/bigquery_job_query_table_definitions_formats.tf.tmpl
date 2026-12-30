@@ -61,7 +61,7 @@ resource "google_bigquery_job" "{{$.PrimaryResourceId}}" {
         field_delimiter                   = ","
         null_marker                       = "\\N"
         preserve_ascii_control_characters = true
-        quote                             = "\""
+        quote                             = "'"
         skip_leading_rows                 = 1
         source_column_match               = "NAME"
       }

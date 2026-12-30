@@ -53,6 +53,7 @@ resource "google_bigquery_job" "{{$.PrimaryResourceId}}" {
         allow_quoted_newlines             = false
         null_markers                      = ["NULL", "N/A"]
         preserve_ascii_control_characters = false
+        quote                             = ""
         source_column_match               = "POSITION"
       }
     }
