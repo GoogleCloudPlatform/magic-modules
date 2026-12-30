@@ -13,6 +13,8 @@
 
 ---
 name: 'Application'
+api_variant_patterns:
+  - 'projects/{project}/locations/{location}/spaces/{space}/applications/{application}'
 base_url: 'projects/{{project}}/locations/{{location}}/spaces/{{space}}/applications'
 self_link: 'projects/{{project}}/locations/{{location}}/spaces/{{space}}/applications/{{application_id}}'
 create_url: 'projects/{{project}}/locations/{{location}}/spaces/{{space}}/applications?applicationId={{application_id}}'

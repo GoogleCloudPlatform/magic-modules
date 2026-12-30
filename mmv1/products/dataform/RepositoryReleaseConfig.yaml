@@ -14,6 +14,8 @@
 ---
 name: RepositoryReleaseConfig
 api_resource_type_kind: ReleaseConfig
+api_variant_patterns:
+  - projects/{project}/locations/{location}/repositories/{repository}/releaseConfigs/{release_config}
 description: A resource represents a Dataform release configuration
 references:
   guides:

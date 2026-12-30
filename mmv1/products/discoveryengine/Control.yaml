@@ -13,6 +13,8 @@
 
 ---
 name: Control
+api_variant_patterns:
+  - projects/{project}/locations/{location}/collections/{collection}/engines/{engine}/controls/{control}
 description: |
   Controls are rules that influence search results.
 references:

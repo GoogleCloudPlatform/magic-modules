@@ -14,6 +14,8 @@
 ---
 name: BackendServiceSignedUrlKey
 api_resource_type_kind: BackendService
+api_variant_patterns:
+  - projects/{project}/global/backendServices/{backendService}
 description: |
   A key for signing Cloud CDN signed URLs for Backend Services.
 references:
