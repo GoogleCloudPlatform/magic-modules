@@ -31,6 +31,11 @@ func TestAccComputeTargetInstance_withSecurityPolicy(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"instance", "zone"},
 			},
 			{
+				// A security_policy URL with a different API version path shouldn't cause a diff
+				Config:   testAccComputeTargetInstance_withSecurityPolicy(context, `"https://www.googleapis.com/compute/beta/projects/${google_compute_region_security_policy.regionsecuritypolicy1.project}/regions/${google_compute_region_security_policy.regionsecuritypolicy1.region}/securityPolicies/${google_compute_region_security_policy.regionsecuritypolicy1.name}"`, true),
+				PlanOnly: true,
+			},
+			{
 				Config: testAccComputeTargetInstance_withSecurityPolicy(context, "google_compute_region_security_policy.regionsecuritypolicy2.self_link", true),
 			},
 			{
@@ -146,6 +151,74 @@ resource "google_compute_target_instance" "default" {
   instance        = google_compute_instance.target-vm.id
   security_policy = %{policy_set}
   %{lifecycle_block}
+}
+`, context)
+}
+
+func TestAccComputeTargetInstance_networkVersionDiff(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeTargetInstanceDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeTargetInstance_networkVersionDiff(context, "data.google_compute_network.default.self_link"),
+			},
+			{
+				ResourceName:            "google_compute_target_instance.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"instance", "zone"},
+			},
+			{
+				// A network URL with a different API version path shouldn't cause a diff
+				Config:   testAccComputeTargetInstance_networkVersionDiff(context, `"https://www.googleapis.com/compute/beta/projects/${data.google_compute_network.default.project}/global/networks/${data.google_compute_network.default.name}"`),
+				PlanOnly: true,
+			},
+		},
+	})
+}
+
+func testAccComputeTargetInstance_networkVersionDiff(context map[string]interface{}, network string) string {
+	context["network"] = network
+
+	return acctest.Nprintf(`
+data "google_compute_network" "default" {
+  name = "default"
+}
+
+data "google_compute_image" "vmimage" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_instance" "target-vm" {
+  name         = "tf-test-net-diff-vm%{random_suffix}"
+  machine_type = "e2-micro"
+  zone         = "us-central1-a"
+
+  boot_disk {
+    initialize_params {
+      image = data.google_compute_image.vmimage.self_link
+    }
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_compute_target_instance" "default" {
+  name     = "tf-test-net-diff-ti%{random_suffix}"
+  zone     = "us-central1-a"
+  instance = google_compute_instance.target-vm.id
+  network  = %{network}
 }
 `, context)
 }

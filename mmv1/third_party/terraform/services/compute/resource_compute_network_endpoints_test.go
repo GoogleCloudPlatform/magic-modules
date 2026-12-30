@@ -8,8 +8,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
+	"github.com/hashicorp/terraform-provider-google/google/services/compute"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
@@ -35,7 +35,7 @@ func TestAccComputeNetworkEndpoints_networkEndpointsBasic(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy: testAccCheckComputeNetworkEndpointGroupDestroyProducer(t),
+		CheckDestroy:             testAccCheckComputeNetworkEndpointGroupDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				// Create one endpoint
@@ -274,16 +274,13 @@ func testAccCheckComputeNetworkEndpointsWithAllEndpointsDestroyed(t *testing.T, 
 func testAccComputeNetworkEndpointsListEndpoints(t *testing.T, negId string) ([]interface{}, error) {
 	config := acctest.GoogleProviderConfig(t)
 
-	{{ if eq $.TargetVersionName `ga` }}
-	url := fmt.Sprintf("https://www.googleapis.com/compute/v1/%s/listNetworkEndpoints", negId)
-	{{- else }}
-	url := fmt.Sprintf("https://www.googleapis.com/compute/beta/%s/listNetworkEndpoints", negId)
-	{{- end }}
+	url := fmt.Sprintf("%s%s/listNetworkEndpoints", transport_tpg.VersionedUrl(compute.Product, config), negId)
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "POST",
-		RawURL:    url,
-		UserAgent: config.UserAgent,
+		Config:     config,
+		Method:     "POST",
+		RawURL:     url,
+		UserAgent:  config.UserAgent,
+		ApiVersion: compute.ComputeNetworkEndpointsApiVersion,
 	})
 	if err != nil {
 		return nil, err
@@ -327,7 +324,7 @@ func TestAccComputeNetworkEndpoints_ipv6(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy: testAccCheckComputeNetworkEndpointGroupDestroyProducer(t),
+		CheckDestroy:             testAccCheckComputeNetworkEndpointGroupDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				// Step 1: Add E1 with IPv6_1 + PORT (VM1)
@@ -565,4 +562,3 @@ data "google_compute_image" "my_image" {
 }
 `, context)
 }
-
