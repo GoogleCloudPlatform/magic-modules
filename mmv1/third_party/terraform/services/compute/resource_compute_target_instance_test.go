@@ -32,7 +32,7 @@ func TestAccComputeTargetInstance_withSecurityPolicy(t *testing.T) {
 			},
 			{
 				// A security_policy URL with a different API version path shouldn't cause a diff
-				Config:   testAccComputeTargetInstance_withSecurityPolicy(context, `"https://www.googleapis.com/compute/beta/projects/${google_compute_region_security_policy.regionsecuritypolicy1.project}/regions/${google_compute_region_security_policy.regionsecuritypolicy1.region}/securityPolicies/${google_compute_region_security_policy.regionsecuritypolicy1.name}"`, true),
+				Config:   testAccComputeTargetInstance_withSecurityPolicy(context, `"https://www.googleapis.com/compute/beta/projects/${google_compute_region_security_policy.regionsecuritypolicy1.project}/regions/us-west3/securityPolicies/${google_compute_region_security_policy.regionsecuritypolicy1.name}"`, true),
 				PlanOnly: true,
 			},
 			{
