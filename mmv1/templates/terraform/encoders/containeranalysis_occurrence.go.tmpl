@@ -11,6 +11,13 @@
 	limitations under the License.
 */ -}}
 {{- if ne $.TargetVersionName "ga" -}}
+{{- if eq $.Name "Occurrence" }}
+// Non-attestation occurrences (such as build) use the v1 endpoint and payload, including partial updates.
+if _, hasAttestation := d.GetOk("attestation"); !hasAttestation {
+	return obj, nil
+}
+{{- end }}
+
 // Resource object was flattened in GA API
 if resourceuri, ok := obj["resourceUri"]; ok {
 	obj["resource"] = map[string]interface{}{

@@ -256,6 +256,8 @@ func TestValidateResourceMetadata(t *testing.T) {
 		"google_monitoring_notification_channel.sensitive_labels.auth_token_wo":                                                        true,
 		"google_monitoring_notification_channel.sensitive_labels.service_key":                                                          true,
 		"google_monitoring_notification_channel.sensitive_labels.service_key_wo":                                                       true,
+		// Grafeas v1 InTotoStatement.type uses json_name = "_type".
+		"google_container_analysis_occurrence.build.intoto_statement.type": true,
 		// Cloud Storage v1 Notification JSON API uses snake_case field names.
 		"google_storage_notification.custom_attributes":  true,
 		"google_storage_notification.event_types":        true,

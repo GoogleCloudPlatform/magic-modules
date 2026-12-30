@@ -34,9 +34,17 @@ timeouts:
   delete_minutes: 20
 mutex: '{{note_name}}'
 custom_code:
+  constants: templates/terraform/constants/containeranalysis_occurrence.go.tmpl
   encoder: templates/terraform/encoders/containeranalysis_occurrence.go.tmpl
   update_encoder: templates/terraform/update_encoder/containeranalysis_occurrence.go.tmpl
   decoder: templates/terraform/decoders/containeranalysis_occurrence.go.tmpl
+  # Shared hook routes non-attestation (build) requests to /v1/ in beta because v1beta1 omits intoto_statement.
+  pre_create: templates/terraform/pre_read/containeranalysis_occurrence.go.tmpl
+  pre_read: templates/terraform/pre_read/containeranalysis_occurrence.go.tmpl
+  pre_update: templates/terraform/pre_read/containeranalysis_occurrence.go.tmpl
+  pre_delete: templates/terraform/pre_read/containeranalysis_occurrence.go.tmpl
+custom_diff:
+  - containerAnalysisOccurrenceKindCustomizeDiff
 samples:
   - name: container_analysis_occurrence_kms
     primary_resource_id: occurrence
@@ -104,7 +112,9 @@ properties:
       useful for lookup (how to find this attestation if you already
       know the authority and artifact to be verified) and intent (for
       which authority this attestation was intended to sign.
-    required: true
+    exactly_one_of:
+      - attestation
+      - build
     properties:
       - name: serializedPayload
         type: String
@@ -150,3 +160,235 @@ properties:
                 * RFC6920 digest-named SubjectPublicKeyInfo (digest of the DER serialization):
                     * "ni:///sha-256;cD9o9Cq6LG3jD0iKXqEi_vdjJGecm_iXkbqVoScViaU"
               required: true
+  - name: build
+    type: NestedObject
+    description: |
+      Verifiable build provenance for the occurrence.
+    exactly_one_of:
+      - attestation
+      - build
+    properties:
+      - name: intotoStatement
+        type: NestedObject
+        description: |
+          In-toto Statement conforming to the in-toto attestation specification.
+        required: true
+        properties:
+          - name: type
+            # Upstream grafeas.v1.InTotoStatement.type uses json_name = "_type".
+            api_name: _type
+            type: String
+            description: |
+              The type identifier of the in-toto statement.
+            at_least_one_of:
+              - build.0.intoto_statement.0.type
+              - build.0.intoto_statement.0.predicate_type
+              - build.0.intoto_statement.0.subject
+              - build.0.intoto_statement.0.slsa_provenance
+          - name: predicateType
+            type: String
+            description: |
+              The type identifier of the predicate, such as SLSA provenance.
+            at_least_one_of:
+              - build.0.intoto_statement.0.type
+              - build.0.intoto_statement.0.predicate_type
+              - build.0.intoto_statement.0.subject
+              - build.0.intoto_statement.0.slsa_provenance
+          - name: subject
+            type: Array
+            description: |
+              The set of software artifacts that the statement applies to.
+            at_least_one_of:
+              - build.0.intoto_statement.0.type
+              - build.0.intoto_statement.0.predicate_type
+              - build.0.intoto_statement.0.subject
+              - build.0.intoto_statement.0.slsa_provenance
+            item_type:
+              type: NestedObject
+              properties:
+                - name: name
+                  type: String
+                  description: |
+                    Name of the subject artifact.
+                - name: digest
+                  type: KeyValuePairs
+                  description: |
+                    A collection of cryptographic digests for the contents of this artifact,
+                    keyed by algorithm name (for example, `sha256`).
+          - name: slsaProvenance
+            type: NestedObject
+            description: |
+              The SLSA v0.1 provenance predicate.
+            at_least_one_of:
+              - build.0.intoto_statement.0.type
+              - build.0.intoto_statement.0.predicate_type
+              - build.0.intoto_statement.0.subject
+              - build.0.intoto_statement.0.slsa_provenance
+            properties:
+              - name: builder
+                type: NestedObject
+                description: |
+                  Identifies the entity that executed the recipe, which is trusted to have
+                  correctly performed the operation and whose configuration is represented
+                  by the recipe.
+                at_least_one_of:
+                  - build.0.intoto_statement.0.slsa_provenance.0.builder
+                  - build.0.intoto_statement.0.slsa_provenance.0.recipe
+                  - build.0.intoto_statement.0.slsa_provenance.0.metadata
+                  - build.0.intoto_statement.0.slsa_provenance.0.materials
+                properties:
+                  - name: id
+                    type: String
+                    required: true
+                    description: |
+                      URI indicating what type of build environment executed the build.
+              - name: recipe
+                type: NestedObject
+                description: |
+                  Identifies the configuration used for the build.
+                at_least_one_of:
+                  - build.0.intoto_statement.0.slsa_provenance.0.builder
+                  - build.0.intoto_statement.0.slsa_provenance.0.recipe
+                  - build.0.intoto_statement.0.slsa_provenance.0.metadata
+                  - build.0.intoto_statement.0.slsa_provenance.0.materials
+                properties:
+                  - name: type
+                    type: String
+                    description: |
+                      URI indicating what type of recipe was performed. It determines the
+                      meaning of `entry_point`, `arguments`, `environment`, and `materials`.
+                    at_least_one_of:
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.type
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.defined_in_material
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.entry_point
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.arguments
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.environment
+                  - name: definedInMaterial
+                    type: Integer
+                    send_empty_value: true
+                    description: |
+                      Index in `materials` containing the recipe steps that are not implied by
+                      `recipe.type`. For example, if the recipe type were "make", then this
+                      would point to the source containing the Makefile, not the `make`
+                      program itself. Set to `-1` if the recipe does not come from a material,
+                      as zero is the default unset value for this field.
+                    at_least_one_of:
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.type
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.defined_in_material
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.entry_point
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.arguments
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.environment
+                  - name: entryPoint
+                    type: String
+                    description: |
+                      String identifying which build invocation to run within
+                      `defined_in_material`.
+                    at_least_one_of:
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.type
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.defined_in_material
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.entry_point
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.arguments
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.environment
+                  - name: arguments
+                    type: JsonValue
+                    description: |
+                      Collection of all external inputs that influenced the build on top of
+                      `recipe.defined_in_material` and `recipe.entry_point`, encoded as a JSON
+                      string representing a protobuf `Any` message (must include a valid
+                      `@type` field).
+                    at_least_one_of:
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.type
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.defined_in_material
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.entry_point
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.arguments
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.environment
+                  - name: environment
+                    type: JsonValue
+                    description: |
+                      Any other builder-controlled inputs necessary for correctly evaluating
+                      the recipe, encoded as a JSON string representing a protobuf `Any`
+                      message (must include a valid `@type` field).
+                    at_least_one_of:
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.type
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.defined_in_material
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.entry_point
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.arguments
+                      - build.0.intoto_statement.0.slsa_provenance.0.recipe.0.environment
+              - name: metadata
+                type: NestedObject
+                description: |
+                  Other properties of the build.
+                allow_empty_object: true
+                at_least_one_of:
+                  - build.0.intoto_statement.0.slsa_provenance.0.builder
+                  - build.0.intoto_statement.0.slsa_provenance.0.recipe
+                  - build.0.intoto_statement.0.slsa_provenance.0.metadata
+                  - build.0.intoto_statement.0.slsa_provenance.0.materials
+                properties:
+                  - name: buildInvocationId
+                    type: String
+                    description: |
+                      Identifies the particular build invocation, which can be useful for
+                      finding associated logs or other ad-hoc analysis.
+                  - name: buildStartedOn
+                    type: Time
+                    description: |
+                      The timestamp of when the build started, in RFC3339 format.
+                  - name: buildFinishedOn
+                    type: Time
+                    description: |
+                      The timestamp of when the build completed, in RFC3339 format.
+                  - name: completeness
+                    type: NestedObject
+                    description: |
+                      Indicates that the builder claims certain fields in this message to be
+                      complete.
+                    allow_empty_object: true
+                    properties:
+                      - name: arguments
+                        type: Boolean
+                        send_empty_value: true
+                        description: |
+                          If true, the builder claims that `recipe.arguments` is complete,
+                          meaning that all external inputs are properly captured in the
+                          provenance.
+                      - name: environment
+                        type: Boolean
+                        send_empty_value: true
+                        description: |
+                          If true, the builder claims that `recipe.environment` is complete.
+                      - name: materials
+                        type: Boolean
+                        send_empty_value: true
+                        description: |
+                          If true, the builder claims that `materials` are complete, usually
+                          through some controls to prevent network access. Sometimes called
+                          "hermetic".
+                  - name: reproducible
+                    type: Boolean
+                    send_empty_value: true
+                    description: |
+                      If true, the builder claims that running the recipe on materials will
+                      produce bit-for-bit identical output.
+              - name: materials
+                type: Array
+                description: |
+                  The collection of artifacts that influenced the build including sources,
+                  dependencies, build tools, base images, and so on.
+                at_least_one_of:
+                  - build.0.intoto_statement.0.slsa_provenance.0.builder
+                  - build.0.intoto_statement.0.slsa_provenance.0.recipe
+                  - build.0.intoto_statement.0.slsa_provenance.0.metadata
+                  - build.0.intoto_statement.0.slsa_provenance.0.materials
+                item_type:
+                  type: NestedObject
+                  properties:
+                    - name: uri
+                      type: String
+                      description: |
+                        The URI of the material artifact.
+                    - name: digest
+                      type: KeyValuePairs
+                      description: |
+                        A collection of cryptographic digests for the contents of this
+                        artifact, keyed by algorithm name (for example, `sha256`).
