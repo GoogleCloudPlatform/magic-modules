@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -107,17 +107,45 @@ func TestAccEndpointsService_openapiNotPreComputeConfigId(t *testing.T) {
 }
 
 func TestAccEndpointsService_rolloutUpdate(t *testing.T) {
-	// Skipped in VCR mode because config_id_1/config_id_2 and predictServiceId rely on
-	// time.Now().UTC() to match Google Service Management's UTC date-based config IDs,
-	// which would not match recorded cassettes replayed on a subsequent day.
-	acctest.SkipIfVcr(t)
 	t.Parallel()
 
 	project := envvar.GetTestProjectFromEnv()
 	suffix := acctest.RandString(t, 10)
-	datePrefix := time.Now().UTC().Format("2006-01-02")
-	configId1 := datePrefix + "r0"
-	configId2 := datePrefix + "r1"
+
+	var configId1, configId2 string
+	singleTargetVars := config.Variables{}
+	splitVars := config.Variables{}
+
+	captureConfigId := func(target *string, varName string, varMaps ...config.Variables) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			rs, ok := s.RootModule().Resources["google_endpoints_service.endpoints_service"]
+			if !ok {
+				return fmt.Errorf("resource google_endpoints_service.endpoints_service not found in state")
+			}
+			id := rs.Primary.Attributes["config_id"]
+			if id == "" {
+				return fmt.Errorf("expected non-empty config_id in state")
+			}
+			*target = id
+			for _, m := range varMaps {
+				m[varName] = config.StringVariable(id)
+			}
+			return nil
+		}
+	}
+
+	checkTrafficPercentage := func(configId *string, expected string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			if *configId == "" {
+				return fmt.Errorf("expected captured config_id to be non-empty")
+			}
+			return resource.TestCheckResourceAttr(
+				"google_endpoints_service.endpoints_service",
+				fmt.Sprintf("traffic_percent_strategy.0.percentages.%s", *configId),
+				expected,
+			)(s)
+		}
+	}
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -132,23 +160,21 @@ func TestAccEndpointsService_rolloutUpdate(t *testing.T) {
 					"rollout_id":    "rollout-1",
 				}),
 				Check: resource.ComposeTestCheckFunc(
+					captureConfigId(&configId1, "config_id_1", singleTargetVars, splitVars),
 					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", "rollout_id", "rollout-1"),
 					resource.TestCheckResourceAttrSet("google_endpoints_service.endpoints_service", "create_time"),
 					resource.TestCheckResourceAttrSet("google_endpoints_service.endpoints_service", "created_by"),
 					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", "status", "SUCCESS"),
-					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", fmt.Sprintf("traffic_percent_strategy.0.percentages.%s", configId1), "100"),
+					checkTrafficPercentage(&configId1, "100"),
 				),
 			},
 			{
-				// Submit a second OpenAPI revision while keeping an explicit single-entry
-				// traffic_percent_strategy pinning 100% traffic to configId1.
-				Config: testAccEndpointsService_rolloutSingleTrafficTarget(map[string]interface{}{
+				// Submit a second OpenAPI revision and capture its generated config_id.
+				Config: testAccEndpointsService_rolloutConfig(map[string]interface{}{
 					"project":       project,
 					"random_suffix": suffix,
 					"rev":           "2",
 					"rollout_id":    "rollout-2",
-					"config_id_1":   configId1,
-					"pct_1":         100,
 				}),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
@@ -156,52 +182,57 @@ func TestAccEndpointsService_rolloutUpdate(t *testing.T) {
 					},
 				},
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", "config_id", configId1),
+					captureConfigId(&configId2, "config_id_2", splitVars),
+					func(s *terraform.State) error {
+						if configId2 == configId1 {
+							return fmt.Errorf("expected a new config_id after config update, still got %q", configId2)
+						}
+						return nil
+					},
 					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", "rollout_id", "rollout-2"),
 					resource.TestCheckResourceAttrSet("google_endpoints_service.endpoints_service", "create_time"),
 					resource.TestCheckResourceAttrSet("google_endpoints_service.endpoints_service", "created_by"),
 					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", "status", "SUCCESS"),
-					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", fmt.Sprintf("traffic_percent_strategy.0.percentages.%s", configId1), "100"),
+					checkTrafficPercentage(&configId2, "100"),
 				),
 			},
 			{
-				// Rollout-only update splitting traffic 20/80 across configId1 and configId2.
-				Config: testAccEndpointsService_rolloutTrafficSplit(map[string]interface{}{
+				// Rollout-only update pinning 100% traffic back to configId1.
+				Config: testAccEndpointsService_rolloutSingleTrafficTarget(map[string]interface{}{
 					"project":       project,
 					"random_suffix": suffix,
 					"rev":           "2",
 					"rollout_id":    "rollout-3",
-					"config_id_1":   configId1,
-					"config_id_2":   configId2,
-					"pct_1":         20,
-					"pct_2":         80,
+					"pct_1":         100,
 				}),
+				ConfigVariables: singleTargetVars,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_endpoints_service.endpoints_service", plancheck.ResourceActionUpdate),
 					},
 				},
 				Check: resource.ComposeTestCheckFunc(
+					func(s *terraform.State) error {
+						return resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", "config_id", configId1)(s)
+					},
 					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", "rollout_id", "rollout-3"),
 					resource.TestCheckResourceAttrSet("google_endpoints_service.endpoints_service", "create_time"),
 					resource.TestCheckResourceAttrSet("google_endpoints_service.endpoints_service", "created_by"),
 					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", "status", "SUCCESS"),
-					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", fmt.Sprintf("traffic_percent_strategy.0.percentages.%s", configId1), "20"),
-					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", fmt.Sprintf("traffic_percent_strategy.0.percentages.%s", configId2), "80"),
+					checkTrafficPercentage(&configId1, "100"),
 				),
 			},
 			{
-				// Rollout-only update shifting traffic split to 40/60.
+				// Rollout-only update splitting traffic 40/60 across configId1 and configId2.
 				Config: testAccEndpointsService_rolloutTrafficSplit(map[string]interface{}{
 					"project":       project,
 					"random_suffix": suffix,
 					"rev":           "2",
 					"rollout_id":    "rollout-4",
-					"config_id_1":   configId1,
-					"config_id_2":   configId2,
 					"pct_1":         40,
 					"pct_2":         60,
 				}),
+				ConfigVariables: splitVars,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_endpoints_service.endpoints_service", plancheck.ResourceActionUpdate),
@@ -212,8 +243,8 @@ func TestAccEndpointsService_rolloutUpdate(t *testing.T) {
 					resource.TestCheckResourceAttrSet("google_endpoints_service.endpoints_service", "create_time"),
 					resource.TestCheckResourceAttrSet("google_endpoints_service.endpoints_service", "created_by"),
 					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", "status", "SUCCESS"),
-					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", fmt.Sprintf("traffic_percent_strategy.0.percentages.%s", configId1), "40"),
-					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", fmt.Sprintf("traffic_percent_strategy.0.percentages.%s", configId2), "60"),
+					checkTrafficPercentage(&configId1, "40"),
+					checkTrafficPercentage(&configId2, "60"),
 				),
 			},
 			{
@@ -253,6 +284,13 @@ func TestAccEndpointsService_rolloutUpdate(t *testing.T) {
 				},
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrSet("google_endpoints_service.endpoints_service", "rollout_id"),
+					func(s *terraform.State) error {
+						rs := s.RootModule().Resources["google_endpoints_service.endpoints_service"]
+						if rs.Primary.Attributes["rollout_id"] == "rollout-5" {
+							return fmt.Errorf("expected auto-generated rollout_id different from rollout-5")
+						}
+						return nil
+					},
 					resource.TestCheckResourceAttrSet("google_endpoints_service.endpoints_service", "create_time"),
 					resource.TestCheckResourceAttrSet("google_endpoints_service.endpoints_service", "created_by"),
 					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", "status", "SUCCESS"),
@@ -267,7 +305,7 @@ func TestAccEndpointsService_rolloutUpdate(t *testing.T) {
 const testAccEndpointsService_rolloutOpenAPITemplate = `swagger: "2.0"
 info:
   description: "A simple Google Cloud Endpoints API example."
-  title: "Endpoints Example, rev. %{rev}"
+  title: "Endpoints Example, rev. ${terraform_data.rev.output}"
   version: "1.0.0"
 host: "tf-test-%{random_suffix}.endpoints.%{project}.cloud.goog"
 basePath: "/"
@@ -314,40 +352,66 @@ resource "google_endpoints_service" "endpoints_service" {
   openapi_config = <<EOF
 `+testAccEndpointsService_rolloutOpenAPITemplate+`EOF
 }
+
+# Keep openapi_config unknown during plan on config revisions so predictServiceId
+# marks config_id computed instead of guessing time.Now().UTC(), allowing VCR replay on any day.
+resource "terraform_data" "rev" {
+  input = "%{rev}"
+}
 `, context)
 }
 
 func testAccEndpointsService_rolloutSingleTrafficTarget(context map[string]interface{}) string {
 	return acctest.Nprintf(`
+variable "config_id_1" {
+  type = string
+}
+
 resource "google_endpoints_service" "endpoints_service" {
   service_name   = "tf-test-%{random_suffix}.endpoints.%{project}.cloud.goog"
   project        = "%{project}"
   rollout_id     = "%{rollout_id}"
   traffic_percent_strategy {
     percentages = {
-      "%{config_id_1}" = %{pct_1}
+      (var.config_id_1) = %{pct_1}
     }
   }
   openapi_config = <<EOF
 `+testAccEndpointsService_rolloutOpenAPITemplate+`EOF
+}
+
+resource "terraform_data" "rev" {
+  input = "%{rev}"
 }
 `, context)
 }
 
 func testAccEndpointsService_rolloutTrafficSplit(context map[string]interface{}) string {
 	return acctest.Nprintf(`
+variable "config_id_1" {
+  type = string
+}
+
+variable "config_id_2" {
+  type = string
+}
+
 resource "google_endpoints_service" "endpoints_service" {
   service_name   = "tf-test-%{random_suffix}.endpoints.%{project}.cloud.goog"
   project        = "%{project}"
   rollout_id     = "%{rollout_id}"
   traffic_percent_strategy {
     percentages = {
-      "%{config_id_1}" = %{pct_1}
-      "%{config_id_2}" = %{pct_2}
+      (var.config_id_1) = %{pct_1}
+      (var.config_id_2) = %{pct_2}
     }
   }
   openapi_config = <<EOF
 `+testAccEndpointsService_rolloutOpenAPITemplate+`EOF
+}
+
+resource "terraform_data" "rev" {
+  input = "%{rev}"
 }
 `, context)
 }
