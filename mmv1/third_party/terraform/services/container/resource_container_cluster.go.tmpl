@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
 	"reflect"
 	"regexp"
 	"slices"
@@ -338,6 +339,7 @@ func ResourceContainerCluster() *schema.Resource {
 			containerClusterEnableK8sBetaApisCustomizeDiff,
 			containerClusterNodeVersionCustomizeDiff,
 			containerClusterSkipNodePoolRefreshCustomizeDiff,
+			containerClusterMaintenanceExclusionCustomizeDiff,
 			tpgresource.SetDiffForLabelsWithCustomizedName("resource_labels"),
 			clusterAcceleratorNetworkProfileCustomizeDiff,
 			containerClusterBestEffortProvisioningCustomizeDiff,
@@ -1417,6 +1419,13 @@ func ResourceContainerCluster() *schema.Resource {
 				Description: `The current emulated Kubernetes version running on the GKE cluster control plane.`,
 			},
 
+			"ignore_maintenance_exclusion_changes": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Default:     false,
+				Description: `Let an external system manage maintenance exclusions while Terraform manages the maintenance window.`,
+			},
+
 			"maintenance_policy": {
 				Type:        schema.TypeList,
 				Optional:    true,
@@ -1555,6 +1564,7 @@ func ResourceContainerCluster() *schema.Resource {
 							Optional:    true,
 							MaxItems:    20,
 							Description: `Exceptions to maintenance window. Non-emergency maintenance should not occur in these windows.`,
+							DiffSuppressFunc: suppressExternalMaintenanceExclusions,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
 									"exclusion_name": {
@@ -3395,7 +3405,7 @@ func resourceContainerClusterCreate(d *schema.ResourceData, meta interface{}) er
 	cluster := &container.Cluster{
 		Name:                           clusterName,
 		InitialNodeCount:               int64(d.Get("initial_node_count").(int)),
-		MaintenancePolicy:              expandMaintenancePolicy(d, meta),
+		MaintenancePolicy:              expandMaintenancePolicy(d, nil),
 		ControlPlaneEndpointsConfig:    expandControlPlaneEndpointsConfig(d, true),
 		InitialClusterVersion:          d.Get("min_master_version").(string),
 		ClusterIpv4Cidr:                d.Get("cluster_ipv4_cidr").(string),
@@ -3870,6 +3880,16 @@ func resourceContainerClusterCreate(d *schema.ResourceData, meta interface{}) er
 }
 
 func resourceContainerClusterRead(d *schema.ResourceData, meta interface{}) error {
+	// The provider-only flag is absent from imports and older state.
+	if _, ok := d.GetOkExists("ignore_maintenance_exclusion_changes"); !ok {
+		if err := d.Set("ignore_maintenance_exclusion_changes", false); err != nil {
+			return err
+		}
+	}
+	return readContainerCluster(d, meta)
+}
+
+func readContainerCluster(d *schema.ResourceData, meta interface{}) error {
 	config := meta.(*transport_tpg.Config)
 	userAgent, err :=  tpgresource.GenerateUserAgentString(d, config.UserAgent)
 	if err != nil {
@@ -5123,23 +5143,34 @@ func resourceContainerClusterUpdate(d *schema.ResourceData, meta interface{}) er
 
         // Set maintenance policy after upgrade so validation will use the new versions.
 	if d.HasChange("maintenance_policy") {
-		req := &container.SetMaintenancePolicyRequest{
-			MaintenancePolicy: expandMaintenancePolicy(d, meta),
+		name := containerClusterFullName(project, location, clusterName)
+		clusters := NewClient(config, userAgent).Projects.Locations.Clusters
+		req := &container.SetMaintenancePolicyRequest{}
+		get := clusters.Get(name)
+		set := clusters.SetMaintenancePolicy(name, req)
+		if config.UserProjectOverride {
+			get.Header().Set("X-Goog-User-Project", project)
+			set.Header().Set("X-Goog-User-Project", project)
 		}
 
-		updateF := func() error {
-			name := containerClusterFullName(project, location, clusterName)
-			return runClusterOperation(func() (*container.Operation, error) {
-				clusterSetMaintenancePolicyCall := NewClient(config, userAgent).Projects.Locations.Clusters.SetMaintenancePolicy(name, req)
-				if config.UserProjectOverride {
-					clusterSetMaintenancePolicyCall.Header().Add("X-Goog-User-Project", project)
+		external := d.Get("ignore_maintenance_exclusion_changes").(bool)
+		before, after := d.GetChange("maintenance_policy.#")
+		addingPolicy := before == 0 && after == 1
+		err := runClusterOperation(func() (*container.Operation, error) {
+			// Refresh the version and external exclusions together on each attempt.
+			if req.MaintenancePolicy == nil || external {
+				cluster, err := get.Do()
+				if external && err != nil {
+					return nil, fmt.Errorf("reading current GKE maintenance exclusions: %w", err)
 				}
-				return clusterSetMaintenancePolicyCall.Do()
-			}, "updating GKE cluster maintenance policy")
-		}
-
-		// Call update serially.
-		if err := updateF(); err != nil {
+				req.MaintenancePolicy = expandMaintenancePolicy(d, cluster)
+				if external && (req.MaintenancePolicy == nil || !canPreserveMaintenanceExclusions(cluster, addingPolicy)) {
+					return nil, fmt.Errorf("cannot preserve GKE maintenance exclusions without a current policy version")
+				}
+			}
+			return set.Do()
+		}, "updating GKE cluster maintenance policy")
+		if err != nil {
 			return err
 		}
 
@@ -6489,37 +6520,46 @@ func expandAutoIpamConfig(configured interface{}) *container.AutoIpamConfig {
 	}
 }
 
-func expandMaintenancePolicy(d *schema.ResourceData, meta interface{}) *container.MaintenancePolicy {
-	config := meta.(*transport_tpg.Config)
-	// We have to perform a full Get() as part of this, to get the fingerprint.  We can't do this
-	// at any other time, because the fingerprint update might happen between plan and apply.
-	// We can omit error checks, since to have gotten this far, a project is definitely configured.
-	project, _ := tpgresource.GetProject(d, config)
-	location, _ := tpgresource.GetLocation(d, config)
-	clusterName := d.Get("name").(string)
-	name := containerClusterFullName(project, location, clusterName)
-	userAgent, err :=  tpgresource.GenerateUserAgentString(d, config.UserAgent)
-	if err != nil {
-		return nil
+func canPreserveMaintenanceExclusions(cluster *container.Cluster, addingPolicy bool) bool {
+	if cluster == nil {
+		return false
 	}
-	clusterGetCall := NewClient(config, userAgent).Projects.Locations.Clusters.Get(name)
-	if config.UserProjectOverride {
-		clusterGetCall.Header().Add("X-Goog-User-Project", project)
+	policy := cluster.MaintenancePolicy
+	if policy == nil {
+		return addingPolicy
 	}
-	cluster, _ := clusterGetCall.Do()
-	resourceVersion := ""
-	exclusions := make(map[string]container.TimeWindow)
-	if cluster != nil && cluster.MaintenancePolicy != nil {
-		// If the cluster doesn't exist or if there is a read error of any kind, we will pass in an empty
-		// resourceVersion.  If there happens to be a change to maintenance policy, we will fail at that
-		// point.  This is a compromise between code cleanliness and a slightly worse user experience in
-		// an unlikely error case - we choose code cleanliness.
-		resourceVersion = cluster.MaintenancePolicy.ResourceVersion
+	if policy.ResourceVersion != "" {
+		return true
+	}
+	// Only the first window on an empty policy can be written without a version.
+	if !addingPolicy || policy.DisruptionBudget != nil {
+		return false
+	}
+	w := policy.Window
+	return w == nil || (len(w.MaintenanceExclusions) == 0 && w.DailyMaintenanceWindow == nil &&
+		w.RecurringWindow == nil && w.RecurringMaintenanceWindow == nil)
+}
 
-		// Having a MaintenancePolicy doesn't mean that you need MaintenanceExclusions, but if they were set,
-		// they need to be assigned to exclusions.
-		if cluster.MaintenancePolicy.Window != nil && cluster.MaintenancePolicy.Window.MaintenanceExclusions != nil {
-			exclusions = cluster.MaintenancePolicy.Window.MaintenanceExclusions
+func expandMaintenancePolicy(d *schema.ResourceData, cluster *container.Cluster) *container.MaintenancePolicy {
+	resourceVersion := ""
+	external := d.Get("ignore_maintenance_exclusion_changes").(bool)
+	var exclusions map[string]container.TimeWindow
+	if cluster != nil && cluster.MaintenancePolicy != nil {
+		policy := cluster.MaintenancePolicy
+		resourceVersion = policy.ResourceVersion
+		if policy.Window != nil {
+			exclusions = policy.Window.MaintenanceExclusions
+		}
+	}
+
+	if external {
+		// An end-of-support exclusion must not also specify a fixed end time.
+		exclusions = maps.Clone(exclusions)
+		for name, window := range exclusions {
+			if opts := window.MaintenanceExclusionOptions; opts != nil && opts.EndTimeBehavior == "UNTIL_END_OF_SUPPORT" {
+				window.EndTime = ""
+				exclusions[name] = window
+			}
 		}
 	}
 
@@ -6535,10 +6575,8 @@ func expandMaintenancePolicy(d *schema.ResourceData, meta interface{}) *containe
 	}
 	maintenancePolicy := l[0].(map[string]interface{})
 
-	if maintenanceExclusions, ok := maintenancePolicy["maintenance_exclusion"]; ok {
-		for k := range exclusions {
-			delete(exclusions, k)
-		}
+	if maintenanceExclusions, ok := maintenancePolicy["maintenance_exclusion"]; ok && !external {
+		exclusions = make(map[string]container.TimeWindow)
 		for _, me := range maintenanceExclusions.(*schema.Set).List() {
 			exclusion := me.(map[string]interface{})
 			exclusions[exclusion["exclusion_name"].(string)] = container.TimeWindow{
@@ -9720,6 +9758,31 @@ func containerClusterSkipNodePoolRefreshCustomizeDiff(_ context.Context, diff *s
 	}
 	if nodePool.LengthInt() > 0 {
 		return fmt.Errorf("skip_node_pool_refresh cannot be true when inline node_pool blocks are defined; use google_container_node_pool resources instead, or unset skip_node_pool_refresh")
+	}
+	return nil
+}
+
+func suppressExternalMaintenanceExclusions(_, _, _ string, d *schema.ResourceData) bool {
+	return d.Get("ignore_maintenance_exclusion_changes").(bool)
+}
+
+func containerClusterMaintenanceExclusionCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	if !diff.NewValueKnown("ignore_maintenance_exclusion_changes") {
+		return fmt.Errorf("ignore_maintenance_exclusion_changes must be known at plan time")
+	}
+	raw := diff.GetRawConfig()
+	if raw.IsNull() || !diff.Get("ignore_maintenance_exclusion_changes").(bool) {
+		return nil
+	}
+
+	// Check configuration, since the plan can already contain external exclusions.
+	policies := raw.GetAttr("maintenance_policy")
+	if policies.IsNull() || (policies.IsKnown() && policies.LengthInt() == 0) {
+		return nil
+	}
+	exclusions, err := cty.IndexIntPath(0).GetAttr("maintenance_exclusion").Apply(policies)
+	if err != nil || !exclusions.IsKnown() || (!exclusions.IsNull() && exclusions.LengthInt() > 0) {
+		return fmt.Errorf("omit maintenance_exclusion blocks when ignore_maintenance_exclusion_changes is true")
 	}
 	return nil
 }

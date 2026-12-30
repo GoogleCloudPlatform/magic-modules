@@ -4774,6 +4774,27 @@ func TestAccContainerCluster_withMaintenanceExclusionWindow(t *testing.T) {
 	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
 	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
 
+	external := map[string]interface{}{"cluster": cluster, "network": networkName, "subnetwork": subnetworkName, "ignore": true}
+	managed := map[string]interface{}{"cluster": cluster, "network": networkName, "subnetwork": subnetworkName, "ignore": false}
+	unset := map[string]interface{}{"cluster": cluster, "network": networkName, "subnetwork": subnetworkName, "ignore": nil}
+
+	checkExternal := resource.TestCheckResourceAttr(resourceName, "ignore_maintenance_exclusion_changes", "true")
+	checkManaged := resource.TestCheckResourceAttr(resourceName, "ignore_maintenance_exclusion_changes", "false")
+	expectUpdate := resource.ConfigPlanChecks{
+		PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate)},
+	}
+	importStep := resource.TestStep{
+		ResourceName:        resourceName,
+		ImportStateIdPrefix: "us-east1-b/",
+		ImportState:         true,
+		ImportStateVerify:   true,
+		// GKE does not store deletion_protection, which defaults to true on import.
+		ImportStateVerifyIgnore: []string{"deletion_protection"},
+	}
+	importExternal := importStep
+	// The ownership flag is also local to Terraform and defaults to false on import.
+	importExternal.ImportStateVerifyIgnore = []string{"deletion_protection", "ignore_maintenance_exclusion_changes"}
+
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:     func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
@@ -4804,6 +4825,40 @@ func TestAccContainerCluster_withMaintenanceExclusionWindow(t *testing.T) {
 				ImportStateVerify:   true,
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
+			// Hand off exclusions while changing the daily window.
+			{
+				Config:           testAccContainerCluster_maintenanceExclusionOwnership(external),
+				ConfigPlanChecks: expectUpdate,
+				Check: resource.ComposeTestCheckFunc(
+					checkExternal,
+					resource.TestCheckResourceAttr(resourceName, "maintenance_policy.0.daily_maintenance_window.0.start_time", "04:00"),
+					resource.TestCheckResourceAttr(resourceName, "maintenance_policy.0.maintenance_exclusion.0.exclusion_name", "batch job"),
+				),
+			},
+			importExternal,
+			// Returning ownership to Terraform with an empty list removes the exclusion.
+			{
+				Config:           testAccContainerCluster_maintenanceExclusionOwnership(managed),
+				ConfigPlanChecks: expectUpdate,
+				Check: resource.ComposeTestCheckFunc(
+					checkManaged,
+					resource.TestCheckResourceAttr(resourceName, "maintenance_policy.0.maintenance_exclusion.#", "0"),
+				),
+			},
+			importStep,
+			// Change only the flag, then unset it to restore the default.
+			{
+				Config:           testAccContainerCluster_maintenanceExclusionOwnership(external),
+				ConfigPlanChecks: expectUpdate,
+				Check:            checkExternal,
+			},
+			importExternal,
+			{
+				Config:           testAccContainerCluster_maintenanceExclusionOwnership(unset),
+				ConfigPlanChecks: expectUpdate,
+				Check:            checkManaged,
+			},
+			importStep,
 		},
 	})
 }
@@ -13808,6 +13863,26 @@ resource "google_container_cluster" "with_maintenance_exclusion_window" {
   deletion_protection = false
 }
 `, clusterName, w1startTime, w1endTime, networkName, subnetworkName)
+}
+
+func testAccContainerCluster_maintenanceExclusionOwnership(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "with_maintenance_exclusion_window" {
+  name                                 = "%{cluster}"
+  location                             = "us-east1-b"
+  initial_node_count                   = 1
+  network                              = "%{network}"
+  subnetwork                           = "%{subnetwork}"
+  deletion_protection                  = false
+  ignore_maintenance_exclusion_changes = %{ignore}
+
+  maintenance_policy {
+    daily_maintenance_window {
+      start_time = "04:00"
+    }
+  }
+}
+`, context)
 }
 
 func testAccContainerCluster_withExclusion_DailyMaintenanceWindow(clusterName, w1startTime, w1endTime, networkName, subnetworkName string) string {
