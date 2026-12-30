@@ -124,6 +124,30 @@ var resourceSchemaRule_RemovingAField_TestCases = []resourceSchemaTestCase{
 		},
 		expectedFields: []string{"field-a", "field-b"},
 	},
+	{
+		name: "removing explicit top-level id is not breaking",
+		resourceDiff: diff.ResourceDiff{
+			Fields: map[string]diff.FieldDiff{
+				"id": diff.FieldDiff{
+					Old: &schema.Schema{Type: schema.TypeString, Computed: true},
+					New: nil,
+				},
+			},
+		},
+		expectedFields: []string{},
+	},
+	{
+		name: "removing nested id is breaking",
+		resourceDiff: diff.ResourceDiff{
+			Fields: map[string]diff.FieldDiff{
+				"parent.id": diff.FieldDiff{
+					Old: &schema.Schema{Type: schema.TypeString, Computed: true},
+					New: nil,
+				},
+			},
+		},
+		expectedFields: []string{"parent.id"},
+	},
 }
 
 var resourceSchemaRule_AddingExactlyOneOf_TestCases = []resourceSchemaTestCase{

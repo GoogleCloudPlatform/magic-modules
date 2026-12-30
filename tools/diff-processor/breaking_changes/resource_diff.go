@@ -28,6 +28,13 @@ func RemovingAFieldMessages(resource string, resourceDiff diff.ResourceDiff) []s
 	fieldsRemoved := []string{}
 	for field, fieldDiff := range resourceDiff.Fields {
 		if fieldDiff.Old != nil && fieldDiff.New == nil {
+			// SDKv2's CoreConfigSchema() implicitly adds a top-level "id" attribute
+			// (TypeString, Optional+Computed) whenever a resource omits it from
+			// Schema, so removing an explicit top-level "id" entry does not remove
+			// the attribute from the Terraform schema.
+			if field == "id" {
+				continue
+			}
 			fieldsRemoved = append(fieldsRemoved, field)
 		}
 	}

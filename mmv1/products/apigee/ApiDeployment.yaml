@@ -92,11 +92,6 @@ parameters:
     description: |
       The revision of the API proxy to be deployed.
 properties:
-  - name: id
-    type: String
-    description: |
-      The ID of the API deployment in the format `organizations/{{org_id}}/environments/{{environment}}/apis/{{proxy_id}}/revisions/{{revision}}/deployments`.
-    output: true
   - name: service_account
     type: String
     description: |
