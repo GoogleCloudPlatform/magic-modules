@@ -1,0 +1,11 @@
+// The planned value of state may be unknown, so compare against the prior value.
+currentState, _ := d.GetChange("state")
+stateMethod := storageFtpServerStateMethod(currentState.(string), d.Get("desired_state").(string))
+
+// Start the server before applying other changes, and stop it after them, so that
+// updates are made to a running server where possible.
+if stateMethod == "start" {
+	if err := modifyStorageFtpServerState(d, config, project, billingProject, userAgent, stateMethod, d.Timeout(schema.TimeoutUpdate)); err != nil {
+		return err
+	}
+}

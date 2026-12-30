@@ -41,6 +41,11 @@ async:
 autogen_async: true
 custom_code:
   constants: 'templates/terraform/constants/storage_ftp_server.go.tmpl'
+  post_create: 'templates/terraform/post_create/storage_ftp_server.go.tmpl'
+  pre_update: 'templates/terraform/pre_update/storage_ftp_server.go.tmpl'
+  post_update: 'templates/terraform/post_update/storage_ftp_server.go.tmpl'
+custom_diff:
+  - 'resourceStorageFtpServerDesiredStateCustomizeDiff'
 samples:
   - name: 'storage_ftp_server_internal'
     primary_resource_id: 'internal_server'
@@ -74,6 +79,15 @@ samples:
         vars:
           enabled: null
           verbosity: 'TRANSFERS_AND_AUTH_ONLY'
+virtual_fields:
+  - name: 'desired_state'
+    type: Enum
+    description: |
+      The desired state of the server. Set this field to `ACTIVE` to start the server, and `STOPPED` to stop it.
+      If unset, Terraform does not start or stop the server, and new servers are left running.
+    enum_values:
+      - 'ACTIVE'
+      - 'STOPPED'
 parameters:
   - name: 'location'
     type: String

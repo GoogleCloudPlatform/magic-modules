@@ -36,3 +36,61 @@ func resourceStorageFtpServerConsumerRejectListHash(v interface{}) int {
 
 	return tpgresource.Hashcode(fmt.Sprintf("%v", m["project"]))
 }
+
+// storageFtpServerStateMethod returns the custom method ("start" or "stop") that moves a server
+// from its current state to desiredState, or "" if there is nothing to do.
+func storageFtpServerStateMethod(currentState, desiredState string) string {
+	stopped := currentState == "STOPPED" || currentState == "STOPPING"
+	switch {
+	case desiredState == "ACTIVE" && stopped:
+		return "start"
+	case desiredState == "STOPPED" && !stopped:
+		return "stop"
+	}
+	return ""
+}
+
+// resourceStorageFtpServerDesiredStateCustomizeDiff plans an update when the server was started or
+// stopped outside of Terraform and no longer matches desired_state.
+func resourceStorageFtpServerDesiredStateCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	if diff.Id() == "" {
+		return nil
+	}
+	currentState, _ := diff.GetChange("state")
+	if storageFtpServerStateMethod(currentState.(string), diff.Get("desired_state").(string)) == "" {
+		return nil
+	}
+	return diff.SetNewComputed("state")
+}
+
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+
+// modifyStorageFtpServerState calls the given custom method ("start" or "stop") and waits for it to finish.
+func modifyStorageFtpServerState(d *schema.ResourceData, config *transport_tpg.Config, project, billingProject, userAgent, method string, timeout time.Duration) error {
+	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}location{{"}}"}}/servers/{{"{{"}}server_id{{"}}"}}:"+method)
+	if err != nil {
+		return err
+	}
+
+	if bp, err := tpgresource.GetBillingProject(d, config); err == nil {
+		billingProject = bp
+	}
+
+	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "POST",
+		Project:   billingProject,
+		RawURL:    url,
+		UserAgent: userAgent,
+		Timeout:   timeout,
+	})
+	if err != nil {
+		return fmt.Errorf("Error calling %s on Server %q: %s", method, d.Id(), err)
+	}
+
+	if err := StorageFtpOperationWaitTime(config, res, project, fmt.Sprintf("Calling %s on Server", method), userAgent, timeout); err != nil {
+		return fmt.Errorf("Error waiting for %s on Server %q: %s", method, d.Id(), err)
+	}
+	return nil
+}
+{{- end }}
