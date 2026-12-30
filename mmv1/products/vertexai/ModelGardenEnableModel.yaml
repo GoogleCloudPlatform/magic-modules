@@ -24,6 +24,11 @@ description: |
   ~> **Note:** The underlying API does not provide a way to disable a model
   once it has been enabled, so destroying this resource only removes it from
   Terraform state and does not affect the project's enablement status.
+
+  ~> **Note:** The request is sent to one regional endpoint: `region`, or
+  the provider region when `region` is not set. To send the request to
+  several regions, declare one resource per region, for example with
+  `for_each`.
 references:
   guides:
     Use models in Model Garden: https://cloud.google.com/vertex-ai/generative-ai/docs/model-garden/use-models
@@ -60,6 +65,17 @@ samples:
         min_version: beta
         resource_id_vars:
           publisher_model_name: publishers/google/models/paligemma@paligemma-224-float32
+  - name: vertex_ai_model_garden_enable_model_region
+    min_version: beta
+    primary_resource_id: enable
+    # Handwritten test required since the resource does not support read,
+    # delete, or import.
+    exclude_test: true
+    steps:
+      - name: vertex_ai_model_garden_enable_model_region
+        min_version: beta
+        resource_id_vars:
+          publisher_model_name: publishers/google/models/paligemma@paligemma-224-float32
 parameters:
   - name: publisherModelName
     type: String
@@ -71,6 +87,16 @@ parameters:
     immutable: true
     url_param_only: true
     required: true
+  - name: region
+    type: String
+    description: |-
+      The region whose Vertex AI endpoint receives the request, for example
+      `us-central1`. Use a single region, not `global` or a multi-region such
+      as `us` or `eu`. If not specified when the resource is created, the
+      provider region is used. This field has no effect with a custom endpoint
+      that has no region placeholder.
+    url_param_only: true
+    default_from_api: true
 properties:
   - name: publisherEndpoint
     type: String
