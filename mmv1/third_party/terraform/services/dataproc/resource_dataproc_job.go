@@ -17,7 +17,7 @@ import (
 	"google.golang.org/api/dataproc/v1"
 )
 
-var jobTypes = []string{"pyspark_config", "spark_config", "hadoop_config", "hive_config", "pig_config", "sparksql_config", "presto_config"}
+var jobTypes = []string{"pyspark_config", "spark_config", "hadoop_config", "hive_config", "pig_config", "sparksql_config", "presto_config", "flink_config"}
 
 func ResourceDataprocJob() *schema.Resource {
 	return &schema.Resource{
@@ -214,6 +214,7 @@ func ResourceDataprocJob() *schema.Resource {
 			"pig_config":      pigSchema,
 			"sparksql_config": sparkSqlSchema,
 			"presto_config":   prestoSchema,
+			"flink_config":    flinkSchema,
 			//UDP schema start
 			"deletion_policy": tpgresource.DeletionPolicySchemaEntry("DELETE"),
 			//UDP schema end
@@ -301,6 +302,11 @@ func resourceDataprocJobCreate(d *schema.ResourceData, meta interface{}) error {
 	if v, ok := d.GetOk("presto_config"); ok {
 		config := tpgresource.ExtractFirstMapConfig(v.([]interface{}))
 		submitReq.Job.PrestoJob = expandPrestoJob(config)
+	}
+
+	if v, ok := d.GetOk("flink_config"); ok {
+		config := tpgresource.ExtractFirstMapConfig(v.([]interface{}))
+		submitReq.Job.FlinkJob = expandFlinkJob(config)
 	}
 
 	// Submit the job
@@ -415,6 +421,12 @@ func resourceDataprocJobRead(d *schema.ResourceData, meta interface{}) error {
 	if job.PrestoJob != nil {
 		if err := d.Set("presto_config", flattenPrestoJob(job.PrestoJob)); err != nil {
 			return fmt.Errorf("Error setting presto_config: %s", err)
+		}
+	}
+
+	if job.FlinkJob != nil {
+		if err := d.Set("flink_config", flattenFlinkJob(job.FlinkJob)); err != nil {
+			return fmt.Errorf("Error setting flink_config: %s", err)
 		}
 	}
 
@@ -1328,6 +1340,131 @@ func expandPrestoJob(config map[string]interface{}) *dataproc.PrestoJob {
 
 	return job
 
+}
+
+// ---- Flink Job ----
+
+var flinkSchema = &schema.Schema{
+	Type:         schema.TypeList,
+	Optional:     true,
+	ForceNew:     true,
+	MaxItems:     1,
+	Description:  `The config of Flink job.`,
+	ExactlyOneOf: jobTypes,
+	Elem: &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			// main driver: can be only one of main_class | main_jar_file_uri
+			"main_class": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				ForceNew:     true,
+				Description:  `The name of the driver's main class. The jar file that contains the class must be in the default CLASSPATH or specified in jar_file_uris. Conflicts with main_jar_file_uri.`,
+				ExactlyOneOf: []string{"flink_config.0.main_class", "flink_config.0.main_jar_file_uri"},
+			},
+
+			"main_jar_file_uri": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				ForceNew:     true,
+				Description:  `The HCFS URI of the jar file that contains the main class. Conflicts with main_class.`,
+				ExactlyOneOf: []string{"flink_config.0.main_jar_file_uri", "flink_config.0.main_class"},
+			},
+
+			"args": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Description: `The arguments to pass to the driver. Do not include arguments, such as --conf, that can be set as job properties, since a collision might occur that causes an incorrect job submission.`,
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+
+			"jar_file_uris": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Description: `HCFS URIs of jar files to add to the CLASSPATHs of the Flink driver and tasks.`,
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+
+			"savepoint_uri": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: `HCFS URI of the savepoint, which contains the last saved progress for starting the current job.`,
+			},
+
+			"properties": {
+				Type:        schema.TypeMap,
+				Optional:    true,
+				ForceNew:    true,
+				Description: `A mapping of property names to values, used to configure Flink. Properties that conflict with values set by the Dataproc API might be overwritten. Can include properties set in /etc/flink/conf/flink-defaults.conf and classes in user code.`,
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+
+			"logging_config": {
+				Type:        schema.TypeList,
+				Description: "The runtime logging config of the job.",
+				Optional:    true,
+				ForceNew:    true,
+				MaxItems:    1,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"driver_log_levels": {
+							Type:        schema.TypeMap,
+							Description: "The per-package log levels for the driver. This may include 'root' package name to configure rootLogger. Examples: 'com.google = FATAL', 'root = INFO', 'org.apache = DEBUG'.",
+							Required:    true,
+							ForceNew:    true,
+							Elem:        &schema.Schema{Type: schema.TypeString},
+						},
+					},
+				},
+			},
+		},
+	},
+}
+
+func flattenFlinkJob(job *dataproc.FlinkJob) []map[string]interface{} {
+	return []map[string]interface{}{
+		{
+			"main_class":        job.MainClass,
+			"main_jar_file_uri": job.MainJarFileUri,
+			"args":              job.Args,
+			"jar_file_uris":     job.JarFileUris,
+			"savepoint_uri":     job.SavepointUri,
+			"properties":        job.Properties,
+			"logging_config":    flattenLoggingConfig(job.LoggingConfig),
+		},
+	}
+}
+
+func expandFlinkJob(config map[string]interface{}) *dataproc.FlinkJob {
+	job := &dataproc.FlinkJob{}
+	if v, ok := config["main_class"]; ok {
+		job.MainClass = v.(string)
+	}
+	if v, ok := config["main_jar_file_uri"]; ok {
+		job.MainJarFileUri = v.(string)
+	}
+	if v, ok := config["args"]; ok {
+		job.Args = tpgresource.ConvertStringArr(v.([]interface{}))
+	}
+	if v, ok := config["jar_file_uris"]; ok {
+		job.JarFileUris = tpgresource.ConvertStringArr(v.([]interface{}))
+	}
+	if v, ok := config["savepoint_uri"]; ok {
+		job.SavepointUri = v.(string)
+	}
+	if v, ok := config["properties"]; ok {
+		job.Properties = tpgresource.ConvertStringMap(v.(map[string]interface{}))
+	}
+	if v, ok := config["logging_config"]; ok {
+		if l := v.([]interface{}); len(l) > 0 {
+			cfg := tpgresource.ExtractFirstMapConfig(l)
+			job.LoggingConfig = expandLoggingConfig(cfg)
+		}
+	}
+
+	return job
 }
 
 // ---- Other flatten / expand methods ----
