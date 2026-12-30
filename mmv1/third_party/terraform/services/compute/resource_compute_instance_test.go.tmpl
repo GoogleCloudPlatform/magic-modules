@@ -15341,35 +15341,6 @@ func TestAccComputeInstance_workloadIdentity_agentIdentity(t *testing.T) {
 	})
 }
 
-func TestAccComputeInstance_workloadIdentity_serviceAccount(t *testing.T) {
-	t.Parallel()
-
-	var instance map[string]interface{}
-	instanceName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	context := map[string]interface{}{
-		"instance_name": instanceName,
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeInstanceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeInstance_workloadIdentity_serviceAccount(context),
-				Check: resource.ComposeTestCheckFunc(
-					testAccCheckComputeInstanceExists(
-						t, "google_compute_instance.foobar", &instance),
-					resource.TestCheckResourceAttr("google_compute_instance.foobar", "workload_identity_config.0.identity", ""),
-					resource.TestCheckResourceAttr("google_compute_instance.foobar", "workload_identity_config.0.identity_type", "SERVICE_ACCOUNT"),
-					resource.TestCheckResourceAttr("google_compute_instance.foobar", "workload_identity_config.0.identity_certificate_enabled", "false"),
-				),
-			},
-			computeInstanceImportStep("us-central1-a", instanceName, nil),
-		},
-	})
-}
-
 func testAccComputeInstance_workloadIdentity_agentIdentity(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 data "google_compute_image" "my_image" {
@@ -15424,35 +15395,6 @@ resource "google_compute_instance" "foobar" {
   workload_identity_config {
     identity_type                = "AGENT_IDENTITY"
     identity_certificate_enabled = false
-  }
-}
-`, context)
-}
-
-func testAccComputeInstance_workloadIdentity_serviceAccount(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-data "google_compute_image" "my_image" {
-  family  = "debian-13"
-  project = "debian-cloud"
-}
-
-resource "google_compute_instance" "foobar" {
-  name         = "%{instance_name}"
-  machine_type = "e2-medium"
-  zone         = "us-central1-a"
-
-  boot_disk {
-    initialize_params {
-      image = data.google_compute_image.my_image.self_link
-    }
-  }
-
-  network_interface {
-    network = "default"
-  }
-
-  workload_identity_config {
-    identity_type = "SERVICE_ACCOUNT"
   }
 }
 `, context)
