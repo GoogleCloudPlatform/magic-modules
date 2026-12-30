@@ -1,0 +1,13 @@
+resource "google_apihub_plugin" "{{$.PrimaryResourceId}}" {
+  project         = "{{index $.Vars "project"}}"
+  location        = "us-central1"
+  display_name    = "Test Plugin"
+  plugin_id       = "{{index $.ResourceIdVars "plugin_id"}}"
+  plugin_category = "API_GATEWAY"
+  actions_config {
+    id           = "sync-metadata"
+    display_name = "Sync Metadata"
+    description  = "Syncs API metadata."
+    trigger_mode = "NON_API_HUB_MANAGED"
+  }
+}

@@ -1,9 +1,11 @@
 resource "google_apihub_plugin" "{{$.PrimaryResourceId}}" {
+  project = "{{index $.Vars "project"}}"
   location = "us-central1"
   display_name = "Test Plugin"
   description="Test description"
   plugin_id = "{{index $.ResourceIdVars "plugin_id"}}"
   plugin_category = "API_GATEWAY"
+  gateway_type = "OTHERS"
   actions_config {
     id = "sync-metadata"
     display_name = "Sync Metadata"

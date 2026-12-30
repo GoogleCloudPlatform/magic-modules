@@ -25,16 +25,38 @@ import_format:
 exclude_sweeper: true
 autogen_status: UGx1Z2lu
 autogen_async: true
+async:
+  type: OpAsync
+  operation:
+    timeouts:
+      insert_minutes: 20
+      update_minutes: 20
+      delete_minutes: 20
+    base_url: '{{op_id}}'
+  actions:
+    - delete
+  include_project: false
 samples:
+  - name: apihub_plugin_basic
+    primary_resource_id: apihub_plugin_basic
+    steps:
+      - name: apihub_plugin_basic
+        resource_id_vars:
+          plugin_id: plugin-basic
+        vars:
+          project: null
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
   - name: apihub_plugin_full
     primary_resource_id: apihub_plugin_full
-    # API hub instance needs to be created before this, and end to end creation of that resource using Terraform is not yet supported.
-    exclude_test: true
-    external_providers: [time]
     steps:
       - name: apihub_plugin_full
         resource_id_vars:
           plugin_id: plugin-full
+        vars:
+          project: null
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
 parameters:
   - name: location
     type: String
@@ -263,3 +285,17 @@ properties:
     type: String
     description: Timestamp indicating when the plugin was last updated.
     output: true
+  - name: gatewayType
+    type: String
+    description: |-
+      The type of the gateway.
+      Possible values:
+      APIGEE_X_AND_HYBRID
+      APIGEE_EDGE_PUBLIC_CLOUD
+      APIGEE_EDGE_PRIVATE_CLOUD
+      CLOUD_API_GATEWAY
+      CLOUD_ENDPOINTS
+      API_DISCOVERY
+      OTHERS
+      AWS_API_GATEWAY
+      AZURE_API_MANAGEMENT
