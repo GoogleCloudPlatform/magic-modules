@@ -1022,7 +1022,6 @@ properties:
                   description: The port of an endpoint usually specified for a connection.
                 - name: privateIpAddress
                   type: String
-                  ignore_read: true
                   description: |-
                     The private IP address of the connection's endpoint in the customer's VCN,
                     typically a database endpoint or a big data endpoint (e.g. Kafka bootstrap

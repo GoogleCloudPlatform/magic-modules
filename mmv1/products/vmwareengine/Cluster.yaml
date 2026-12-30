@@ -378,7 +378,6 @@ properties:
             type: String
         - name: ignoreColocation
           type: Boolean
-          ignore_read: true
           description: |-
             Optional. If set to true, the colocation requirement will be ignored.
             If set to false, the colocation requirement will be enforced.
