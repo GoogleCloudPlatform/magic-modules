@@ -105,6 +105,19 @@ samples:
           url_map_name: 'url-map'
           backend_service_name: 'backend-service'
           http_health_check_name: 'http-health-check'
+  - name: 'target_https_proxy_authorization_policy'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      target_https_proxy_name: 'authz-proxy'
+      authorization_policy_name: 'my-authz-policy'
+      authorization_policy_updated_name: 'my-authz-policy-2'
+      url_map_name: 'url-map'
+      backend_service_name: 'backend-service'
+      health_check_name: 'http-health-check'
+    steps:
+      - name: 'target_https_proxy_authorization_policy'
+      - name: 'target_https_proxy_authorization_policy_update'
+      - name: 'target_https_proxy_authorization_policy_clear'
 parameters:
 properties:
   - name: 'creationTimestamp'
@@ -264,6 +277,27 @@ properties:
     fingerprint_name: 'fingerprint'
     resource: 'ServerTlsPolicy'
     imports: 'selfLink'
+  - name: 'authorizationPolicy'
+    type: String
+    description: |
+      A URL referring to a networksecurity.AuthorizationPolicy resource that describes
+      how the proxy should authorize inbound traffic. If left blank, access will not be
+      restricted by an authorization policy.
+
+      Refer to the AuthorizationPolicy resource for additional details.
+
+      authorizationPolicy only applies to a global TargetHttpsProxy attached to
+      globalForwardingRules with the loadBalancingScheme set to INTERNAL_SELF_MANAGED.
+
+      If you remove this field from your configuration at the same time as
+      deleting or recreating a referenced AuthorizationPolicy resource, you will
+      receive an error indicating the resource is in use. Use
+      lifecycle.create_before_destroy within the AuthorizationPolicy resource to
+      avoid this.
+    update_url: 'projects/{{project}}/global/targetHttpsProxies/{{name}}'
+    update_verb: 'PATCH'
+    fingerprint_name: 'fingerprint'
+    diff_suppress_func: 'tpgresource.CompareResourceNames'
   - name: 'fingerprint'
     type: Fingerprint
     description: |
