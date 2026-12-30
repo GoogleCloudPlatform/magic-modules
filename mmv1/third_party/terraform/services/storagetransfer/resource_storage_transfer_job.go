@@ -412,7 +412,7 @@ func ResourceStorageTransferJob() *schema.Resource {
 						},
 						"repeat_interval": {
 							Type:         schema.TypeString,
-							ValidateFunc: verify.ValidateDuration(),
+							ValidateFunc: verify.ValidateGoDuration(),
 							Optional:     true,
 							Description:  `Interval between the start of each scheduled transfer. If unspecified, the default value is 24 hours. This value may not be less than 1 hour. A duration in seconds with up to nine fractional digits, terminated by 's'. Example: "3.5s".`,
 							Default:      "86400s",
@@ -460,14 +460,14 @@ func objectConditionsSchema(objectConditionsKeys []string) *schema.Schema {
 			Schema: map[string]*schema.Schema{
 				"min_time_elapsed_since_last_modification": {
 					Type:         schema.TypeString,
-					ValidateFunc: verify.ValidateDuration(),
+					ValidateFunc: verify.ValidateGoDuration(),
 					Optional:     true,
 					AtLeastOneOf: objectConditionsKeys,
 					Description:  `A duration in seconds with up to nine fractional digits, terminated by 's'. Example: "3.5s".`,
 				},
 				"max_time_elapsed_since_last_modification": {
 					Type:         schema.TypeString,
-					ValidateFunc: verify.ValidateDuration(),
+					ValidateFunc: verify.ValidateGoDuration(),
 					Optional:     true,
 					AtLeastOneOf: objectConditionsKeys,
 					Description:  `A duration in seconds with up to nine fractional digits, terminated by 's'. Example: "3.5s".`,

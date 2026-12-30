@@ -54,22 +54,22 @@ func CredentialsValidator() validator.String {
 	return credentialsValidator{}
 }
 
-// Non Negative Duration Validator
-type nonnegativedurationValidator struct {
+// Non Negative Go Duration Validator
+type nonNegativeGoDurationValidator struct {
 }
 
 // Description describes the validation in plain text formatting.
-func (v nonnegativedurationValidator) Description(_ context.Context) string {
+func (v nonNegativeGoDurationValidator) Description(_ context.Context) string {
 	return "value expected to be a string representing a non-negative duration"
 }
 
 // MarkdownDescription describes the validation in Markdown formatting.
-func (v nonnegativedurationValidator) MarkdownDescription(ctx context.Context) string {
+func (v nonNegativeGoDurationValidator) MarkdownDescription(ctx context.Context) string {
 	return v.Description(ctx)
 }
 
 // ValidateString performs the validation.
-func (v nonnegativedurationValidator) ValidateString(ctx context.Context, request validator.StringRequest, response *validator.StringResponse) {
+func (v nonNegativeGoDurationValidator) ValidateString(ctx context.Context, request validator.StringRequest, response *validator.StringResponse) {
 	if request.ConfigValue.IsNull() || request.ConfigValue.IsUnknown() {
 		return
 	}
@@ -86,11 +86,9 @@ func (v nonnegativedurationValidator) ValidateString(ctx context.Context, reques
 	}
 }
 
-// NonNegativeDurationValidator validates a non-negative Go time.ParseDuration
-// string, not google.protobuf.Duration (which is seconds-only and normally
-// omits client-side validation).
-func NonNegativeDurationValidator() validator.String {
-	return nonnegativedurationValidator{}
+// NonNegativeGoDurationValidator validates a non-negative Go time.ParseDuration string.
+func NonNegativeGoDurationValidator() validator.String {
+	return nonNegativeGoDurationValidator{}
 }
 
 // Non Empty String Validator
@@ -175,23 +173,21 @@ func (v ServiceAccountEmailValidator) ValidateString(ctx context.Context, req va
 	}
 }
 
-// BoundedDuration validates a Go time.ParseDuration string within
-// [MinDuration, MaxDuration], not google.protobuf.Duration (which is
-// seconds-only and normally omits client-side validation).
-type BoundedDuration struct {
+// BoundedGoDuration validates a Go time.ParseDuration string within [MinDuration, MaxDuration].
+type BoundedGoDuration struct {
 	MinDuration time.Duration
 	MaxDuration time.Duration
 }
 
-func (v BoundedDuration) Description(ctx context.Context) string {
+func (v BoundedGoDuration) Description(ctx context.Context) string {
 	return fmt.Sprintf("value must be a valid duration string between %v and %v", v.MinDuration, v.MaxDuration)
 }
 
-func (v BoundedDuration) MarkdownDescription(ctx context.Context) string {
+func (v BoundedGoDuration) MarkdownDescription(ctx context.Context) string {
 	return v.Description(ctx)
 }
 
-func (v BoundedDuration) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+func (v BoundedGoDuration) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
 	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
 		return
 	}

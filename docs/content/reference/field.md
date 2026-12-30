@@ -622,7 +622,7 @@ Represents a `google.protobuf.Duration` JSON string (seconds ending in `s` with 
 
 - Automatically sets [`diff_suppress_func`](#diff_suppress_func) to `tpgresource.DurationDiffSuppress` when writable (not `output: true` and not under an `output: true` ancestor), with no automatic `ValidateFunc` or `state_func`.
 - Supports `output: true`, `Array` `item_type`, [`validation.regex`](#validation), and explicit `diff_suppress_func` overrides (for custom wrappers).
-- Cannot set redundant `diff_suppress_func: tpgresource.DurationDiffSuppress`, `verify.ValidateDuration()` or `verify.ValidateNonNegativeDuration()`, or be used as a `Map` `value_type`.
+- Cannot set redundant `diff_suppress_func: tpgresource.DurationDiffSuppress`, `verify.ValidateGoDuration()` or `verify.ValidateNonNegativeGoDuration()`, or be used as a `Map` `value_type`.
 - Requires [`set_hash_func`](#set_hash_func) on any enclosing `TypeSet` (`Array` with `is_set: true`, or `Map`) when writable, because SDKv2 hashes raw strings before running `DiffSuppressFunc`.
 
 Example:

@@ -53,7 +53,7 @@ func DataSourceGoogleServiceAccountAccessToken() *schema.Resource {
 			"lifetime": {
 				Type:         schema.TypeString,
 				Optional:     true,
-				ValidateFunc: verify.ValidateDuration(), // duration <=3600s; TODO: support validateDuration(min,max)
+				ValidateFunc: verify.ValidateGoDuration(), // duration <=3600s; TODO: support validateDuration(min,max)
 				Default:      "3600s",
 			},
 		},

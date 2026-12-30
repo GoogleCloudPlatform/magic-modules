@@ -72,7 +72,7 @@ func (p *googleEphemeralServiceAccountAccessToken) Schema(ctx context.Context, r
 				Optional:    true,
 				Computed:    true,
 				Validators: []validator.String{
-					fwvalidators.BoundedDuration{
+					fwvalidators.BoundedGoDuration{
 						MinDuration: 0,
 						MaxDuration: 3600 * time.Second,
 					},

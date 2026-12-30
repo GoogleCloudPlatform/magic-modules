@@ -20,7 +20,7 @@ func TestGoDurationParseRule(t *testing.T) {
 		want   []wantRef
 	}{
 		{
-			name: "flags all five symbols including import aliases and BoundedDuration struct literal",
+			name: "flags all five symbols including import aliases and BoundedGoDuration struct literal",
 			after: `package foo
 
 import (
@@ -31,18 +31,18 @@ import (
 
 func build(s string) {
 	_, _ = stdtime.ParseDuration(s)
-	_ = v.ValidateDuration()
-	_ = v.ValidateNonNegativeDuration()
-	_ = fwvalidators.BoundedDuration{}
-	_ = fwvalidators.NonNegativeDurationValidator()
+	_ = v.ValidateGoDuration()
+	_ = v.ValidateNonNegativeGoDuration()
+	_ = fwvalidators.BoundedGoDuration{}
+	_ = fwvalidators.NonNegativeGoDurationValidator()
 }
 `,
 			want: []wantRef{
 				{10, "time.ParseDuration"},
-				{11, "verify.ValidateDuration"},
-				{12, "verify.ValidateNonNegativeDuration"},
-				{13, "fwvalidators.BoundedDuration"},
-				{14, "fwvalidators.NonNegativeDurationValidator"},
+				{11, "verify.ValidateGoDuration"},
+				{12, "verify.ValidateNonNegativeGoDuration"},
+				{13, "fwvalidators.BoundedGoDuration"},
+				{14, "fwvalidators.NonNegativeGoDurationValidator"},
 			},
 		},
 		{
@@ -58,13 +58,13 @@ import (
 {{- if ne $.TargetVersionName "ga" }}
 func beta(s string) {
 	_, _ = time.ParseDuration(s)
-	_ = verify.ValidateDuration()
+	_ = verify.ValidateGoDuration()
 }
 {{- end }}
 `,
 			want: []wantRef{
 				{10, "time.ParseDuration"},
-				{11, "verify.ValidateDuration"},
+				{11, "verify.ValidateGoDuration"},
 			},
 		},
 		{
@@ -72,13 +72,13 @@ func beta(s string) {
 			path: "mmv1/templates/terraform/constants/foo.tmpl",
 			after: `{{/* time.ParseDuration(s) */}}
 // time.ParseDuration(s)
-_ = "verify.ValidateDuration()"
+_ = "verify.ValidateGoDuration()"
 d, err := time.ParseDuration(s)
-_ = fwvalidators.BoundedDuration{}
+_ = fwvalidators.BoundedGoDuration{}
 `,
 			want: []wantRef{
 				{4, "time.ParseDuration"},
-				{5, "fwvalidators.BoundedDuration"},
+				{5, "fwvalidators.BoundedGoDuration"},
 			},
 		},
 		{
@@ -99,7 +99,7 @@ import (
 func legacy(s string) {
 	_, _ = stdtime.ParseDuration(s)
 	_, _ = ParseDuration(s)
-	_ = verify.ValidateDuration()
+	_ = verify.ValidateGoDuration()
 }
 `,
 		},
@@ -123,6 +123,35 @@ func f(s string) {
 }
 `,
 			want: []wantRef{{7, "time.ParseDuration"}},
+		},
+		{
+			name: "allows 1-for-1 pre-rename migration and flags extra call",
+			before: `package foo
+
+import (
+	"github.com/hashicorp/terraform-provider-google/google/fwvalidators"
+	"github.com/hashicorp/terraform-provider-google/google/verify"
+)
+
+func f() {
+	_ = verify.ValidateDuration()
+	_ = fwvalidators.BoundedDuration{}
+}
+`,
+			after: `package foo
+
+import (
+	"github.com/hashicorp/terraform-provider-google/google/fwvalidators"
+	"github.com/hashicorp/terraform-provider-google/google/verify"
+)
+
+func f() {
+	_ = verify.ValidateGoDuration()
+	_ = verify.ValidateGoDuration()
+	_ = fwvalidators.BoundedGoDuration{}
+}
+`,
+			want: []wantRef{{10, "verify.ValidateGoDuration"}},
 		},
 		{
 			name:  "skips service test files",

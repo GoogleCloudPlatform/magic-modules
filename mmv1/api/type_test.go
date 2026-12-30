@@ -3162,14 +3162,14 @@ func TestTypeValidateDuration(t *testing.T) {
 			wantError: "property ttls of type Duration must not set redundant diff_suppress_func: tpgresource.DurationDiffSuppress",
 		},
 		{
-			name:      "rejects verify.ValidateDuration on scalar",
-			prop:      &Type{Name: "ttl", Type: "Duration", Validation: resource.Validation{Function: "verify.ValidateDuration()"}},
-			wantError: "property ttl of type Duration cannot use verify.ValidateDuration()",
+			name:      "rejects verify.ValidateGoDuration on scalar",
+			prop:      &Type{Name: "ttl", Type: "Duration", Validation: resource.Validation{Function: "verify.ValidateGoDuration()"}},
+			wantError: "property ttl of type Duration cannot use verify.ValidateGoDuration()",
 		},
 		{
-			name:      "rejects verify.ValidateNonNegativeDuration on Array item_validation",
-			prop:      &Type{Name: "ttls", Type: "Array", ItemType: &Type{Type: "Duration"}, ItemValidation: resource.Validation{Function: "verify.ValidateNonNegativeDuration()"}},
-			wantError: "property ttls[] of type Duration cannot use verify.ValidateNonNegativeDuration()",
+			name:      "rejects verify.ValidateNonNegativeGoDuration on Array item_validation",
+			prop:      &Type{Name: "ttls", Type: "Array", ItemType: &Type{Type: "Duration"}, ItemValidation: resource.Validation{Function: "verify.ValidateNonNegativeGoDuration()"}},
+			wantError: "property ttls[] of type Duration cannot use verify.ValidateNonNegativeGoDuration()",
 		},
 		{
 			name:      "rejects Map value_type without duplicate TypeSet error",
