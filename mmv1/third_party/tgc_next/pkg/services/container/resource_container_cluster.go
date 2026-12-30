@@ -1040,6 +1040,29 @@ func ResourceContainerCluster() *schema.Resource {
 							Optional:    true,
 							Description: `Specifies the name of the built-in default compute class to use for all workloads if not overridden (for example, "autopilot" or "autopilot-spot"). Requires default_compute_class_enabled to be set to true. See https://docs.cloud.google.com/kubernetes-engine/docs/how-to/run-pods-default-compute-classes#built-in-cc-cluster-default for supported values and minimum GKE version requirements.`,
 						},
+						"scale_to_zero_config": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							Computed:    true,
+							MaxItems:    1,
+							Description: `Configuration for cluster scale-to-zero.`,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"enabled": {
+										Type:        schema.TypeBool,
+										Required:    true,
+										Description: `Specifies whether Cluster Autoscaler should scale down the cluster to 0 nodes when there are no non-system workloads running. On Autopilot clusters, scale-to-zero is always enabled and enabled must be set to true. Removing scale_to_zero_config from configuration leaves the server setting unchanged; set enabled = false to disable on Standard clusters.`,
+									},
+									"delay": {
+										Type:             schema.TypeString,
+										Optional:         true,
+										Computed:         true,
+										DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+										Description:      `Delay before cluster is scaled down to 0 nodes by Cluster Autoscaler. A duration in seconds with up to nine fractional digits, ending with 's'. Example: "600s". Must be between 0s and 10800s (3 hours), inclusive. Default value is 10800s. On Standard clusters, delay can only be set when enabled is true. Removing delay from configuration leaves the server setting unchanged.`,
+									},
+								},
+							},
+						},
 					},
 				},
 			},

@@ -854,14 +854,33 @@ func expandClusterAutoscaling(configured interface{}, d tpgresource.TerraformRes
 		}
 		defaultCCConfig.ComputeClass = defaultCC
 	}
+	scaleToZeroConfig := expandScaleToZeroConfig(config["scale_to_zero_config"])
 	return &container.ClusterAutoscaling{
 		EnableNodeAutoprovisioning:       config["enabled"].(bool),
 		ResourceLimits:                   resourceLimits,
 		DefaultComputeClassConfig:        defaultCCConfig,
+		ScaleToZeroConfig:                scaleToZeroConfig,
 		AutoscalingProfile:               config["autoscaling_profile"].(string),
 		AutoprovisioningNodePoolDefaults: expandAutoProvisioningDefaults(config["auto_provisioning_defaults"], d),
 		AutoprovisioningLocations:        tpgresource.ConvertStringArr(config["auto_provisioning_locations"].([]interface{})),
 	}
+}
+
+func expandScaleToZeroConfig(configured interface{}) *container.ScaleToZeroConfig {
+	l, ok := configured.([]interface{})
+	if !ok || len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	config := l[0].(map[string]interface{})
+	stz := &container.ScaleToZeroConfig{
+		Enabled:         config["enabled"].(bool),
+		ForceSendFields: []string{"Enabled"},
+	}
+	if delay, ok := config["delay"].(string); ok && delay != "" {
+		stz.Delay = delay
+		stz.ForceSendFields = append(stz.ForceSendFields, "Delay")
+	}
+	return stz
 }
 
 func expandAutoProvisioningDefaults(configured interface{}, d tpgresource.TerraformResourceData) *container.AutoprovisioningNodePoolDefaults {
