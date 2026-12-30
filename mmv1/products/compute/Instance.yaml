@@ -1031,3 +1031,11 @@ properties:
       - name: 'identityCertificateEnabled'
         type: Boolean
         description: 'Specifies whether identity certificates are enabled.'
+      - name: 'identityType'
+        type: Enum
+        description: |
+          The type of identity to use.
+        is_missing_in_cai: true
+        enum_values:
+          - 'SERVICE_ACCOUNT'
+          - 'AGENT_IDENTITY'
