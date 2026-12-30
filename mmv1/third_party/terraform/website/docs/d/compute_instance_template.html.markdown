@@ -243,6 +243,8 @@ The `disk_encryption_key` block supports:
 
 <a name="nested_access_config"></a>The `access_config` block supports:
 
+* `name` - The name of this access configuration.
+
 * `nat_ip` - The IP address that will be 1:1 mapped to the instance's
     network ip. If not given, one will be generated.
 
