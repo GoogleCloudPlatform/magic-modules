@@ -395,6 +395,29 @@ samples:
           username: my-user
           secret_version: google_secret_manager_secret_version.secret_v1.name
           raw_value: null
+  - name: datastream_connection_profile_salesforce_marketing_cloud
+    primary_resource_id: default
+    resource_id_vars:
+      connection_profile_id: sfmc-profile
+      secret_id: sfmc-secret
+    steps:
+      - name: datastream_connection_profile_salesforce_marketing_cloud
+        vars:
+          subdomain: example-subdomain-1
+          client_id: client-id-1
+          raw_value: secret-value-1
+      - name: datastream_connection_profile_salesforce_marketing_cloud
+        vars:
+          subdomain: example-subdomain-2
+          client_id: client-id-2
+          raw_value: secret-value-2
+      - name: datastream_connection_profile_salesforce_marketing_cloud_secret_manager
+      - name: datastream_connection_profile_salesforce_marketing_cloud_secret_manager_update
+      - name: datastream_connection_profile_salesforce_marketing_cloud
+        vars:
+          subdomain: example-subdomain-2
+          client_id: client-id-2
+          raw_value: secret-value-3
 parameters:
   - name: connectionProfileId
     type: String
@@ -445,6 +468,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - salesforce_marketing_cloud_profile
     properties:
       - name: hostname
         type: String
@@ -594,6 +618,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - salesforce_marketing_cloud_profile
     properties:
       - name: bucket
         type: String
@@ -620,6 +645,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - salesforce_marketing_cloud_profile
     properties:
       - name: hostname
         type: String
@@ -714,6 +740,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - salesforce_marketing_cloud_profile
   - name: postgresqlProfile
     type: NestedObject
     description: |
@@ -730,6 +757,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - salesforce_marketing_cloud_profile
     properties:
       - name: hostname
         type: String
@@ -847,6 +875,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - salesforce_marketing_cloud_profile
     properties:
       - name: domain
         type: String
@@ -895,6 +924,71 @@ properties:
             type: String
             description: |
               A reference to a Secret Manager resource name storing the client secret.
+  - name: salesforceMarketingCloudProfile
+    type: NestedObject
+    description: |
+      Profile for connecting to a Salesforce Marketing Cloud source.
+    immutable: true
+    exactly_one_of:
+      - oracle_profile
+      - gcs_profile
+      - mysql_profile
+      - bigquery_profile
+      - postgresql_profile
+      - sql_server_profile
+      - salesforce_profile
+      - spanner_profile
+      - mongodb_profile
+      - workday_profile
+      - service_now_profile
+      - salesforce_marketing_cloud_profile
+    properties:
+      - name: subdomain
+        type: String
+        description: |
+          Subdomain for the Salesforce Marketing Cloud connection.
+          Must be 1-63 characters, start and end with an alphanumeric character,
+          and contain only lowercase letters, numbers, and hyphens (-).
+        required: true
+      - name: oauthClientCredentials
+        type: NestedObject
+        description: |
+          Credentials for authenticating with the Salesforce Marketing Cloud API.
+        required: true
+        properties:
+          - name: clientId
+            type: String
+            description: |
+              Client ID for OAuth Client Credentials.
+            required: true
+          - name: clientSecret
+            type: NestedObject
+            description: |
+              Client secret for OAuth Client Credentials.
+            required: true
+            allow_empty_object: true
+            properties:
+              - name: rawValue
+                type: String
+                description: |
+                  The actual raw value of the secret as plain text.
+                sensitive: true
+                is_missing_in_cai: true
+                # The Datastream API clears Secret.raw_value on read.
+                ignore_read: true
+                exactly_one_of:
+                  - salesforce_marketing_cloud_profile.0.oauth_client_credentials.0.client_secret.0.raw_value
+                  - salesforce_marketing_cloud_profile.0.oauth_client_credentials.0.client_secret.0.secret_version
+              - name: secretVersion
+                type: String
+                description: |
+                  A Secret Manager resource name storing the actual value of the secret.
+                  Supported formats:
+                  * `projects/{project}/locations/{location}/secrets/{secret}/versions/{version}`
+                  * `projects/{project}/secrets/{secret}/versions/{version}`
+                exactly_one_of:
+                  - salesforce_marketing_cloud_profile.0.oauth_client_credentials.0.client_secret.0.raw_value
+                  - salesforce_marketing_cloud_profile.0.oauth_client_credentials.0.client_secret.0.secret_version
   - name: spannerProfile
     min_version: beta
     type: NestedObject
@@ -912,6 +1006,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - salesforce_marketing_cloud_profile
     properties:
       - name: database
         type: String
@@ -940,6 +1035,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - salesforce_marketing_cloud_profile
     properties:
       - name: hostname
         type: String
@@ -987,6 +1083,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - salesforce_marketing_cloud_profile
     properties:
       - name: hostAddresses
         type: Array
@@ -1131,6 +1228,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - salesforce_marketing_cloud_profile
     properties:
       - name: host
         type: String
@@ -1230,6 +1328,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - salesforce_marketing_cloud_profile
     properties:
       - name: instance
         type: String
