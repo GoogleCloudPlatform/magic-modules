@@ -203,6 +203,8 @@ The following arguments are supported:
 
 * `start_time_of_day` - (Optional) The time in UTC at which the transfer will be scheduled to start in a day. Transfers may start later than this time. If not specified, recurring and one-time transfers that are scheduled to run today will run immediately; recurring transfers that are scheduled to run on a future date will start at approximately midnight UTC on that date. Note that when configuring a transfer with the Cloud Platform Console, the transfer's start time in a day is specified in your local timezone. Structure [documented below](#nested_start_time_of_day).
 
+* `end_time_of_day` - (Optional) The time in UTC that no further transfer operations are scheduled. Combined with `schedule_end_date`, `end_time_of_day` specifies the end date and time for starting new transfer operations. Must only be specified if `schedule_end_date` is also specified. When `schedule_end_date` is set and `end_time_of_day` is omitted, the API defaults `end_time_of_day` to `23:59:59`. Structure [documented below](#nested_end_time_of_day).
+
 * `repeat_interval` - (Optional) Interval between the start of each scheduled transfer. If unspecified, the default value is 24 hours. This value may not be less than 1 hour. A duration in seconds with up to nine fractional digits, terminated by 's'. Example: "3.5s".
 
 <a name="nested_event_stream"></a>The `event_stream` block supports:
@@ -363,6 +365,16 @@ A duration in seconds with up to nine fractional digits, terminated by 's'. Exam
 
 * `nanos` - (Required) Fractions of seconds in nanoseconds. Must be from 0 to 999,999,999.
 
+<a name="nested_end_time_of_day"></a>The `end_time_of_day` block supports:
+
+* `hours` - (Required) Hours of day in 24 hour format. Should be from 0 to 23.
+
+* `minutes` - (Required) Minutes of hour of day. Must be from 0 to 59.
+
+* `seconds` - (Required) Seconds of minutes of the time. Must normally be from 0 to 59.
+
+* `nanos` - (Required) Fractions of seconds in nanoseconds. Must be from 0 to 999,999,999.
+
 <a name="nested_notification_config"></a>The `notification_config` block supports:
 
 * `pubsub_topic` - (Required) The Topic.name of the Pub/Sub topic to which to publish notifications. Must be of the format: projects/{project}/topics/{topic}. Not matching this format results in an INVALID_ARGUMENT error.
@@ -414,6 +426,8 @@ exported:
 * `last_modification_time` - When the Transfer Job was last modified.
 
 * `deletion_time` - When the Transfer Job was deleted.
+
+* `latest_operation_name` - The name of the most recently started TransferOperation of this JobConfig. Present if a TransferOperation has been created for this JobConfig.
 
 ## Import
 
