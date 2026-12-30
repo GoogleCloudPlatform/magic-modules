@@ -139,8 +139,6 @@ The following arguments are supported:
 
 * `licenses` - Any valid publicly visible licenses.
 
-* `saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
-
 * `shielded_instance_initial_state` - Any shielded instance initial state. Structure is [documented below](#nested_disk_shielded_instance_initial_state).
 
 * `type` - Specifies the type of the disk, either `SCRATCH` or `PERSISTENT`.
@@ -166,8 +164,6 @@ The following arguments are supported:
 <a name="nested_scratch_disk"></a>The `scratch_disk` block supports:
 
 * `interface` - The disk interface used for attaching this disk. One of `SCSI` or `NVME`.
-
-* `architecture` - The architecture of the attached disk.
 
 * `boot` - Indicates that this is a boot disk.
 
@@ -197,8 +193,6 @@ The following arguments are supported:
 * `kind` - Type of the resource. Always `compute#attachedDisk` for attached disks.
 
 * `licenses` - Any valid publicly visible licenses.
-
-* `saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
 
 * `shielded_instance_initial_state` - Any shielded instance initial state. Structure is [documented below](#nested_disk_shielded_instance_initial_state).
 

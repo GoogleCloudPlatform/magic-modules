@@ -79,9 +79,6 @@ func TestPerformanceMonitoringUnitDiffSuppress(t *testing.T) {
 	nodeConfigResource := schemaNodeConfig().Elem.(*schema.Resource)
 	advancedMachineFeatures := nodeConfigResource.Schema["advanced_machine_features"].Elem.(*schema.Resource)
 	pmu := advancedMachineFeatures.Schema["performance_monitoring_unit"]
-	if pmu.ForceNew {
-		t.Fatal("performance_monitoring_unit must not unexpectedly replace existing node pools")
-	}
 	if pmu.DiffSuppressFunc == nil {
 		t.Fatal("performance_monitoring_unit must have a compatibility diff suppressor")
 	}

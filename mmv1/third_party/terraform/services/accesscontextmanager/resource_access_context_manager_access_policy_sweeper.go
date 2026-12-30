@@ -26,55 +26,63 @@ func testSweepAccessContextManagerPolicies(region string) error {
 		log.Fatalf("error loading and validating shared config for region %q: %s", region, err)
 	}
 
-	testOrg := envvar.GetTestOrgFromEnv(nil)
-	if testOrg == "" {
+	var orgs []string
+	if targetOrg := envvar.GetTestOrgTargetFromEnv(nil); targetOrg != "" {
+		orgs = append(orgs, targetOrg)
+	}
+	if primaryOrg := envvar.GetTestOrgFromEnv(nil); primaryOrg != "" && (len(orgs) == 0 || orgs[0] != primaryOrg) {
+		orgs = append(orgs, primaryOrg)
+	}
+	if len(orgs) == 0 {
 		log.Printf("test org not set for test environment, skip sweep")
 		return nil
 	}
 
-	log.Printf("[DEBUG] Listing Access Policies for org %q", testOrg)
+	for _, testOrg := range orgs {
+		log.Printf("[DEBUG] Listing Access Policies for org %q", testOrg)
 
-	parent := neturl.QueryEscape(fmt.Sprintf("organizations/%s", testOrg))
-	listUrl := fmt.Sprintf("%saccessPolicies?parent=%s", transport_tpg.BaseUrl(Product, config), parent)
+		parent := neturl.QueryEscape(fmt.Sprintf("organizations/%s", testOrg))
+		listUrl := fmt.Sprintf("%saccessPolicies?parent=%s", transport_tpg.BaseUrl(Product, config), parent)
 
-	resp, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		RawURL:    listUrl,
-		UserAgent: config.UserAgent,
-	})
-	if err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
-		log.Printf("unable to list AccessPolicies for organization %q: %v", testOrg, err)
-		return nil
-	}
-	var policies []interface{}
-	if resp != nil {
-		if v, ok := resp["accessPolicies"]; ok {
-			policies = v.([]interface{})
+		resp, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "GET",
+			RawURL:    listUrl,
+			UserAgent: config.UserAgent,
+		})
+		if err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+			log.Printf("unable to list AccessPolicies for organization %q: %v", testOrg, err)
+			continue
 		}
-	}
+		var policies []interface{}
+		if resp != nil {
+			if v, ok := resp["accessPolicies"]; ok {
+				policies = v.([]interface{})
+			}
+		}
 
-	if len(policies) == 0 {
-		log.Printf("[DEBUG] no access policies found, exiting sweeper")
-		return nil
-	}
-	if len(policies) > 1 {
-		log.Printf("unexpected - more than one access policies found, change the tests")
-		return nil
-	}
+		if len(policies) == 0 {
+			log.Printf("[DEBUG] no access policies found for org %q, skipping", testOrg)
+			continue
+		}
+		if len(policies) > 1 {
+			log.Printf("unexpected - more than one access policies found for org %q, change the tests", testOrg)
+			continue
+		}
 
-	policy := policies[0].(map[string]interface{})
-	log.Printf("[DEBUG] Deleting test Access Policies %q", policy["name"])
+		policy := policies[0].(map[string]interface{})
+		log.Printf("[DEBUG] Deleting test Access Policies %q", policy["name"])
 
-	policyUrl := transport_tpg.BaseUrl(Product, config) + policy["name"].(string)
-	if _, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "DELETE",
-		RawURL:    policyUrl,
-		UserAgent: config.UserAgent,
-	}); err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
-		log.Printf("unable to delete access policy %q", policy["name"].(string))
-		return nil
+		policyUrl := transport_tpg.BaseUrl(Product, config) + policy["name"].(string)
+		if _, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "DELETE",
+			RawURL:    policyUrl,
+			UserAgent: config.UserAgent,
+		}); err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+			log.Printf("unable to delete access policy %q", policy["name"].(string))
+			continue
+		}
 	}
 
 	return nil

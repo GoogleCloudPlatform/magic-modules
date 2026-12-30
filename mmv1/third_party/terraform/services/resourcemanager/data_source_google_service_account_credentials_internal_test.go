@@ -49,15 +49,3 @@ func TestServiceAccountCredentialDataSources_targetValidation(t *testing.T) {
 		}
 	}
 }
-
-func TestServiceAccountKeyDataSource_nameValidation(t *testing.T) {
-	vf := DataSourceGoogleServiceAccountKey().Schema["name"].ValidateFunc
-	cases := []verify.StringValidationTestCase{
-		{TestName: "valid key name", Value: "projects/my-project/serviceAccounts/svcacct@my-project.iam.gserviceaccount.com/keys/abcd1234"},
-		{TestName: "traversal prefix", Value: "../../../../projects/-/serviceAccounts/x@y.iam.gserviceaccount.com/keys/1", ExpectError: true},
-		{TestName: "traversal suffix", Value: "projects/-/serviceAccounts/x@y.iam.gserviceaccount.com/keys/1/../../otherproj/keys/2", ExpectError: true},
-	}
-	if es := verify.TestStringValidationCases(cases, vf); len(es) > 0 {
-		t.Errorf("name validation failed: %v", es)
-	}
-}

@@ -423,7 +423,7 @@ properties:
         allow_empty_object: true
         properties:
           - name: rowKeySchema
-            type: NestedObject
+            type: EmptyObject
             description: |
               If set, the row key is constructed from the field names of the table's
               [structured row key](https://cloud.google.com/bigtable/docs/manage-row-key-schemas).
@@ -431,9 +431,6 @@ properties:
               null will be used instead.
             conflicts:
               - bigtable_config.0.column_family_mapping.0.delimited_key
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []
           - name: delimitedKey
             type: NestedObject
             description: |
@@ -546,15 +543,12 @@ properties:
             send_empty_value: true
             is_missing_in_cai: true
       - name: pubsubWrapper
-        type: NestedObject
+        type: EmptyObject
         description: |
           When set, the payload to the push endpoint is in the form of the JSON
           representation of a [PubsubMessage](https://cloud.google.com/pubsub/docs/reference/rpc/google.pubsub.v1#pubsubmessage).
         conflicts:
           - push_config.0.no_wrapper
-        send_empty_value: true
-        allow_empty_object: true
-        properties: []
   - name: ackDeadlineSeconds
     type: Integer
     description: |

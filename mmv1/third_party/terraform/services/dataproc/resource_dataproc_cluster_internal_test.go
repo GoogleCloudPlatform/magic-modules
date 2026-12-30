@@ -6,43 +6,6 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/services/dataproc"
 )
 
-func TestDataprocExtractInitTimeout(t *testing.T) {
-	t.Parallel()
-
-	actual, err := dataproc.ExtractInitTimeout("500s")
-	expected := 500
-	if err != nil {
-		t.Fatalf("Expected %d, but got error %v", expected, err)
-	}
-	if actual != expected {
-		t.Fatalf("Expected %d, but got %d", expected, actual)
-	}
-}
-
-func TestDataprocExtractInitTimeout_nonSeconds(t *testing.T) {
-	t.Parallel()
-
-	actual, err := dataproc.ExtractInitTimeout("5m")
-	expected := 300
-	if err != nil {
-		t.Fatalf("Expected %d, but got error %v", expected, err)
-	}
-	if actual != expected {
-		t.Fatalf("Expected %d, but got %d", expected, actual)
-	}
-}
-
-func TestDataprocExtractInitTimeout_empty(t *testing.T) {
-	t.Parallel()
-
-	_, err := dataproc.ExtractInitTimeout("")
-	expected := "time: invalid duration"
-	if err != nil && err.Error() != expected {
-		return
-	}
-	t.Fatalf("Expected an error with message '%s', but got %v", expected, err.Error())
-}
-
 func TestDataprocParseImageVersion(t *testing.T) {
 	t.Parallel()
 

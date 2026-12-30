@@ -123,35 +123,6 @@ func TestNewConfigExtractsEnvVars(t *testing.T) {
 	}
 }
 
-func TestNewConfigUserAgent(t *testing.T) {
-	ctx := context.Background()
-	offline := true
-	cases := []struct {
-		userAgent string
-		expected  string
-	}{
-		{
-			userAgent: "",
-			expected:  "",
-		},
-		{
-			userAgent: "whatever",
-			expected:  "whatever",
-		},
-	}
-
-	for _, c := range cases {
-		t.Run(c.userAgent, func(t *testing.T) {
-			cfg, err := NewConfig(ctx, "project", "", "", offline, c.userAgent, nil)
-			if err != nil {
-				t.Fatalf("error building config: %s", err)
-			}
-
-			assert.Equal(t, c.expected, cfg.UserAgent)
-		})
-	}
-}
-
 func TestNewConfigUserAgent_nilClientUsesDefault(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode.")

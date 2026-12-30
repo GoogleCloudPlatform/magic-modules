@@ -285,19 +285,13 @@ properties:
     allow_empty_object: true
     properties:
       - name: notMandatory
-        type: NestedObject
+        type: EmptyObject
         description: |
           The justification is not mandatory but can be provided in any of the supported formats.
-        send_empty_value: true
-        allow_empty_object: true
-        properties: []
       - name: unstructured
-        type: NestedObject
+        type: EmptyObject
         description: |
           The requester has to provide a justification in the form of free flowing text.
-        send_empty_value: true
-        allow_empty_object: true
-        properties: []
   - name: additionalNotificationTargets
     type: NestedObject
     description: |
@@ -310,7 +304,6 @@ properties:
         description: |
           Optional. Additional email addresses to be notified when a principal(requester) is granted access.
         is_set: true
-        allow_empty_object: true
         item_type:
           type: String
       - name: requesterEmailRecipients
@@ -318,6 +311,5 @@ properties:
         description: |
           Optional. Additional email address to be notified about an eligible entitlement.
         is_set: true
-        allow_empty_object: true
         item_type:
           type: String

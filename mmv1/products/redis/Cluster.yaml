@@ -540,7 +540,6 @@ properties:
       network addresses will be designated to the cluster for client access.
       Currently, only one PscConfig is supported.
     ignore_read: true
-    is_missing_in_cai: true
     conflicts:
       - clusterEndpoints
     item_type:

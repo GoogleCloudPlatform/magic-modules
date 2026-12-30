@@ -38,19 +38,23 @@ func TestValidateAllProducts(t *testing.T) {
 	}
 	wrappedFS := loader.NewVarsReplacingFS(ofs)
 
-	l := loader.NewLoader(loader.Config{
-		Version:        "internal",
-		BaseDirectory:  mmv1Dir,
-		Sysfs:          wrappedFS,
-		CompilerTarget: "terraform",
-	})
-	l.LoadProducts()
-	if err := l.AddExtraFields(); err != nil {
-		t.Fatalf("AddExtraFields failed: %v", err)
-	}
+	for _, version := range []string{"ga", "beta", "internal"} {
+		t.Run(version, func(t *testing.T) {
+			l := loader.NewLoader(loader.Config{
+				Version:        version,
+				BaseDirectory:  mmv1Dir,
+				Sysfs:          wrappedFS,
+				CompilerTarget: "terraform",
+			})
+			l.LoadProducts()
+			if err := l.AddExtraFields(); err != nil {
+				t.Fatalf("AddExtraFields failed: %v", err)
+			}
 
-	for _, err := range l.ValidateErrors() {
-		t.Error(err)
+			for _, err := range l.ValidateErrors() {
+				t.Error(err)
+			}
+		})
 	}
 }
 

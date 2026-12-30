@@ -164,15 +164,12 @@ properties:
               form `projects/project-id/secrets/secret-name/versions/version`.
             required: true
       - name: cloudSqlIam
-        type: NestedObject
+        type: EmptyObject
         description: |
           Built-in IAM authentication (must be configured in Cloud SQL).
-        send_empty_value: true
-        allow_empty_object: true
         exactly_one_of:
           - cloud_sql.0.username_password
           - cloud_sql.0.cloud_sql_iam
-        properties: []
       - name: maxConnections
         type: Integer
         description: |

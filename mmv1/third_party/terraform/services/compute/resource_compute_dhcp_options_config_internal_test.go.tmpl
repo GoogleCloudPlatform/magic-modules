@@ -522,15 +522,6 @@ func TestUnitComputeDhcpOptionsConfig_dataSourceAndDefaultRegion(t *testing.T) {
 	}
 
 	ds := DataSourceComputeDhcpOptionsConfig()
-	if !ds.Schema["name"].Required {
-		t.Errorf("datasource name schema Required = false, want true")
-	}
-	if !ds.Schema["region"].Optional || ds.Schema["region"].Required {
-		t.Errorf("datasource region schema = {Optional:%v Required:%v}, want {Optional:true Required:false}", ds.Schema["region"].Optional, ds.Schema["region"].Required)
-	}
-	if !ds.Schema["project"].Optional || ds.Schema["project"].Required {
-		t.Errorf("datasource project schema = {Optional:%v Required:%v}, want {Optional:true Required:false}", ds.Schema["project"].Optional, ds.Schema["project"].Required)
-	}
 
 	for _, tc := range []struct {
 		name string

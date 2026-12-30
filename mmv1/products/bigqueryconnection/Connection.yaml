@@ -838,16 +838,12 @@ properties:
               - ENCRYPT_VERIFY_CA
               - ENCRYPT_VERIFY_CA_AND_HOST
           - name: webPki
-            type: NestedObject
+            type: EmptyObject
             description: |
               Uses the Web PKI (publicly trusted certificate authorities) to verify the server certificate.
               Cannot be specified together with `private_pki`.
-            allow_empty_object: true
-            send_empty_value: true
             conflicts:
               - configuration.0.tls.0.private_pki
-            # Empty object with no properties.
-            properties: []
           - name: privatePki
             type: NestedObject
             description: |

@@ -344,13 +344,9 @@ properties:
                 The resulting index will only include vectors of this dimension, and can be used for vector search
                 with the same dimension.
             - name: 'flat'
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Indicates the vector index is a flat index.
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
-              # Meant to be an empty object with no properties.
     # Most composite indexes require at least two fields, but it is possible
     # for a user to require a single field index such as `__name__ DESC`.
     min_size: 1

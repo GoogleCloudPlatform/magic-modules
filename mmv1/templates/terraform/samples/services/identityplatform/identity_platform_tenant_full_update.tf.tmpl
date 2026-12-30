@@ -1,0 +1,43 @@
+resource "google_identity_platform_tenant" "{{$.PrimaryResourceId}}" {
+  display_name               = "{{index $.Vars "display_name"}}"
+  allow_password_signup      = true
+  autodelete_anonymous_users = false
+
+  email_privacy_config {
+    enable_improved_email_privacy = false
+  }
+
+  inheritance {
+    email_sending_config = false
+  }
+
+  monitoring {
+    request_logging {
+      enabled = false
+    }
+  }
+
+  mfa_config {
+    state             = "MANDATORY"
+    enabled_providers = []
+
+    provider_configs {
+      state = "DISABLED"
+
+      totp_provider_config {
+        adjacent_intervals = 3
+      }
+    }
+  }
+
+  sms_region_config {
+    allow_by_default {
+      disallowed_regions = ["CA"]
+    }
+  }
+
+  test_phone_numbers = {
+    "+16505551234" = "654321"
+    "+16505555678" = "111111"
+  }
+}

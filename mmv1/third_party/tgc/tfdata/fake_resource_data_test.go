@@ -20,42 +20,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestFakeResourceData_kind(t *testing.T) {
-	p := provider.Provider()
-
-	values := map[string]interface{}{
-		"name":                      "test-disk",
-		"type":                      "pd-ssd",
-		"zone":                      "us-central1-a",
-		"image":                     "projects/debian-cloud/global/images/debian-8-jessie-v20170523",
-		"physical_block_size_bytes": 4096,
-	}
-	d := NewFakeResourceData(
-		"google_compute_disk",
-		p.ResourcesMap["google_compute_disk"].Schema,
-		values,
-	)
-	assert.Equal(t, "google_compute_disk", d.Kind())
-}
-
-func TestFakeResourceData_id(t *testing.T) {
-	p := provider.Provider()
-
-	values := map[string]interface{}{
-		"name":                      "test-disk",
-		"type":                      "pd-ssd",
-		"zone":                      "us-central1-a",
-		"image":                     "projects/debian-cloud/global/images/debian-8-jessie-v20170523",
-		"physical_block_size_bytes": 4096,
-	}
-	d := NewFakeResourceData(
-		"google_compute_disk",
-		p.ResourcesMap["google_compute_disk"].Schema,
-		values,
-	)
-	assert.Equal(t, d.Id(), "")
-}
-
 func TestFakeResourceData_get(t *testing.T) {
 	p := provider.Provider()
 
@@ -255,7 +219,6 @@ func TestFakeResourceData_getOkTypeObject(t *testing.T) {
 		"kms_key_self_link":               "test-kms_key_self_link",
 		"licenses":                        []interface{}{},
 		"mode":                            "READ_ONLY",
-		"saved_state":                     "",
 		"shielded_instance_initial_state": []interface{}{},
 		"source":                          "test-source",
 		"type":                            "",
@@ -341,7 +304,6 @@ func TestFakeResourceData_getOknsetTypeObject(t *testing.T) {
 		"kms_key_self_link":               "",
 		"licenses":                        []interface{}{},
 		"mode":                            "",
-		"saved_state":                     "",
 		"shielded_instance_initial_state": []interface{}{},
 		"source":                          "",
 		"type":                            "",

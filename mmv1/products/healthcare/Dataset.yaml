@@ -101,3 +101,13 @@ properties:
           projects/{projectId}/locations/{locationId}/keyRings/{keyRingId}/cryptoKeys/{keyId}.
         required: false
         immutable: true
+  - name: satisfiesPzi
+    type: Boolean
+    description: |
+      Whether the dataset satisfies zone isolation.
+    output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: |
+      Whether the dataset satisfies zone separation.
+    output: true
