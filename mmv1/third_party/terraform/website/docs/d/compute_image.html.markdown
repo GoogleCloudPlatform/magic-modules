@@ -57,6 +57,7 @@ exported:
 * `self_link` - The URI of the image.
 * `name` - The name of the image.
 * `family` - The family name of the image.
+* `architecture` - The architecture of the image. Possible values are **ARM64** or **X86_64**.
 * `disk_size_gb` - The size of the image when restored onto a persistent disk in gigabytes.
 * `archive_size_bytes` - The size of the image tar.gz archive stored in Google Cloud Storage in bytes.
 * `image_id` - The unique identifier for the image.
