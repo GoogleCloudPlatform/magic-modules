@@ -71,6 +71,9 @@ func TestDataSourceGoogleComputeReservationHostsRead(t *testing.T) {
 
 	var seenEscapedPaths []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("X-Goog-Api-Version"); got != computeDataSourceApiVersion {
+			t.Errorf("X-Goog-Api-Version = %q, want %q", got, computeDataSourceApiVersion)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		seenEscapedPaths = append(seenEscapedPaths, r.URL.EscapedPath())
 

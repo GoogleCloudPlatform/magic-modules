@@ -17,7 +17,7 @@ import (
 // sub-blocks) that cannot be dynamically allocated in standard CI projects.
 // These acceptance steps provision a real reservation and exercise live REST
 // endpoint routing, provider/self-link scope resolution, and RequiredWith
-// validation against /compute/v1/ and /compute/beta/, while unit tests in
+// validation against /compute/v1/, while unit tests in
 // data_source_google_compute_reservation_host_internal_test.go cover 200 OK
 // response flattening.
 func TestAccDataSourceComputeReservationHost_basic(t *testing.T) {

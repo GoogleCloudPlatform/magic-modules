@@ -61,6 +61,9 @@ func TestDataSourceGoogleComputeReservationHostRead(t *testing.T) {
 	}
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("X-Goog-Api-Version"); got != computeDataSourceApiVersion {
+			t.Errorf("X-Goog-Api-Version = %q, want %q", got, computeDataSourceApiVersion)
+		}
 		body, ok := responses[r.URL.EscapedPath()]
 		if !ok {
 			http.NotFound(w, r)

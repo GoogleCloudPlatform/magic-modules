@@ -95,11 +95,12 @@ func TestDataSourceGoogleComputeNetwork_selfLinkParsing(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			var gotPath string
+			var gotPath, gotApiVersion string
 			var calls int
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls++
 				gotPath = r.URL.Path
+				gotApiVersion = r.Header.Get("X-Goog-Api-Version")
 				w.Header().Set("Content-Type", "application/json")
 				_ = json.NewEncoder(w).Encode(map[string]interface{}{
 					"id":       "12345",
@@ -141,6 +142,9 @@ func TestDataSourceGoogleComputeNetwork_selfLinkParsing(t *testing.T) {
 			wantID := "projects/" + tc.wantProject + "/global/networks/" + tc.wantName
 			if gotPath != "/"+wantID {
 				t.Errorf("HTTP GET path = %q, want %q", gotPath, "/"+wantID)
+			}
+			if gotApiVersion != computeDataSourceApiVersion {
+				t.Errorf("X-Goog-Api-Version = %q, want %q", gotApiVersion, computeDataSourceApiVersion)
 			}
 			if calls != 1 {
 				t.Errorf("HTTP call count = %d, want 1", calls)
