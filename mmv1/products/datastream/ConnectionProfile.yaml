@@ -395,6 +395,32 @@ samples:
           username: my-user
           secret_version: google_secret_manager_secret_version.secret_v1.name
           raw_value: null
+  - name: datastream_connection_profile_dataverse
+    primary_resource_id: default
+    resource_id_vars:
+      connection_profile_id: dataverse-profile
+      secret_id: dataverse-secret
+    steps:
+      - name: datastream_connection_profile_dataverse
+        vars:
+          tenant_id: 00000000-0000-0000-0000-000000000001
+          environment_url: org1.crm.dynamics.com
+          client_id: client-id-1
+          raw_value: secret-value-1
+      - name: datastream_connection_profile_dataverse
+        vars:
+          tenant_id: 00000000-0000-0000-0000-000000000002
+          environment_url: org2.crm.dynamics.com
+          client_id: client-id-2
+          raw_value: secret-value-2
+      - name: datastream_connection_profile_dataverse_secret_manager
+      - name: datastream_connection_profile_dataverse_secret_manager_update
+      - name: datastream_connection_profile_dataverse
+        vars:
+          tenant_id: 00000000-0000-0000-0000-000000000002
+          environment_url: org2.crm.dynamics.com
+          client_id: client-id-2
+          raw_value: secret-value-3
 parameters:
   - name: connectionProfileId
     type: String
@@ -445,6 +471,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - dataverse_profile
     properties:
       - name: hostname
         type: String
@@ -594,6 +621,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - dataverse_profile
     properties:
       - name: bucket
         type: String
@@ -620,6 +648,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - dataverse_profile
     properties:
       - name: hostname
         type: String
@@ -714,6 +743,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - dataverse_profile
   - name: postgresqlProfile
     type: NestedObject
     description: |
@@ -730,6 +760,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - dataverse_profile
     properties:
       - name: hostname
         type: String
@@ -847,6 +878,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - dataverse_profile
     properties:
       - name: domain
         type: String
@@ -895,6 +927,75 @@ properties:
             type: String
             description: |
               A reference to a Secret Manager resource name storing the client secret.
+  - name: dataverseProfile
+    type: NestedObject
+    description: |
+      Profile for connecting to a Dataverse source.
+    immutable: true
+    exactly_one_of:
+      - oracle_profile
+      - gcs_profile
+      - mysql_profile
+      - bigquery_profile
+      - postgresql_profile
+      - sql_server_profile
+      - salesforce_profile
+      - spanner_profile
+      - mongodb_profile
+      - workday_profile
+      - service_now_profile
+      - dataverse_profile
+    properties:
+      - name: tenantId
+        type: String
+        description: |
+          Tenant id of the Microsoft Dataverse instance.
+        required: true
+      - name: environmentUrl
+        type: String
+        description: |
+          Environment URL of the Microsoft Dataverse instance.
+          Example: `<subdomain>.crm.dynamics.com`
+        required: true
+      - name: oauthClientCredentials
+        type: NestedObject
+        description: |
+          Credentials for authenticating with the Dataverse API.
+        required: true
+        properties:
+          - name: clientId
+            type: String
+            description: |
+              Client ID for OAuth Client Credentials.
+            required: true
+          - name: clientSecret
+            type: NestedObject
+            description: |
+              Client secret for OAuth Client Credentials.
+            required: true
+            allow_empty_object: true
+            properties:
+              - name: rawValue
+                type: String
+                description: |
+                  The actual raw value of the secret as plain text.
+                sensitive: true
+                is_missing_in_cai: true
+                # The Datastream API clears Secret.raw_value on read.
+                ignore_read: true
+                exactly_one_of:
+                  - dataverse_profile.0.oauth_client_credentials.0.client_secret.0.raw_value
+                  - dataverse_profile.0.oauth_client_credentials.0.client_secret.0.secret_version
+              - name: secretVersion
+                type: String
+                description: |
+                  A Secret Manager resource name storing the actual value of the secret.
+                  Supported formats:
+                  * `projects/{project}/locations/{location}/secrets/{secret}/versions/{version}`
+                  * `projects/{project}/secrets/{secret}/versions/{version}`
+                exactly_one_of:
+                  - dataverse_profile.0.oauth_client_credentials.0.client_secret.0.raw_value
+                  - dataverse_profile.0.oauth_client_credentials.0.client_secret.0.secret_version
   - name: spannerProfile
     min_version: beta
     type: NestedObject
@@ -912,6 +1013,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - dataverse_profile
     properties:
       - name: database
         type: String
@@ -940,6 +1042,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - dataverse_profile
     properties:
       - name: hostname
         type: String
@@ -987,6 +1090,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - dataverse_profile
     properties:
       - name: hostAddresses
         type: Array
@@ -1131,6 +1235,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - dataverse_profile
     properties:
       - name: host
         type: String
@@ -1230,6 +1335,7 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
+      - dataverse_profile
     properties:
       - name: instance
         type: String
