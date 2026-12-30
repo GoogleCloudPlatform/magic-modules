@@ -195,6 +195,7 @@ properties:
 
       The target service url used to set up private service connection to
       a Google API or a PSC Producer Service Attachment.
+    diff_suppress_func: 'tpgresource.CompareSelfLinkRelativePaths'
   - name: 'network'
     type: ResourceRef
     description: |
