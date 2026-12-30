@@ -252,6 +252,31 @@ func dataSourceGoogleComputeInstanceRead(d *schema.ResourceData, meta interface{
 	if err := d.Set("creation_timestamp", instance["creationTimestamp"]); err != nil {
 		return fmt.Errorf("Error setting creation_timestamp: %s", err)
 	}
+	if err := d.Set("last_start_timestamp", instance["lastStartTimestamp"]); err != nil {
+		return fmt.Errorf("Error setting last_start_timestamp: %s", err)
+	}
+	if err := d.Set("last_stop_timestamp", instance["lastStopTimestamp"]); err != nil {
+		return fmt.Errorf("Error setting last_stop_timestamp: %s", err)
+	}
+	if err := d.Set("last_suspended_timestamp", instance["lastSuspendedTimestamp"]); err != nil {
+		return fmt.Errorf("Error setting last_suspended_timestamp: %s", err)
+	}
+	resourceStatusMap, _ := instance["resourceStatus"].(map[string]interface{})
+	if err := d.Set("resource_status", flattenComputeInstanceResourceStatus(resourceStatusMap)); err != nil {
+		return fmt.Errorf("Error setting resource_status: %s", err)
+	}
+	if err := d.Set("satisfies_pzi", instance["satisfiesPzi"]); err != nil {
+		return fmt.Errorf("Error setting satisfies_pzi: %s", err)
+	}
+	if err := d.Set("satisfies_pzs", instance["satisfiesPzs"]); err != nil {
+		return fmt.Errorf("Error setting satisfies_pzs: %s", err)
+	}
+	if err := d.Set("start_restricted", instance["startRestricted"]); err != nil {
+		return fmt.Errorf("Error setting start_restricted: %s", err)
+	}
+	if err := d.Set("status_message", instance["statusMessage"]); err != nil {
+		return fmt.Errorf("Error setting status_message: %s", err)
+	}
 
 	d.SetId(fmt.Sprintf("projects/%s/zones/%s/instances/%s", project, tpgresource.GetResourceNameFromSelfLink(instanceZone), instanceName))
 	return nil
