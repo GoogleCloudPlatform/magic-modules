@@ -97,6 +97,42 @@ var boolToObjectTemplateAllowlist = []string{
 	"dns/ManagedZone.reverse_lookup",
 }
 
+// Reserved root-level Terraform resource field names.
+//
+// Sources:
+//   - Terraform Core internal/configs/resource.go (ResourceBlockSchema & commonResourceAttributes):
+//     connection, count, depends_on, for_each, lifecycle, locals, provider, provisioner, _
+//   - Terraform Plugin Framework internal/fwschema/attribute_name_validation.go (ReservedResourceAttributeNames):
+//     connection, count, depends_on, for_each, lifecycle, provider, provisioner
+//   - Terraform Plugin SDK v2 helper/schema/resource.go (ReservedResourceFields & ReservedDataSourceFields):
+//     connection, count, depends_on, lifecycle, provider, provisioner
+//   - Terraform SDK v2 / Plugin Framework & MMv1 implicitly managed resource fields:
+//     id (managed via d.SetId / ResourceData.State, hardcoded in resource_fw.go.tmpl and docs),
+//     timeouts (SDK v2 TimeoutsConfigKey, unconditionally generated on MMv1 resources)
+var reservedTerraformRootFieldNames = []string{
+	"_",
+	"connection",
+	"count",
+	"depends_on",
+	"for_each",
+	"id",
+	"lifecycle",
+	"locals",
+	"provider",
+	"provisioner",
+	"timeouts",
+}
+
+// Reserved Terraform/HCL field names disallowed at any nesting level.
+//
+// HCL's dynblock extension reserves "dynamic" for dynamic nested block
+// expansion at every block level (root and nested), breaking literal blocks
+// named "dynamic" and shadowing dynamic blocks in .tf.json when used as an
+// attribute.
+var reservedTerraformFieldNames = []string{
+	"dynamic",
+}
+
 // Represents a property type
 type Type struct {
 	Name string `yaml:"name,omitempty"`
@@ -608,6 +644,8 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("missing `name` for property with type %s in resource %s", t.Type, rName))
 	}
 
+	es = append(es, t.validateReservedFieldName(fullFieldPath, rName)...)
+
 	// Check type is valid.
 	if !slices.Contains([]string{"Boolean", "Double", "Integer", "String", "Time", "Duration", "Enum", "ResourceRef", "NestedObject", "EmptyObject", "Array", "KeyValuePairs", "KeyValueLabels", "KeyValueTerraformLabels", "KeyValueEffectiveLabels", "KeyValueAnnotations", "Map", "Fingerprint", "JsonValue"}, t.Type) {
 		es = append(es, fmt.Errorf("property %s unknown type %q in resource %s", fullFieldPath, t.Type, rName))
@@ -953,6 +991,50 @@ func (t *Type) hasNonExcludedProperty() bool {
 		}
 	}
 	return false
+}
+
+func (t *Type) validateReservedFieldName(fullFieldPath, rName string) (es []error) {
+	if t.isExcluded() {
+		return nil
+	}
+	if t.isEmittedSchemaField() && t.Name != "" {
+		tfName := google.Underscore(t.Name)
+		if slices.Contains(reservedTerraformFieldNames, tfName) {
+			es = append(es, fmt.Errorf("property %s uses Terraform reserved field name %q in resource %s; rename `name` (and set `api_name` to preserve the API field name)", fullFieldPath, tfName, rName))
+		} else if t.isRootSchemaField() && slices.Contains(reservedTerraformRootFieldNames, tfName) {
+			es = append(es, fmt.Errorf("property %s uses Terraform reserved root field name %q in resource %s; rename `name` (and set `api_name` to preserve the API field name)", fullFieldPath, tfName, rName))
+		}
+	}
+	if t.IsA("Map") && t.KeyName != "" {
+		keyName := google.Underscore(t.KeyName)
+		if slices.Contains(reservedTerraformFieldNames, keyName) {
+			es = append(es, fmt.Errorf("property %s key_name %q uses Terraform reserved field name %q in resource %s", fullFieldPath, t.KeyName, keyName, rName))
+		}
+	}
+	return es
+}
+
+// isEmittedSchemaField reports whether t produces its own named Terraform
+// schema entry (as opposed to being a flattened wrapper or a container
+// element such as Array.item_type or Map.value_type).
+func (t *Type) isEmittedSchemaField() bool {
+	return !t.FlattenObject && t.containerElementKind() == ""
+}
+
+// isRootSchemaField reports whether t is emitted as a top-level field in the
+// Terraform resource schema, accounting for flatten_object ancestors.
+func (t *Type) isRootSchemaField() bool {
+	if !t.isEmittedSchemaField() {
+		return false
+	}
+	seen := map[*Type]bool{t: true}
+	for p := t.ParentMetadata; p != nil && !seen[p]; p = p.ParentMetadata {
+		seen[p] = true
+		if !p.FlattenObject {
+			return false
+		}
+	}
+	return true
 }
 
 // containerElementKind returns "item_type" when t is an Array element,

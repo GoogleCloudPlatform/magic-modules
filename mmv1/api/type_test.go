@@ -1938,15 +1938,15 @@ func TestTypeValidateDefaultValue(t *testing.T) {
 		},
 		{
 			description: "Integer with int succeeds",
-			prop:        &Type{Name: "count", Type: "Integer", DefaultValue: 42},
+			prop:        &Type{Name: "itemCount", Type: "Integer", DefaultValue: 42},
 		},
 		{
 			description: "Integer with int64 succeeds",
-			prop:        &Type{Name: "count", Type: "Integer", DefaultValue: int64(42)},
+			prop:        &Type{Name: "itemCount", Type: "Integer", DefaultValue: int64(42)},
 		},
 		{
 			description: "Integer with zero value 0 succeeds",
-			prop:        &Type{Name: "count", Type: "Integer", DefaultValue: 0},
+			prop:        &Type{Name: "itemCount", Type: "Integer", DefaultValue: 0},
 		},
 		{
 			description: "Double with float64 succeeds",
@@ -2008,13 +2008,13 @@ func TestTypeValidateDefaultValue(t *testing.T) {
 		},
 		{
 			description: "Integer with string default_value returns error",
-			prop:        &Type{Name: "count", Type: "Integer", DefaultValue: "1"},
-			wantErrors:  []string{"property count has default_value 1 of type string, expected int or int64 for Integer in resource TestResource"},
+			prop:        &Type{Name: "itemCount", Type: "Integer", DefaultValue: "1"},
+			wantErrors:  []string{"property item_count has default_value 1 of type string, expected int or int64 for Integer in resource TestResource"},
 		},
 		{
 			description: "Integer with float64 default_value returns error",
-			prop:        &Type{Name: "count", Type: "Integer", DefaultValue: 1.5},
-			wantErrors:  []string{"property count has default_value 1.5 of type float64, expected int or int64 for Integer in resource TestResource"},
+			prop:        &Type{Name: "itemCount", Type: "Integer", DefaultValue: 1.5},
+			wantErrors:  []string{"property item_count has default_value 1.5 of type float64, expected int or int64 for Integer in resource TestResource"},
 		},
 		{
 			description: "Double with string default_value returns error",
@@ -2108,8 +2108,8 @@ func TestTypeValidateDefaultValue(t *testing.T) {
 		},
 		{
 			description: "required with 0 zero default_value returns error",
-			prop:        &Type{Name: "count", Type: "Integer", Required: true, DefaultValue: 0},
-			wantErrors:  []string{"property count cannot set both default_value and required in resource TestResource"},
+			prop:        &Type{Name: "itemCount", Type: "Integer", Required: true, DefaultValue: 0},
+			wantErrors:  []string{"property item_count cannot set both default_value and required in resource TestResource"},
 		},
 		{
 			description: "required with empty string zero default_value returns error",
@@ -2128,8 +2128,8 @@ func TestTypeValidateDefaultValue(t *testing.T) {
 		},
 		{
 			description: "output with 0 zero default_value returns error",
-			prop:        &Type{Name: "count", Type: "Integer", Output: true, DefaultValue: 0},
-			wantErrors:  []string{"property count cannot set both default_value and output in resource TestResource"},
+			prop:        &Type{Name: "itemCount", Type: "Integer", Output: true, DefaultValue: 0},
+			wantErrors:  []string{"property item_count cannot set both default_value and output in resource TestResource"},
 		},
 		{
 			description: "nested property default_value error uses full lineage path",
@@ -3282,6 +3282,255 @@ func TestTypeValidateDuration(t *testing.T) {
 			if len(errs) != 1 || !strings.Contains(errs[0].Error(), "invalid protobuf duration default_value") {
 				t.Errorf("default_value %q: got %v, want invalid protobuf duration error", val, errs)
 			}
+		}
+	})
+}
+
+func TestTypeValidateReservedFieldName(t *testing.T) {
+	t.Parallel()
+
+	p := &Product{Name: "testprod", PackagePath: "products/testprod"}
+	validate := func(prop *Type) []error {
+		res := &Resource{
+			Name:       "TestResource",
+			Properties: []*Type{prop},
+		}
+		res.SetDefault(p)
+		return prop.Validate(res.Name)
+	}
+
+	t.Run("every reserved root field name is rejected at root", func(t *testing.T) {
+		t.Parallel()
+		for _, name := range reservedTerraformRootFieldNames {
+			errs := validate(&Type{Name: name, Type: "String"})
+			want := `uses Terraform reserved root field name "` + name + `"`
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), want) {
+				t.Errorf("root field %q: Validate() = %v, want 1 error containing %q", name, errs, want)
+			}
+		}
+	})
+
+	t.Run("every reserved root field name is allowed when nested", func(t *testing.T) {
+		t.Parallel()
+		for _, name := range reservedTerraformRootFieldNames {
+			prop := &Type{
+				Name: "config",
+				Type: "NestedObject",
+				Properties: []*Type{
+					{Name: name, Type: "String"},
+				},
+			}
+			if errs := validate(prop); len(errs) != 0 {
+				t.Errorf("nested field %q: Validate() = %v, want no errors", name, errs)
+			}
+		}
+	})
+
+	cases := []struct {
+		name      string
+		prop      *Type
+		wantError string
+	}{
+		{
+			name:      "camelCase dependsOn converted to depends_on at root",
+			prop:      &Type{Name: "dependsOn", Type: "Array", ItemType: &Type{Type: "String"}},
+			wantError: `property depends_on uses Terraform reserved root field name "depends_on"`,
+		},
+		{
+			name:      "camelCase forEach converted to for_each at root",
+			prop:      &Type{Name: "forEach", Type: "String"},
+			wantError: `property for_each uses Terraform reserved root field name "for_each"`,
+		},
+		{
+			name:      "hyphenated name converting to underscore at root",
+			prop:      &Type{Name: "-", Type: "String"},
+			wantError: `property _ uses Terraform reserved root field name "_"`,
+		},
+		{
+			name:      "dynamic rejected at root",
+			prop:      &Type{Name: "dynamic", Type: "String"},
+			wantError: `property dynamic uses Terraform reserved field name "dynamic"`,
+		},
+		{
+			name: "dynamic rejected when nested in NestedObject",
+			prop: &Type{
+				Name: "config",
+				Type: "NestedObject",
+				Properties: []*Type{
+					{Name: "dynamic", Type: "NestedObject", Properties: []*Type{{Name: "flag", Type: "Boolean"}}},
+				},
+			},
+			wantError: `property config.dynamic uses Terraform reserved field name "dynamic"`,
+		},
+		{
+			name: "dynamic rejected when nested in Array of NestedObject",
+			prop: &Type{
+				Name: "rules",
+				Type: "Array",
+				ItemType: &Type{
+					Type:       "NestedObject",
+					Properties: []*Type{{Name: "dynamic", Type: "Boolean"}},
+				},
+			},
+			wantError: `property rules.dynamic uses Terraform reserved field name "dynamic"`,
+		},
+		{
+			name: "dynamic rejected as Map key_name",
+			prop: &Type{
+				Name:    "entries",
+				Type:    "Map",
+				KeyName: "dynamic",
+				ValueType: &Type{
+					Type:       "NestedObject",
+					Properties: []*Type{{Name: "val", Type: "String"}},
+				},
+			},
+			wantError: `property entries key_name "dynamic" uses Terraform reserved field name "dynamic"`,
+		},
+		{
+			name: "dynamic rejected when nested in Map value_type",
+			prop: &Type{
+				Name:    "entries",
+				Type:    "Map",
+				KeyName: "key",
+				ValueType: &Type{
+					Type:       "NestedObject",
+					Properties: []*Type{{Name: "dynamic", Type: "String"}},
+				},
+			},
+			wantError: `property entries.dynamic uses Terraform reserved field name "dynamic"`,
+		},
+		{
+			name: "renamed field with reserved api_name is allowed",
+			prop: &Type{Name: "versionLifecycle", ApiName: "lifecycle", Type: "String"},
+		},
+		{
+			name: "provider-only reserved name alias is allowed on resources",
+			prop: &Type{Name: "alias", Type: "String"},
+		},
+		{
+			name: "provider-only reserved name version is allowed on resources",
+			prop: &Type{Name: "version", Type: "String"},
+		},
+		{
+			name: "flatten_object wrapper with reserved name is allowed",
+			prop: &Type{
+				Name:          "lifecycle",
+				Type:          "NestedObject",
+				FlattenObject: true,
+				Properties:    []*Type{{Name: "rule", Type: "String"}},
+			},
+		},
+		{
+			name: "reserved child promoted to root via flatten_object is rejected",
+			prop: &Type{
+				Name:          "config",
+				Type:          "NestedObject",
+				FlattenObject: true,
+				Properties:    []*Type{{Name: "forEach", Type: "String"}},
+			},
+			wantError: `property for_each uses Terraform reserved root field name "for_each"`,
+		},
+		{
+			name: "reserved child promoted through doubly-flattened objects is rejected",
+			prop: &Type{
+				Name:          "outer",
+				Type:          "NestedObject",
+				FlattenObject: true,
+				Properties: []*Type{
+					{
+						Name:          "inner",
+						Type:          "NestedObject",
+						FlattenObject: true,
+						Properties:    []*Type{{Name: "timeouts", Type: "String"}},
+					},
+				},
+			},
+			wantError: `property timeouts uses Terraform reserved root field name "timeouts"`,
+		},
+		{
+			name: "reserved child under flatten_object nested inside non-flattened parent is allowed",
+			prop: &Type{
+				Name: "outer",
+				Type: "NestedObject",
+				Properties: []*Type{
+					{
+						Name:          "inner",
+						Type:          "NestedObject",
+						FlattenObject: true,
+						Properties:    []*Type{{Name: "count", Type: "Integer"}},
+					},
+				},
+			},
+		},
+		{
+			name: "excluded reserved root field is allowed",
+			prop: &Type{Name: "lifecycle", Type: "String", Exclude: true},
+		},
+		{
+			name: "excluded nested dynamic field is allowed",
+			prop: &Type{
+				Name: "config",
+				Type: "NestedObject",
+				Properties: []*Type{
+					{Name: "dynamic", Type: "String", Exclude: true},
+					{Name: "valid", Type: "String"},
+				},
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			errs := validate(tc.prop)
+			if tc.wantError == "" {
+				if len(errs) != 0 {
+					t.Fatalf("Validate() = %v, want no errors", errs)
+				}
+				return
+			}
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), tc.wantError) {
+				t.Fatalf("Validate() = %v, want 1 error containing %q", errs, tc.wantError)
+			}
+		})
+	}
+
+	t.Run("parameter and virtual_field reserved root names are rejected via Resource.Validate", func(t *testing.T) {
+		t.Parallel()
+		res := &Resource{
+			Name:        "TestResource",
+			Description: "desc",
+			Parameters:  []*Type{{Name: "provider", Type: "String"}},
+			Properties:  []*Type{{Name: "name", Type: "String"}},
+			VirtualFields: []*Type{
+				{Name: "timeouts", Type: "String"},
+			},
+		}
+		res.SetDefault(p)
+		errs := res.Validate()
+		if len(errs) != 2 {
+			t.Fatalf("Resource.Validate() = %v, want 2 errors", errs)
+		}
+		if !strings.Contains(errs[0].Error(), `property provider uses Terraform reserved root field name "provider"`) {
+			t.Errorf("errs[0] = %v, want provider error", errs[0])
+		}
+		if !strings.Contains(errs[1].Error(), `property timeouts uses Terraform reserved root field name "timeouts"`) {
+			t.Errorf("errs[1] = %v, want timeouts error", errs[1])
+		}
+	})
+
+	t.Run("exclude_resource resource skips reserved field validation", func(t *testing.T) {
+		t.Parallel()
+		res := &Resource{
+			Name:            "Bucket",
+			Description:     "desc",
+			ExcludeResource: true,
+			Properties:      []*Type{{Name: "lifecycle", Type: "String"}},
+		}
+		res.SetDefault(p)
+		if errs := res.Validate(); len(errs) != 0 {
+			t.Fatalf("Resource.Validate() = %v, want no errors for exclude_resource", errs)
 		}
 	})
 }
