@@ -23120,13 +23120,26 @@ func TestAccContainerCluster_kubeletConfigReservedSystemCpus(t *testing.T) {
 	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
 	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
 
+	context := map[string]interface{}{
+		"cluster":              cluster,
+		"network_name":         networkName,
+		"subnetwork_name":      subnetworkName,
+		"reserved_system_cpus": "0,1",
+	}
+	contextUpdate := map[string]interface{}{
+		"cluster":              cluster,
+		"network_name":         networkName,
+		"subnetwork_name":      subnetworkName,
+		"reserved_system_cpus": "0,1,2",
+	}
+
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccContainerCluster_kubeletConfigReservedSystemCpus(cluster, "0,1", networkName, subnetworkName),
+				Config: testAccContainerCluster_kubeletConfigReservedSystemCpus(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_container_cluster.with_reserved_system_cpus",
 						"node_config.0.kubelet_config.0.reserved_system_cpus", "0,1"),
@@ -23135,13 +23148,14 @@ func TestAccContainerCluster_kubeletConfigReservedSystemCpus(t *testing.T) {
 				),
 			},
 			{
-				ResourceName:            "google_container_cluster.with_reserved_system_cpus",
-				ImportState:             true,
-				ImportStateVerify:       true,
+				ResourceName:      "google_container_cluster.with_reserved_system_cpus",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version is input-only (not populated on read; the API reports currentMasterVersion as master_version); deletion_protection is client-side only.
 				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_kubeletConfigReservedSystemCpus(cluster, "0,1,2", networkName, subnetworkName),
+				Config: testAccContainerCluster_kubeletConfigReservedSystemCpus(contextUpdate),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.with_reserved_system_cpus", plancheck.ResourceActionUpdate),
@@ -23149,13 +23163,14 @@ func TestAccContainerCluster_kubeletConfigReservedSystemCpus(t *testing.T) {
 				},
 			},
 			{
-				ResourceName:            "google_container_cluster.with_reserved_system_cpus",
-				ImportState:             true,
-				ImportStateVerify:       true,
+				ResourceName:      "google_container_cluster.with_reserved_system_cpus",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version is input-only (not populated on read; the API reports currentMasterVersion as master_version); deletion_protection is client-side only.
 				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_kubeletConfigReservedSystemCpusOmitted(cluster, networkName, subnetworkName),
+				Config: testAccContainerCluster_kubeletConfigReservedSystemCpusOmitted(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.with_reserved_system_cpus", plancheck.ResourceActionUpdate),
@@ -23169,56 +23184,57 @@ func TestAccContainerCluster_kubeletConfigReservedSystemCpus(t *testing.T) {
 				),
 			},
 			{
-				ResourceName:            "google_container_cluster.with_reserved_system_cpus",
-				ImportState:             true,
-				ImportStateVerify:       true,
+				ResourceName:      "google_container_cluster.with_reserved_system_cpus",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version is input-only (not populated on read; the API reports currentMasterVersion as master_version); deletion_protection is client-side only.
 				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
 			},
 		},
 	})
 }
 
-func testAccContainerCluster_kubeletConfigReservedSystemCpus(cluster, reservedSystemCpus, networkName, subnetworkName string) string {
-	return fmt.Sprintf(`
+func testAccContainerCluster_kubeletConfigReservedSystemCpus(context map[string]interface{}) string {
+	return acctest.Nprintf(`
 data "google_container_engine_versions" "central1a" {
   location = "us-east1-b"
 }
 
 resource "google_container_cluster" "with_reserved_system_cpus" {
-  name                = "%s"
+  name                = "%{cluster}"
   location            = "us-east1-b"
   initial_node_count  = 1
   min_master_version  = data.google_container_engine_versions.central1a.latest_master_version
   deletion_protection = false
-  network             = "%s"
-  subnetwork          = "%s"
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
 
   node_config {
     machine_type = "e2-standard-4"
     image_type   = "COS_CONTAINERD"
     kubelet_config {
       cpu_cfs_quota        = true
-      reserved_system_cpus = "%s"
+      reserved_system_cpus = "%{reserved_system_cpus}"
     }
   }
 }
-`, cluster, networkName, subnetworkName, reservedSystemCpus)
+`, context)
 }
 
-func testAccContainerCluster_kubeletConfigReservedSystemCpusOmitted(cluster, networkName, subnetworkName string) string {
-	return fmt.Sprintf(`
+func testAccContainerCluster_kubeletConfigReservedSystemCpusOmitted(context map[string]interface{}) string {
+	return acctest.Nprintf(`
 data "google_container_engine_versions" "central1a" {
   location = "us-east1-b"
 }
 
 resource "google_container_cluster" "with_reserved_system_cpus" {
-  name                = "%s"
+  name                = "%{cluster}"
   location            = "us-east1-b"
   initial_node_count  = 1
   min_master_version  = data.google_container_engine_versions.central1a.latest_master_version
   deletion_protection = false
-  network             = "%s"
-  subnetwork          = "%s"
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
 
   node_config {
     machine_type = "e2-standard-4"
@@ -23228,7 +23244,7 @@ resource "google_container_cluster" "with_reserved_system_cpus" {
     }
   }
 }
-`, cluster, networkName, subnetworkName)
+`, context)
 }
 
 func TestAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpus(t *testing.T) {
@@ -23238,13 +23254,26 @@ func TestAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpus(t *te
 	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
 	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
 
+	context := map[string]interface{}{
+		"cluster":              cluster,
+		"network_name":         networkName,
+		"subnetwork_name":      subnetworkName,
+		"reserved_system_cpus": "0,1",
+	}
+	contextUpdate := map[string]interface{}{
+		"cluster":              cluster,
+		"network_name":         networkName,
+		"subnetwork_name":      subnetworkName,
+		"reserved_system_cpus": "0,1,2",
+	}
+
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpus(cluster, "0,1", networkName, subnetworkName),
+				Config: testAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpus(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_container_cluster.with_inline_np_reserved_system_cpus",
 						"node_pool.0.node_config.0.kubelet_config.0.reserved_system_cpus", "0,1"),
@@ -23253,13 +23282,29 @@ func TestAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpus(t *te
 				),
 			},
 			{
-				ResourceName:            "google_container_cluster.with_inline_np_reserved_system_cpus",
-				ImportState:             true,
-				ImportStateVerify:       true,
+				ResourceName:      "google_container_cluster.with_inline_np_reserved_system_cpus",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version is input-only (not populated on read; the API reports currentMasterVersion as master_version); deletion_protection is client-side only.
 				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpusOmitted(cluster, networkName, subnetworkName),
+				Config: testAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpus(contextUpdate),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.with_inline_np_reserved_system_cpus", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_cluster.with_inline_np_reserved_system_cpus",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version is input-only (not populated on read; the API reports currentMasterVersion as master_version); deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpusOmitted(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.with_inline_np_reserved_system_cpus", plancheck.ResourceActionUpdate),
@@ -23273,28 +23318,29 @@ func TestAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpus(t *te
 				),
 			},
 			{
-				ResourceName:            "google_container_cluster.with_inline_np_reserved_system_cpus",
-				ImportState:             true,
-				ImportStateVerify:       true,
+				ResourceName:      "google_container_cluster.with_inline_np_reserved_system_cpus",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version is input-only (not populated on read; the API reports currentMasterVersion as master_version); deletion_protection is client-side only.
 				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
 			},
 		},
 	})
 }
 
-func testAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpus(cluster, reservedSystemCpus, networkName, subnetworkName string) string {
-	return fmt.Sprintf(`
+func testAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpus(context map[string]interface{}) string {
+	return acctest.Nprintf(`
 data "google_container_engine_versions" "central1a" {
   location = "us-east1-b"
 }
 
 resource "google_container_cluster" "with_inline_np_reserved_system_cpus" {
-  name                = "%s"
+  name                = "%{cluster}"
   location            = "us-east1-b"
   min_master_version  = data.google_container_engine_versions.central1a.latest_master_version
   deletion_protection = false
-  network             = "%s"
-  subnetwork          = "%s"
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
 
   node_pool {
     name               = "primary-pool"
@@ -23304,27 +23350,27 @@ resource "google_container_cluster" "with_inline_np_reserved_system_cpus" {
       image_type   = "COS_CONTAINERD"
       kubelet_config {
         cpu_cfs_quota        = true
-        reserved_system_cpus = "%s"
+        reserved_system_cpus = "%{reserved_system_cpus}"
       }
     }
   }
 }
-`, cluster, networkName, subnetworkName, reservedSystemCpus)
+`, context)
 }
 
-func testAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpusOmitted(cluster, networkName, subnetworkName string) string {
-	return fmt.Sprintf(`
+func testAccContainerCluster_inlineNodePoolKubeletConfigReservedSystemCpusOmitted(context map[string]interface{}) string {
+	return acctest.Nprintf(`
 data "google_container_engine_versions" "central1a" {
   location = "us-east1-b"
 }
 
 resource "google_container_cluster" "with_inline_np_reserved_system_cpus" {
-  name                = "%s"
+  name                = "%{cluster}"
   location            = "us-east1-b"
   min_master_version  = data.google_container_engine_versions.central1a.latest_master_version
   deletion_protection = false
-  network             = "%s"
-  subnetwork          = "%s"
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
 
   node_pool {
     name               = "primary-pool"
@@ -23338,5 +23384,5 @@ resource "google_container_cluster" "with_inline_np_reserved_system_cpus" {
     }
   }
 }
-`, cluster, networkName, subnetworkName)
+`, context)
 }

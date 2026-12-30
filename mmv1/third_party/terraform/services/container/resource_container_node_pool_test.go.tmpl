@@ -9131,13 +9131,28 @@ func TestAccContainerNodePool_kubeletConfigReservedSystemCpus(t *testing.T) {
 	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
 	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
 
+	context := map[string]interface{}{
+		"cluster":              cluster,
+		"node_pool":            np,
+		"network_name":         networkName,
+		"subnetwork_name":      subnetworkName,
+		"reserved_system_cpus": "0,1",
+	}
+	contextUpdate := map[string]interface{}{
+		"cluster":              cluster,
+		"node_pool":            np,
+		"network_name":         networkName,
+		"subnetwork_name":      subnetworkName,
+		"reserved_system_cpus": "0,1,2",
+	}
+
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckContainerNodePoolDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccContainerNodePool_kubeletConfigReservedSystemCpus(cluster, np, "0,1", networkName, subnetworkName),
+				Config: testAccContainerNodePool_kubeletConfigReservedSystemCpus(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_container_node_pool.with_reserved_system_cpus",
 						"node_config.0.kubelet_config.0.reserved_system_cpus", "0,1"),
@@ -9151,7 +9166,7 @@ func TestAccContainerNodePool_kubeletConfigReservedSystemCpus(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
-				Config: testAccContainerNodePool_kubeletConfigReservedSystemCpus(cluster, np, "0,1,2", networkName, subnetworkName),
+				Config: testAccContainerNodePool_kubeletConfigReservedSystemCpus(contextUpdate),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_node_pool.with_reserved_system_cpus", plancheck.ResourceActionUpdate),
@@ -9164,7 +9179,7 @@ func TestAccContainerNodePool_kubeletConfigReservedSystemCpus(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
-				Config: testAccContainerNodePool_kubeletConfigReservedSystemCpusOmitted(cluster, np, networkName, subnetworkName),
+				Config: testAccContainerNodePool_kubeletConfigReservedSystemCpusOmitted(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_node_pool.with_reserved_system_cpus", plancheck.ResourceActionUpdate),
@@ -9186,24 +9201,24 @@ func TestAccContainerNodePool_kubeletConfigReservedSystemCpus(t *testing.T) {
 	})
 }
 
-func testAccContainerNodePool_kubeletConfigReservedSystemCpus(cluster, np, reservedSystemCpus, networkName, subnetworkName string) string {
-	return fmt.Sprintf(`
+func testAccContainerNodePool_kubeletConfigReservedSystemCpus(context map[string]interface{}) string {
+	return acctest.Nprintf(`
 data "google_container_engine_versions" "central1a" {
   location = "us-east1-b"
 }
 
 resource "google_container_cluster" "cluster" {
-  name                = "%s"
+  name                = "%{cluster}"
   location            = "us-east1-b"
   initial_node_count  = 1
   min_master_version  = data.google_container_engine_versions.central1a.latest_master_version
   deletion_protection = false
-  network             = "%s"
-  subnetwork          = "%s"
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
 }
 
 resource "google_container_node_pool" "with_reserved_system_cpus" {
-  name               = "%s"
+  name               = "%{node_pool}"
   location           = "us-east1-b"
   cluster            = google_container_cluster.cluster.name
   initial_node_count = 1
@@ -9212,31 +9227,31 @@ resource "google_container_node_pool" "with_reserved_system_cpus" {
     image_type   = "COS_CONTAINERD"
     kubelet_config {
       cpu_cfs_quota        = true
-      reserved_system_cpus = "%s"
+      reserved_system_cpus = "%{reserved_system_cpus}"
     }
   }
 }
-`, cluster, networkName, subnetworkName, np, reservedSystemCpus)
+`, context)
 }
 
-func testAccContainerNodePool_kubeletConfigReservedSystemCpusOmitted(cluster, np, networkName, subnetworkName string) string {
-	return fmt.Sprintf(`
+func testAccContainerNodePool_kubeletConfigReservedSystemCpusOmitted(context map[string]interface{}) string {
+	return acctest.Nprintf(`
 data "google_container_engine_versions" "central1a" {
   location = "us-east1-b"
 }
 
 resource "google_container_cluster" "cluster" {
-  name                = "%s"
+  name                = "%{cluster}"
   location            = "us-east1-b"
   initial_node_count  = 1
   min_master_version  = data.google_container_engine_versions.central1a.latest_master_version
   deletion_protection = false
-  network             = "%s"
-  subnetwork          = "%s"
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
 }
 
 resource "google_container_node_pool" "with_reserved_system_cpus" {
-  name               = "%s"
+  name               = "%{node_pool}"
   location           = "us-east1-b"
   cluster            = google_container_cluster.cluster.name
   initial_node_count = 1
@@ -9248,5 +9263,5 @@ resource "google_container_node_pool" "with_reserved_system_cpus" {
     }
   }
 }
-`, cluster, networkName, subnetworkName, np)
+`, context)
 }
