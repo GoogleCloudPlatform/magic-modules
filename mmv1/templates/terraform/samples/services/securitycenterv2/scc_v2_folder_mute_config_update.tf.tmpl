@@ -1,0 +1,24 @@
+resource "google_folder" "folder" {
+  parent              = "organizations/{{index $.TestEnvVars "org_id"}}"
+  display_name        = "{{index $.ResourceIdVars "folder_display_name"}}"
+  deletion_protection = false
+}
+
+# Wait after folder creation to limit eventual consistency errors.
+resource "time_sleep" "wait_for_folder" {
+  depends_on = [google_folder.folder]
+
+  create_duration = "3m"
+}
+
+resource "google_scc_v2_folder_mute_config" "{{$.PrimaryResourceId}}" {
+  mute_config_id = "{{index $.ResourceIdVars "mute_config_id"}}"
+  folder         = google_folder.folder.folder_id
+  location       = "global"
+  description    = "{{index $.Vars "description"}}"
+  filter         = "severity = \"{{index $.Vars "filter_severity"}}\""
+  type           = "DYNAMIC"
+  expiry_time    = "{{index $.Vars "expiry_time"}}"
+
+  depends_on = [time_sleep.wait_for_folder]
+}
