@@ -195,6 +195,17 @@ Example: YAML
 ignore_read: true
 ```
 
+### `ignore_output_check`
+If true, excludes this output field (and any fields nested in it) from
+`TF_ACC_CHECK_OUTPUT_FIELDS` checks. Use only for fields that legitimately stay
+unset or are flaky in acceptance tests.
+
+Example:
+
+```yaml
+ignore_output_check: true
+```
+
 ### `default_value`
 Sets a client-side default value for the field. This should be used if the
 API has a default value that applies in all cases and is stable. Changing a

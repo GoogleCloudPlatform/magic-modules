@@ -364,6 +364,7 @@ properties:
             description: |
               Output only. Placeholder to allow the empty text_config block.
             output: true
+            ignore_output_check: true
       - name: serviceAccountEmail
         type: String
         description: |
