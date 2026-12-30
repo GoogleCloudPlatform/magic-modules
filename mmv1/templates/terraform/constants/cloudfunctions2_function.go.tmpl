@@ -4,9 +4,11 @@ func environmentVariablesDiffSuppress(k, old, new string, d *schema.ResourceData
 		return true
 	}
 
-	// Let diff be determined by environment_variables (above)
+	// Let diff be determined by environment_variables (above), unless the count is unknown:
+	// that is how the SDK marks the whole map unknown when one of its values is unknown, and
+	// suppressing it plans the map without the configured keys.
 	if strings.HasPrefix(k, "service_config.0.environment_variables.%") {
-		return true
+		return new != ""
 	}
 
 	// For other keys, don't suppress diff.
