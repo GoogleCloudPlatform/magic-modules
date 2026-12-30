@@ -777,6 +777,8 @@ when deciding to remove nodes from a cluster. Can be `BALANCED` or `OPTIMIZE_UTI
 
 * `default_compute_class_enabled` - (Optional) Specifies whether default compute class behaviour is enabled. If enabled, cluster autoscaler will use Compute Class with name default for all the workloads, if not overriden.
 
+* `default_compute_class` - (Optional) Specifies the name of the built-in default compute class to use for all workloads if not overridden (for example, `autopilot` or `autopilot-spot`). Requires `default_compute_class_enabled` to be set to `true`. See the [default ComputeClass documentation](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/run-pods-default-compute-classes#built-in-cc-cluster-default) for supported values and minimum GKE version requirements.
+
 <a name="nested_resource_limits"></a>The `resource_limits` block supports:
 
 * `resource_type` - (Required) The type of the resource. For example, `cpu` and
@@ -1910,6 +1912,8 @@ those in the Guaranteed QoS class, by influencing NUMA affinity. Structure is [d
 * `shutdown_grace_period_seconds` - (Optional) The grace period (in seconds) to use during a graceful node shutdown. This is the time allocated for all pods (critical and non-critical) to terminate. The value must be between 10 and 10000. This field can only be configured if the node pool uses Spot VMs or Preemptible VMs.
 
 * `shutdown_grace_period_critical_pods_seconds` - (Optional) The grace period (in seconds) to use during a graceful node shutdown for critical pods. This value must be less than or equal to `shutdown_grace_period_seconds`. This field can only be configured if the node pool uses Spot VMs or Preemptible VMs.
+
+* `reserved_system_cpus` - (Optional) The `reserved_system_cpus` option specifies the CPU list reserved for the host system services. Format: a list of CPU IDs (e.g. `"0-3"`, `"0,1"`) that can be parsed as a cpuset.
 
 <a name="nested_eviction_soft"></a>The `eviction_soft` block supports:
 

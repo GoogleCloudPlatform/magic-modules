@@ -1203,7 +1203,6 @@ properties:
         ignore_read: true
         sensitive: true
         send_empty_value: true
-        is_missing_in_cai: true
         write_only: true
       - name: 'oauth2ClientSecretSha256'
         type: String

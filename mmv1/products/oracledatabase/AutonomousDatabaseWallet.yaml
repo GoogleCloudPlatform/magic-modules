@@ -39,7 +39,6 @@ exclude_import: true
 exclude_read: true
 # The resource can't be imported, so a resource identity has no use.
 exclude_identity_generation: true
-exclude_tgc: true
 custom_code:
   post_create: templates/terraform/post_create/oracledatabase_autonomous_database_wallet.go.tmpl
   # There is no API to delete a wallet, so destroy only removes it from state. Using a

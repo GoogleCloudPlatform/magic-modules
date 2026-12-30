@@ -39,7 +39,6 @@ iam_policy:
   iam_conditions_request_type: 'REQUEST_BODY'
   example_config_body: 'templates/terraform/iam/example_config_body/app_engine_service.tf.tmpl'
 custom_code:
-exclude_tgc: true
 examples:
   - name: 'iap_app_engine_service'
     primary_resource_id: 'version'

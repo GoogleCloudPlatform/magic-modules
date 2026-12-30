@@ -216,27 +216,21 @@ properties:
                 0 2 * * 0    : once a week every Sunday at 2 past midnight in UTC.
                 0 2 8 * *    : once a month on 8th day at 2 past midnight in UTC.
   - name: fullBackupSpec
-    type: NestedObject
+    type: EmptyObject
     description: |
       The schedule creates only full backups..
     immutable: true
-    send_empty_value: true
-    allow_empty_object: true
     exactly_one_of:
       - fullBackupSpec
       - incrementalBackupSpec
-    properties: []
   - name: incrementalBackupSpec
-    type: NestedObject
+    type: EmptyObject
     description: |
       The schedule creates incremental backup chains.
     immutable: true
-    send_empty_value: true
-    allow_empty_object: true
     exactly_one_of:
       - fullBackupSpec
       - incrementalBackupSpec
-    properties: []
   - name: encryptionConfig
     type: NestedObject
     description: |

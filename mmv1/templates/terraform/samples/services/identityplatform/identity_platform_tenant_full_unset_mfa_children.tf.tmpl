@@ -1,0 +1,12 @@
+resource "google_identity_platform_tenant" "{{$.PrimaryResourceId}}" {
+  display_name          = "{{index $.Vars "display_name"}}"
+  allow_password_signup = true
+
+  mfa_config {
+    enabled_providers = ["PHONE_SMS"]
+  }
+
+  sms_region_config {
+    allow_by_default {}
+  }
+}

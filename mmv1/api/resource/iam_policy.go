@@ -65,9 +65,6 @@ type IamPolicy struct {
 	// boolean of if this binding should be generated
 	Exclude bool `yaml:"exclude,omitempty"`
 
-	// boolean of if this binding should be generated
-	ExcludeTgc bool `yaml:"exclude_tgc,omitempty"`
-
 	// Boolean of if tests for IAM resources should exclude import test steps
 	// Used to handle situations where typical generated IAM tests cannot import
 	// due to the parent resource having an API-generated id

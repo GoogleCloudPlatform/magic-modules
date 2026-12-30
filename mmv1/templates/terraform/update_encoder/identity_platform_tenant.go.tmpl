@@ -10,8 +10,17 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-// UpdateTenant requires an explicit empty object when clearing recaptchaConfig.
+obj, err := resourceIdentityPlatformTenantEncoder(d, meta, obj)
+if err != nil {
+	return nil, err
+}
+// UpdateTenant requires an explicit empty object when clearing recaptchaConfig or smsRegionConfig.
 if d.HasChange("recaptcha_config") && obj["recaptchaConfig"] == nil {
 	obj["recaptchaConfig"] = map[string]interface{}{}
+}
+if d.HasChange("sms_region_config") {
+	if l, ok := d.Get("sms_region_config").([]interface{}); !ok || len(l) == 0 {
+		obj["smsRegionConfig"] = map[string]interface{}{}
+	}
 }
 return obj, nil

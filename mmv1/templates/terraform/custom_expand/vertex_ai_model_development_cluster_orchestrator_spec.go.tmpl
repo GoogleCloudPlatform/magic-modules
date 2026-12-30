@@ -41,11 +41,7 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 {{- if $.NestedProperties }}
   {{- range $prop := $.NestedProperties }}
     {{- if not (and (hasPrefix $prop.Type "KeyValue") $prop.IgnoreWrite) }}
-      {{- if $.ResourceMetadata.ProductMetadata.IsTgcCompiler }}
-      {{- template "expandTgcPropertyMethod" $prop -}}
-      {{- else }}
       {{- template "expandPropertyMethod" $prop -}}
-      {{- end }}
     {{- end }}
   {{- end }}
 {{- end }}

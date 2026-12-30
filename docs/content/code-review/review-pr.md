@@ -44,10 +44,10 @@ local precedent in the same resource or product for consistency.
    1. all resources in acceptance tests MUST use a `tf-test` or `tf_test` prefix in their primary ID field, and MMv1 `resource_id_vars` values MUST NOT repeat a `tf-test-` or `tf_test_` prefix (MMv1 prepends it automatically).
    1. all handwritten test `Config` steps MUST include `ImportState` steps following them (unless the resource does not support import).
    1. handwritten Go tests MUST use `acctest.Sleep` (or `acctest.SleepTestCheckFunc`) rather than `time.Sleep` so sleeps remain VCR-safe.
-   1. all related tests MUST pass against the GA (`google`) provider for new or promoted GA resources and fields (exempt when test dependencies are beta-only and the generated `google` schema still targets GA).
+   1. all related tests MUST pass against the GA (`google`) provider for resources and fields promoted from beta to GA, and SHOULD be run locally against `google` for new GA resources and fields when `google` and `google-beta` use different API endpoints or different provider code for the change (exempt when test dependencies are beta-only and the generated `google` schema still targets GA).
       > [!NOTE]
       > Note:
-      > Presubmit VCR tests run only against `google-beta`. Local acceptance testing against `google` is required for new and promoted GA features.
+      > Presubmit VCR tests run only against `google-beta`. Local acceptance testing against `google` is required for promoted GA features and recommended for new GA features when GA and beta endpoints or provider code differ. For new GA features where both share the same API endpoint and provider code for the change, `google-beta` VCR already exercises that path.
    1. newly added or modified diff suppress functions MUST be covered by at least one unit test.
    1. newly added unit tests SHOULD exercise behavior owned by the package under test, rather than declarative schema metadata, shared helpers with static arguments, thin stdlib/library wrappers, or static mirrors (see [Add unit tests]({{< ref "/test/test#add-unit-tests" >}})).
    1. the linked issue (if any) SHOULD be covered by at least one test that reproduces the issue:
@@ -60,7 +60,8 @@ local precedent in the same resource or product for consistency.
       > [!NOTE]
       > Note:
       > Some acceptance tests may be skipped in VCR and manual testing is required.
-   1. tests MUST NOT be disabled or weakened without justification, and every added or modified `ignore_read`, `ignore_read_extra`, or `ImportStateVerifyIgnore` entry MUST have an adjacent comment explaining the real API behavior that requires it (updating existing comments whenever new ignored fields are added).
+   1. tests MUST NOT be disabled or weakened without justification, and every added or modified `ignore_read` entry, as well as every non-standard `ignore_read_extra` or `ImportStateVerifyIgnore` entry, MUST have an adjacent comment explaining the real API behavior that requires it (updating existing comments whenever new non-standard ignored fields are added).
+      * Standard import-ignore entries (and their handwritten equivalents) are exempt from this comment requirement: non-authoritative `labels`, `terraform_labels`, and `annotations`; `url_param_only` parameters; `ResourceRef` fields; client-side and `virtual_fields` entries such as Terraform-only `deletion_protection` or `deletion_policy`; and fields already marked `ignore_read: true` with a justifying comment on the schema.
    1. PRs MUST NOT modify unrelated preexisting tests or samples (for example, to work around preexisting flakes), and SHOULD NOT modify a significant number of preexisting tests (changing old tests often indicates a backwards-incompatible change).
 1. Check documentation:
    1. resource-level and field-level documentation MUST be generated cleanly for MMv1-based resources.

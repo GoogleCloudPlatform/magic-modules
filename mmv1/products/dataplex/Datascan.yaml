@@ -378,16 +378,13 @@ properties:
         required: true
         properties:
           - name: onDemand
-            type: NestedObject
+            type: EmptyObject
             description: |
               The scan runs once via dataScans.run API.
-            send_empty_value: true
-            allow_empty_object: true
             exactly_one_of:
               - execution_spec.0.trigger.0.on_demand
               - execution_spec.0.trigger.0.schedule
               - execution_spec.0.trigger.0.one_time
-            properties: []
           - name: schedule
             type: NestedObject
             description: |
@@ -446,27 +443,21 @@ properties:
       The identity to run the datascan. If not specified, defaults to the Dataplex Service Agent.
     properties:
       - name: dataplexServiceAgent
-        type: NestedObject
+        type: EmptyObject
         description: |
           The Dataplex service agent associated with the user's project.
-        allow_empty_object: true
-        send_empty_value: true
         exactly_one_of:
           - execution_identity.0.dataplex_service_agent
           - execution_identity.0.user_credential
           - execution_identity.0.service_account
-        properties: []
       - name: userCredential
-        type: NestedObject
+        type: EmptyObject
         description: |
           The credential of the calling user. Supports only ONE_TIME trigger type.
-        allow_empty_object: true
-        send_empty_value: true
         exactly_one_of:
           - execution_identity.0.dataplex_service_agent
           - execution_identity.0.user_credential
           - execution_identity.0.service_account
-        properties: []
       - name: serviceAccount
         type: NestedObject
         description: |
@@ -548,19 +539,13 @@ properties:
                     description: |
                       The score range is in [0,100].
               - name: jobFailureTrigger
-                type: NestedObject
+                type: EmptyObject
                 description: |
                   This trigger is triggered when the scan job itself fails, regardless of the result.
-                send_empty_value: true
-                allow_empty_object: true
-                properties: []
               - name: jobEndTrigger
-                type: NestedObject
+                type: EmptyObject
                 description: |
                   This trigger is triggered whenever a scan job run ends, regardless of the result.
-                send_empty_value: true
-                allow_empty_object: true
-                properties: []
       - name: rules
         type: Array
         description: |
@@ -633,12 +618,9 @@ properties:
                     Only relevant if a maxValue has been defined. Default = false.
                   default_value: false
             - name: nonNullExpectation
-              type: NestedObject
+              type: EmptyObject
               description: |
                 ColumnMap rule which evaluates whether each column value is null.
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
             - name: setExpectation
               type: NestedObject
               description: |
@@ -662,12 +644,9 @@ properties:
                     A regular expression the column value is expected to match.
                   required: true
             - name: uniquenessExpectation
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Row-level rule which evaluates whether each column value is unique.
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
             - name: statisticRangeExpectation
               type: NestedObject
               description: |

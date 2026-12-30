@@ -36,7 +36,6 @@ immutable: true
 exclude_read: true
 exclude_import: true
 exclude_sweeper: true
-exclude_tgc: true
 exclude_identity_generation: true
 deletion_policy_custom_docs: true
 timeouts:

@@ -287,6 +287,34 @@ func TestComputeTicketRouting(t *testing.T) {
 			expectLabels:   []string{"size/xs", "test-failure", "test-failure-100", "service/terraform", "test/review"},
 			expectAssignee: true,
 		},
+		"Crash error - fallback label": {
+			tf: testFailure{
+				TestName:         "TestAccUnknownResource",
+				AffectedResource: "google_unknown_resource",
+				ErrorTypes:       map[provider.Version]string{provider.GA: "Crash"},
+				FailureRateLabels: map[provider.Version]testFailureRateLabel{
+					provider.GA: testFailure100,
+				},
+			},
+			expectLabels:   []string{"size/xs", "test-failure", "test-failure-100", "crash", "service/terraform", "test/review"},
+			expectAssignee: true,
+		},
+		"Crash and team owned error": {
+			tf: testFailure{
+				TestName:         "TestAccComputeInstance",
+				AffectedResource: "google_compute_instance",
+				ErrorTypes: map[provider.Version]string{
+					provider.GA:   "Quota",
+					provider.Beta: "Crash",
+				},
+				FailureRateLabels: map[provider.Version]testFailureRateLabel{
+					provider.GA:   testFailure10,
+					provider.Beta: testFailure50,
+				},
+			},
+			expectLabels:   []string{"size/xs", "test-failure", "test-failure-50", "crash", "service/terraform"},
+			expectAssignee: true,
+		},
 	}
 	for tn, tc := range cases {
 		t.Run(tn, func(t *testing.T) {

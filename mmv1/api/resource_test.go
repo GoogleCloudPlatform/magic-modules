@@ -2473,3 +2473,56 @@ func TestResource_TestSampleSetUp_RedundantConfigPath(t *testing.T) {
 		}
 	})
 }
+
+func TestResourceIgnoreOutputCheckFields(t *testing.T) {
+	t.Parallel()
+
+	p := &api.Product{
+		Name: "Example",
+		Versions: []*product.Version{
+			{Name: "ga", BaseUrl: "https://example.googleapis.com/v1/"},
+			{Name: "beta", BaseUrl: "https://example.googleapis.com/v1beta1/"},
+		},
+	}
+	newResource := func(ver string) api.Resource {
+		r := api.Resource{
+			Name:              "Widget",
+			TargetVersionName: ver,
+			Properties: []*api.Type{
+				{Name: "createTime", Type: "String", Output: true},
+				{Name: "destroyTime", Type: "String", Output: true, IgnoreOutputCheck: true},
+				{Name: "betaOnly", Type: "String", Output: true, MinVersion: "beta", IgnoreOutputCheck: true},
+				{Name: "removedField", Type: "String", Output: true, RemovedMessage: "gone", IgnoreOutputCheck: true},
+				{Name: "status", Type: "Array", Output: true, IgnoreOutputCheck: true, ItemType: &api.Type{
+					Type:       "NestedObject",
+					Properties: []*api.Type{{Name: "message", Type: "String", Output: true}},
+				}},
+				{Name: "config", Type: "NestedObject", Properties: []*api.Type{
+					{Name: "state", Type: "String", Output: true, IgnoreOutputCheck: true},
+				}},
+				{Name: "flattened", Type: "NestedObject", Output: true, FlattenObject: true, IgnoreOutputCheck: true, Properties: []*api.Type{
+					{Name: "innerLeaf", Type: "String", Output: true},
+				}},
+			},
+		}
+		r.SetDefault(p)
+		r.ExcludeIfNotInVersion(p.VersionObjOrClosest(ver))
+		return r
+	}
+
+	ga := newResource("ga")
+	wantGA := []string{"destroy_time", "status.*", "config.state", "inner_leaf"}
+	if got := ga.IgnoreOutputCheckFields(); !reflect.DeepEqual(got, wantGA) {
+		t.Errorf("GA IgnoreOutputCheckFields() = %v, want %v", got, wantGA)
+	}
+	beta := newResource("beta")
+	wantBeta := []string{"destroy_time", "beta_only", "status.*", "config.state", "inner_leaf"}
+	if got := beta.IgnoreOutputCheckFields(); !reflect.DeepEqual(got, wantBeta) {
+		t.Errorf("Beta IgnoreOutputCheckFields() = %v, want %v", got, wantBeta)
+	}
+
+	notOutput := api.Type{Name: "description", Type: "String", IgnoreOutputCheck: true, ResourceMetadata: &ga}
+	if errs := notOutput.Validate("Widget"); len(errs) != 1 || !strings.Contains(errs[0].Error(), "ignore_output_check") {
+		t.Errorf("Validate() = %v, want an ignore_output_check error", errs)
+	}
+}

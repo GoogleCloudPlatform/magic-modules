@@ -18,7 +18,6 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 	}
 	l := v.([]interface{})
 	req := make([]interface{}, 0, len(l))
-{{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }}
 	rd, hasRawConfig := d.(*schema.ResourceData)
 {{- if eq $.Name "triggerConfigVariables" }}
 	basePath := cty.GetAttrPath("trigger_config_variables")
@@ -32,7 +31,6 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 		val, diags := rd.GetRawConfigAt(basePath.IndexInt(i).GetAttr(attr))
 		return !diags.HasError() && val.IsKnown() && !val.IsNull()
 	}
-{{- end }}
 
 	for i, raw := range l {
 		_ = i
@@ -48,13 +46,13 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 		// ConfigVariable.value is a proto3 oneof. Inspect raw config so explicit
 		// zero values (bool_value = false, int_value = 0) are sent without
 		// populating unset oneof siblings on other entries.
-		if val, ok := original["bool_value"]; ok && (!tpgresource.IsEmptyValue(reflect.ValueOf(val)){{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }} || isConfigured(i, "bool_value"){{- end }}) {
+		if val, ok := original["bool_value"]; ok && (!tpgresource.IsEmptyValue(reflect.ValueOf(val)) || isConfigured(i, "bool_value")) {
 			transformed["boolValue"] = val
 		}
-		if val, ok := original["int_value"]; ok && (!tpgresource.IsEmptyValue(reflect.ValueOf(val)){{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }} || isConfigured(i, "int_value"){{- end }}) {
+		if val, ok := original["int_value"]; ok && (!tpgresource.IsEmptyValue(reflect.ValueOf(val)) || isConfigured(i, "int_value")) {
 			transformed["intValue"] = val
 		}
-		if val, ok := original["string_value"]; ok && (!tpgresource.IsEmptyValue(reflect.ValueOf(val)){{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }} || isConfigured(i, "string_value"){{- end }}) {
+		if val, ok := original["string_value"]; ok && (!tpgresource.IsEmptyValue(reflect.ValueOf(val)) || isConfigured(i, "string_value")) {
 			transformed["stringValue"] = val
 		}
 		if svList, ok := original["secret_value"].([]interface{}); ok && len(svList) > 0 {

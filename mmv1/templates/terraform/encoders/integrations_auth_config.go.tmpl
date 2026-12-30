@@ -10,7 +10,6 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // literal_value is a proto3 oneof, so the generated expander drops explicit
 // zero values (boolean_value = false, double_value = 0, string_value = "").
 // If nothing survived expansion for an entry's key or value, restore the zero
@@ -58,5 +57,4 @@ if dc, ok := obj["decryptedCredential"].(map[string]interface{}); ok {
 		}
 	}
 }
-{{- end }}
 return obj, nil

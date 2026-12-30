@@ -17,6 +17,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
+const ComputeAttachedDiskApiVersion = "2026-11-01"
+
 func ResourceComputeAttachedDisk() *schema.Resource {
 	return &schema.Resource{
 		Create: resourceAttachedDiskCreate,
@@ -134,15 +136,16 @@ func resourceAttachedDiskCreate(d *schema.ResourceData, meta interface{}) error 
     	obj["interface"] = v
     }
 
-	url := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s/attachDisk", transport_tpg.BaseUrl(Product, config), zv.Project, zv.Zone, zv.Name)
+	url := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s/attachDisk", transport_tpg.VersionedUrl(Product, config), zv.Project, zv.Zone, zv.Name)
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "POST",
-		Project:   zv.Project,
-		RawURL:    url,
-		UserAgent: userAgent,
-		Body:      obj,
-		Timeout:   d.Timeout(schema.TimeoutCreate),
+		Config:     config,
+		Method:     "POST",
+		Project:    zv.Project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		Body:       obj,
+		Timeout:    d.Timeout(schema.TimeoutCreate),
+		ApiVersion: ComputeAttachedDiskApiVersion,
 	})
 	if err != nil {
 		return err
@@ -180,13 +183,14 @@ func resourceAttachedDiskRead(d *schema.ResourceData, meta interface{}) error {
 
 	diskName := tpgresource.GetResourceNameFromSelfLink(d.Get("disk").(string))
 
-	url := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s", transport_tpg.BaseUrl(Product, config), zv.Project, zv.Zone, zv.Name)
+	url := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s", transport_tpg.VersionedUrl(Product, config), zv.Project, zv.Zone, zv.Name)
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   zv.Project,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    zv.Project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: ComputeAttachedDiskApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("AttachedDisk %q", d.Id()))
@@ -260,13 +264,14 @@ func resourceAttachedDiskDelete(d *schema.ResourceData, meta interface{}) error 
 
 	diskName := tpgresource.GetResourceNameFromSelfLink(d.Get("disk").(string))
 
-	getUrl := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s", transport_tpg.BaseUrl(Product, config), zv.Project, zv.Zone, zv.Name)
+	getUrl := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s", transport_tpg.VersionedUrl(Product, config), zv.Project, zv.Zone, zv.Name)
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   zv.Project,
-		RawURL:    getUrl,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    zv.Project,
+		RawURL:     getUrl,
+		UserAgent:  userAgent,
+		ApiVersion: ComputeAttachedDiskApiVersion,
 	})
 	if err != nil {
 		return err
@@ -280,19 +285,20 @@ func resourceAttachedDiskDelete(d *schema.ResourceData, meta interface{}) error 
 	}
 
 	deviceName := ad["deviceName"].(string)
-	detachUrl := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s/detachDisk", transport_tpg.BaseUrl(Product, config), zv.Project, zv.Zone, zv.Name)
+	detachUrl := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s/detachDisk", transport_tpg.VersionedUrl(Product, config), zv.Project, zv.Zone, zv.Name)
 	detachUrl, err = transport_tpg.AddQueryParams(detachUrl, map[string]string{"deviceName": deviceName})
 	if err != nil {
 		return err
 	}
 
 	res, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "POST",
-		Project:   zv.Project,
-		RawURL:    detachUrl,
-		UserAgent: userAgent,
-		Timeout:   d.Timeout(schema.TimeoutDelete),
+		Config:     config,
+		Method:     "POST",
+		Project:    zv.Project,
+		RawURL:     detachUrl,
+		UserAgent:  userAgent,
+		Timeout:    d.Timeout(schema.TimeoutDelete),
+		ApiVersion: ComputeAttachedDiskApiVersion,
 	})
 	if err != nil {
 		return err

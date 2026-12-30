@@ -501,10 +501,6 @@ type TestConfig struct {
 }
 
 type TGCResource struct {
-	// If true, exclude resource from Terraform Validator
-	// (i.e. terraform-provider-conversion)
-	ExcludeTgc bool `yaml:"exclude_tgc,omitempty"`
-
 	// If true, include resource in the new package of TGC (terraform-provider-conversion)
 	IncludeInTGCNext bool `yaml:"include_in_tgc_next,omitempty"`
 
@@ -1904,6 +1900,36 @@ func ignoreReadFields(props []*Type) []string {
 		} else if tp.IsA("NestedObject") && tp.AllProperties() != nil {
 			fields = append(fields, ignoreReadFields(tp.AllProperties())...)
 		}
+	}
+	return fields
+}
+
+// IgnoreOutputCheckFields returns patterns for the fields marked with
+// `ignore_output_check: true`, using "block.*" for nested objects.
+func (r Resource) IgnoreOutputCheckFields() []string {
+	return ignoreOutputCheckFields(r.AllUserProperties(), false)
+}
+
+func ignoreOutputCheckFields(props []*Type, inherited bool) []string {
+	var fields []string
+	for _, tp := range props {
+		if tp.Removed() {
+			continue
+		}
+		nested := tp.NestedProperties()
+		if !inherited && !tp.IgnoreOutputCheck {
+			fields = append(fields, ignoreOutputCheckFields(nested, false)...)
+			continue
+		}
+		if tp.FlattenObject {
+			fields = append(fields, ignoreOutputCheckFields(nested, true)...)
+			continue
+		}
+		field := strings.Join(tp.Lineage(), ".")
+		if len(nested) > 0 {
+			field += ".*"
+		}
+		fields = append(fields, field)
 	}
 	return fields
 }

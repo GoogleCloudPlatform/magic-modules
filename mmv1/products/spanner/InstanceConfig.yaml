@@ -43,7 +43,6 @@ async:
   result:
     resource_inside_response: true
 autogen_async: true
-exclude_tgc: true
 custom_code:
   encoder: templates/terraform/encoders/spanner_instance_config.go.tmpl
   update_encoder: templates/terraform/update_encoder/spanner_instance_config_update.go.tmpl

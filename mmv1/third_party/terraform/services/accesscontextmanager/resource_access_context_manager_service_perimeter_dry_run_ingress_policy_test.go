@@ -20,7 +20,7 @@ import (
 // can exist, they need to be run serially. See AccessPolicy for the test runner.
 
 func testAccAccessContextManagerServicePerimeterDryRunIngressPolicy_basicTest(t *testing.T) {
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	//projects := BootstrapServicePerimeterProjects(t, 1)
 
 	// Bootstrap a service account to use as ingress from identity
@@ -187,8 +187,8 @@ resource "google_access_context_manager_service_perimeter" "test-access" {
 }
 
 func testAccAccessContextManagerServicePerimeterDryRunIngressPolicy_updateTest(t *testing.T) {
-	org := envvar.GetTestOrgFromEnv(t)
-	orgTarget := envvar.GetTestOrgTargetFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
+	orgTarget := envvar.GetTestOrgFromEnv(t)
 
 	policyTitle := acctest.RandString(t, 10)
 	perimeterTitle := "tf_test_perimeter"

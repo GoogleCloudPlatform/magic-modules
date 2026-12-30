@@ -84,6 +84,16 @@ samples:
       - name: discoveryengine_searchengine_basic_update_step2
       - name: discoveryengine_searchengine_basic_update_step3
       - name: discoveryengine_searchengine_basic_update
+  - name: discoveryengine_searchengine_kms_key_name
+    primary_resource_id: kms_key_name
+    steps:
+      - name: discoveryengine_searchengine_kms_key_name
+        resource_id_vars:
+          engine_id: example-engine-id
+          data_store_id: example-datastore-id
+          kms_key_name: kms-key
+        test_vars_overrides:
+          kms_key_name: 'BootstrapDiscoveryEngineCmekKey(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-discoveryengine-datastore-cmek")'
 parameters:
   - name: engineId
     type: String
@@ -326,3 +336,22 @@ properties:
             default_from_api: true
             description: |
               Defines the number of days for session TTL.
+  - name: cmekConfig
+    type: NestedObject
+    description: |
+      CMEK-related information for the Engine.
+    output: true
+    properties:
+      - name: name
+        type: String
+        description: |
+          The unique full resource name of the CmekConfig. Values are of the
+          format `projects/{project}/locations/{location}/cmekConfig` or
+          `projects/{project}/locations/{location}/cmekConfigs/{cmek_config}`.
+        output: true
+      - name: kmsKey
+        type: String
+        description: |
+          KMS key resource name which will be used to encrypt resources
+          `projects/{project}/locations/{location}/keyRings/{keyRing}/cryptoKeys/{keyId}`.
+        output: true

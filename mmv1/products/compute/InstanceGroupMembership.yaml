@@ -68,7 +68,6 @@ custom_code:
   encoder: 'templates/terraform/encoders/compute_instance_group_membership.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/compute_instance_group_membership.go.tmpl'
   custom_import: 'templates/terraform/custom_import/compute_instance_group_membership.go.tmpl'
-exclude_tgc: true
 samples:
   - name: 'instance_group_membership'
     exclude_test: true

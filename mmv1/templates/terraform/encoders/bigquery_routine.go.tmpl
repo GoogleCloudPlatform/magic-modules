@@ -1,4 +1,3 @@
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 	// Preserve explicit `strict_mode = false` in API payloads without sending
 	// `"strictMode": false` when the attribute is omitted (the API defaults to true).
 	if val, diags := d.GetRawConfigAt(cty.GetAttrPath("strict_mode")); !diags.HasError() && !val.IsNull() && val.IsKnown() && val.Type() == cty.Bool && val.False() {
@@ -20,5 +19,4 @@
 			}
 		}
 	}
-{{- end }}
 	return obj, nil

@@ -135,15 +135,12 @@ properties:
             description: The year to stop generating inventory reports
             required: true
   - name: parquetOptions
-    type: NestedObject
+    type: EmptyObject
     description: |
       An option for outputting inventory reports as parquet files.
     exactly_one_of:
       - parquet_options
       - csv_options
-    allow_empty_object: true
-    send_empty_value: true
-    properties: []
   - name: csvOptions
     type: NestedObject
     description: |

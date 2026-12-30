@@ -561,14 +561,11 @@ properties:
               An object containing a list of "key": "value" pairs.
               Examples: { "server_certificate_dn": "CN=server.com,OU=RDS,O=Amazon.com,C=US"} or { "server_certificate_hostname": "server.com"}.
       - name: staticServiceIpConnectivity
-        type: NestedObject
+        type: EmptyObject
         description: |
           This object has no nested fields.
 
           Static IP address connectivity configured on service project.
-        send_empty_value: true
-        allow_empty_object: true
-        properties: []
       - name: forwardSshConnectivity
         type: NestedObject
         description: |

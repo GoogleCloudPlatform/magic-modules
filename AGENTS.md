@@ -20,8 +20,9 @@ here, upstream — never in the downstream repos.
 ## Ground rules
 
 - **Never weaken baseline test coverage to make a test pass.** No disabling or skipping tests, and no test-dodging
-  behavior flags (`ignore_read`, `ImportStateVerifyIgnore`) without an adjacent
-  comment justifying the API behavior that requires them.
+  behavior flags (`ignore_read`, or non-standard `ignore_read_extra` and `ImportStateVerifyIgnore` entries) without an
+  adjacent comment justifying the API behavior that requires them. Standard import-ignore entries are exempt; see
+  [review-pr.md](docs/content/code-review/review-pr.md).
 - **Verify before opening a PR**: generate, build, and run the tests relevant to what you changed.
 - **Keep unit tests on package-owned logic**: test custom behavior, invariants, and regressions owned by the package under test—not declarative schemas, shared helpers, stdlib wrappers, or static literals (see [.agents/knowledge/test/unit-test-scope.md](.agents/knowledge/test/unit-test-scope.md)).
 - **Validate provider changes**: use [.agents/skills/utils/validate-provider-changes/SKILL.md](.agents/skills/utils/validate-provider-changes/SKILL.md) with `--exhaustive` to verify `SET`/`MODIFY`/`UNSET` test coverage, docs, and schema compatibility.

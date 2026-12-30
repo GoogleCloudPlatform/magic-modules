@@ -142,7 +142,6 @@ properties:
       Password for specified username. Note - Manual changes done to the password will not be detected. Terraform will not re-apply the password, unless you use a new password in Terraform.
     required: true
     ignore_read: true
-    is_missing_in_cai: true
     sensitive: true
   - name: backupOperators
     type: Array

@@ -64,7 +64,7 @@ samples:
     steps:
       - name: access_context_manager_authorized_orgs_desc_basic
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
 parameters:
   - name: parent
     type: String

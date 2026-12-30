@@ -177,15 +177,12 @@ properties:
     allow_empty_object: true
     properties:
       - name: disableAllNotifications
-        type: NestedObject
-        allow_empty_object: true
-        send_empty_value: true
+        type: EmptyObject
         description: |
           This option indicates that all email notifications are disabled.
         exactly_one_of:
           - email_notification_settings.0.disable_all_notifications
           - email_notification_settings.0.custom_notification_behavior
-        properties: []
       - name: customNotificationBehavior
         type: NestedObject
         description: |

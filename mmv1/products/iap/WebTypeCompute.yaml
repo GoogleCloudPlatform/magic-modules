@@ -37,7 +37,6 @@ iam_policy:
   iam_conditions_request_type: 'REQUEST_BODY'
   parent_is_resource_id: true
 custom_code:
-exclude_tgc: true
 samples:
   - name: 'iap_project'
     primary_resource_id: 'project_service'

@@ -23,7 +23,6 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 	original := l[0].(map[string]interface{})
 
 	configured := func(string) bool { return false }
-{{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }}
 	if rd, ok := d.(interface {
 		GetRawConfigAt(cty.Path) (cty.Value, diag.Diagnostics)
 	}); ok {
@@ -40,7 +39,6 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 			return !diags.HasError() && !val.IsNull()
 		}
 	}
-{{- end }}
 
 	expandArray := func(raw interface{}, tfKey, apiKey string) map[string]interface{} {
 		arr, ok := raw.([]interface{})

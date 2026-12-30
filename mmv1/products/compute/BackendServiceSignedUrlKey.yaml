@@ -41,7 +41,6 @@ exclude_import: true
 async:
   operation:
     base_url: '{{op_id}}'
-exclude_tgc: true
 api_version:
   ga: '2026-11-01'
 samples:

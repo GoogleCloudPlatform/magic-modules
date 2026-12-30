@@ -427,3 +427,48 @@ components:
 		t.Errorf("mapOfEmpty.ValueType.Type = %q, want NestedObject", got)
 	}
 }
+
+func TestWriteObjectDuration(t *testing.T) {
+	spec := []byte(`
+openapi: "3.0.3"
+info: {version: v1, title: Duration Test API}
+paths: {}
+components:
+  schemas:
+    Container:
+      type: object
+      properties:
+        timeout: {type: string, format: google-duration}
+        enumDuration: {type: string, format: google-duration, enum: ["1s", "2s"]}
+        otherFormat: {type: string, format: date-time}
+        timeouts: {type: array, items: {type: string, format: google-duration}}
+        enumTimeouts: {type: array, items: {type: string, format: google-duration, enum: ["1s"]}}
+        plainList: {type: array, items: {type: string}}
+`)
+	ctx := t.Context()
+	doc, err := (&openapi3.Loader{Context: ctx}).LoadFromData(spec)
+	if err != nil {
+		t.Fatalf("LoadFromData failed: %v", err)
+	}
+	if err := doc.Validate(ctx); err != nil {
+		t.Fatalf("Validate failed: %v", err)
+	}
+
+	schema := doc.Components.Schemas["Container"]
+	parsed := WriteObject("container", schema, propType(schema), false, make(map[string]bool), make(map[*openapi3.Schema]bool))
+	byName := make(map[string]*api.Type, len(parsed.Properties))
+	for _, p := range parsed.Properties {
+		byName[p.Name] = p
+	}
+
+	for name, want := range map[string]string{"timeout": "Duration", "enumDuration": "String", "otherFormat": "String"} {
+		if got := byName[name].Type; got != want {
+			t.Errorf("%s.Type = %q, want %q", name, got, want)
+		}
+	}
+	for name, want := range map[string]string{"timeouts": "Duration", "enumTimeouts": "String", "plainList": "String"} {
+		if got := byName[name].ItemType.Type; got != want {
+			t.Errorf("%s.ItemType.Type = %q, want %q", name, got, want)
+		}
+	}
+}

@@ -581,12 +581,11 @@ func PaginatedListRequest(project, baseUrl, userAgent string, config *transport_
 	}
 
 	ls := flattener(res)
-	pageToken, ok := res["pageToken"]
-	for ok {
-		if pageToken.(string) == "" {
-			break
+	for pageToken, ok := res["nextPageToken"].(string); ok && pageToken != ""; pageToken, ok = res["nextPageToken"].(string) {
+		url, err := transport_tpg.AddQueryParams(baseUrl, map[string]string{"pageToken": pageToken})
+		if err != nil {
+			return nil, err
 		}
-		url := fmt.Sprintf("%s?pageToken=%s", baseUrl, pageToken.(string))
 		res, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 			Config:    config,
 			Method:    "GET",
@@ -597,8 +596,7 @@ func PaginatedListRequest(project, baseUrl, userAgent string, config *transport_
 		if err != nil {
 			return nil, err
 		}
-		ls = append(ls, flattener(res))
-		pageToken, ok = res["pageToken"]
+		ls = append(ls, flattener(res)...)
 	}
 
 	return ls, nil
