@@ -124,10 +124,6 @@ properties:
       network endpoints within a Network Endpoint Group or instances within an
       Instance Group.
     default_value: 1
-  - name: 'id'
-    type: String
-    description: 'The unique identifier for the resource. This identifier is defined by the server.'
-    output: true
   - name: 'creationTimestamp'
     type: String
     description: 'Creation timestamp in RFC3339 text format.'
