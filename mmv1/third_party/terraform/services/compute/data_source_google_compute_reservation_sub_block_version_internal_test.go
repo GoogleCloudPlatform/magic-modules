@@ -25,6 +25,11 @@ func TestDataSourceGoogleComputeReservationSubBlockVersionRead(t *testing.T) {
 	var server *httptest.Server
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			if got := r.Header.Get("X-Goog-Api-Version"); got != ComputeReservationApiVersion {
+				t.Errorf("X-Goog-Api-Version = %q, want %q", got, ComputeReservationApiVersion)
+			}
+		}
 		switch {
 		case r.Method == http.MethodPost && r.URL.EscapedPath() == "/compute/v1/projects/default-project/zones/us-central1-a/reservations%2Fres-1%2FreservationBlocks%2Fblk-1/reservationSubBlocks/sub-1/getVersion":
 			_ = json.NewDecoder(r.Body).Decode(&gotCurrentBody)

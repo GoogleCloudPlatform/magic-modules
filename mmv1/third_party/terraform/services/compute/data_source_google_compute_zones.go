@@ -15,6 +15,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
+const ComputeZoneApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeZones() *schema.Resource {
 	return &schema.Resource{
 		Read: dataSourceGoogleComputeZonesRead,
@@ -73,14 +75,15 @@ func dataSourceGoogleComputeZonesRead(d *schema.ResourceData, meta interface{}) 
 		if pageToken != "" {
 			params.Set("pageToken", pageToken)
 		}
-		listURL := fmt.Sprintf("%sprojects/%s/zones", transport_tpg.BaseUrl(Product, config), project)
+		listURL := fmt.Sprintf("%sprojects/%s/zones", transport_tpg.VersionedUrl(Product, config), project)
 		listURL = fmt.Sprintf("%s?%s", listURL, params.Encode())
 		resp, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			Project:   project,
-			RawURL:    listURL,
-			UserAgent: userAgent,
+			Config:     config,
+			Method:     "GET",
+			Project:    project,
+			RawURL:     listURL,
+			UserAgent:  userAgent,
+			ApiVersion: ComputeZoneApiVersion,
 		})
 		if err != nil {
 			return err
