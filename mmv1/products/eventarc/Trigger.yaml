@@ -305,10 +305,44 @@ properties:
     description: Output only. The reason(s) why a trigger is in FAILED state.
     output: true
     custom_flatten: templates/terraform/custom_flatten/eventarc_trigger_conditions_flatten.go.tmpl
+  - name: stateConditions
+    # Aliases API `conditions` to expose both code and message without breaking the existing `conditions` KeyValuePairs map.
+    api_name: conditions
+    type: Array
+    is_set: true
+    description: |
+      The reason(s) why a trigger is in FAILED state, keyed by the condition name
+      (for example, `transport.pubsub.topic` or `channel`). Each entry contains both the canonical
+      error `code` and human-readable `message`.
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/eventarc_trigger_state_conditions.go.tmpl
+    item_type:
+      type: NestedObject
+      properties:
+        - name: key
+          type: String
+          description: The condition key (for example, `transport.pubsub.topic` or `channel`).
+          output: true
+        - name: code
+          # Maps nested StateCondition.code under the `conditions` map for resource metadata; custom_flatten reads `code`.
+          api_name: value.code
+          type: String
+          description: The canonical error code for this condition.
+          output: true
+        - name: message
+          # Maps nested StateCondition.message under the `conditions` map for resource metadata; custom_flatten reads `message`.
+          api_name: value.message
+          type: String
+          description: Human-readable message.
+          output: true
   - name: eventDataContentType
     type: String
     description: Optional. EventDataContentType specifies the type of payload in MIME format that is expected from the CloudEvent data field. This is set to `application/json` if the value is not defined.
     default_from_api: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: Whether the trigger meets the requirements for physical zone separation.
+    output: true
   - name: retryPolicy
     type: NestedObject
     description: |-
