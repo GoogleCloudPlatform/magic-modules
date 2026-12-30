@@ -191,12 +191,15 @@ samples:
         resource_id_vars:
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
+          skip_grace_period: "false"
         test_vars_overrides:
-          pool_name: BootstrapSharedCaPoolInLocation(t, "us-central1")
-          pool_location: '"us-central1"'
           deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
+          deletion_protection: "false"
+          skip_grace_period: "true"
         ignore_read_extra:
           - deletion_protection
   - name: privateca_certificate_authority_rdn_sequence_custom_oid
@@ -207,12 +210,15 @@ samples:
         resource_id_vars:
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
+          skip_grace_period: "false"
         test_vars_overrides:
-          pool_name: BootstrapSharedCaPoolInLocation(t, "us-central1")
-          pool_location: '"us-central1"'
           deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
+          deletion_protection: "false"
+          skip_grace_period: "true"
         ignore_read_extra:
           - deletion_protection
 virtual_fields:
