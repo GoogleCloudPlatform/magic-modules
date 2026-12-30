@@ -779,6 +779,14 @@ when deciding to remove nodes from a cluster. Can be `BALANCED` or `OPTIMIZE_UTI
 
 * `default_compute_class` - (Optional) Specifies the name of the built-in default compute class to use for all workloads if not overridden (for example, `autopilot` or `autopilot-spot`). Requires `default_compute_class_enabled` to be set to `true`. See the [default ComputeClass documentation](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/run-pods-default-compute-classes#built-in-cc-cluster-default) for supported values and minimum GKE version requirements.
 
+* `scale_to_zero_config` - (Optional) Configuration for cluster scale-to-zero. Structure is [documented below](#nested_scale_to_zero_config).
+
+<a name="nested_scale_to_zero_config"></a>The `scale_to_zero_config` block supports:
+
+* `enabled` - (Required) Specifies whether Cluster Autoscaler should scale down the cluster to 0 nodes when there are no non-system workloads running. On Autopilot clusters, scale-to-zero is always enabled and `enabled` must be set to `true`. Removing `scale_to_zero_config` from configuration leaves the server setting unchanged; set `enabled = false` to disable on Standard clusters.
+
+* `delay` - (Optional) Delay before cluster is scaled down to 0 nodes by Cluster Autoscaler. A duration in seconds with up to nine fractional digits, ending with `'s'`. Example: `"600s"`. Must be between `0s` and `10800s` (3 hours), inclusive. Default value is `10800s`. On Standard clusters, `delay` can only be set when `enabled` is `true`. Removing `delay` from configuration leaves the server setting unchanged.
+
 <a name="nested_resource_limits"></a>The `resource_limits` block supports:
 
 * `resource_type` - (Required) The type of the resource. For example, `cpu` and
