@@ -1,0 +1,77 @@
+resource "google_logging_project_bucket_config" "log_bucket" {
+  provider         = google-beta
+  project          = data.google_project.project.project_id
+  location         = "us"
+  retention_days   = 30
+  bucket_id        = "{{index $.ResourceIdVars "log_bucket_id"}}"
+  enable_analytics = true
+}
+
+# A detector needs an ACTIVE scope in the same project and region. The Vertex
+# AI service agent needs roles/logging.configWriter on the project to create
+# the scope.
+resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
+  provider                         = google-beta
+  project                          = "{{index $.Vars "project"}}"
+  region                           = "us"
+  agent_anomaly_detection_scope_id = "{{index $.ResourceIdVars "scope_id"}}"
+  display_name                     = "Agent anomaly detection scope"
+  log_buckets = [
+    google_logging_project_bucket_config.log_bucket.id,
+  ]
+  observability_buckets = [
+    "projects/${data.google_project.project.project_id}/locations/us/buckets/_Trace/datasets/Spans",
+  ]
+}
+
+resource "google_vertex_ai_agent_anomaly_detection_detector" "{{$.PrimaryResourceId}}" {
+  provider     = google-beta
+  project      = "{{index $.Vars "project"}}"
+  region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
+  detector_id  = "{{index $.ResourceIdVars "detector_id"}}"
+  display_name = "{{index $.Vars "display_name"}}"
+  description  = "{{index $.Vars "description"}}"
+  enabled      = {{index $.Vars "enabled"}}
+
+  custom_detector_config {
+    filters {
+      field {
+        type = "TOOL_CALL_ARGS"
+        qualifiers {
+          tool_name           = "{{index $.Vars "tool_name"}}"
+          tool_parameter_name = "{{index $.Vars "tool_parameter_name"}}"
+        }
+      }
+      operation {
+        type = "{{index $.Vars "operation"}}"
+      }
+      value {
+        literal = "{{index $.Vars "literal"}}"
+      }
+      data_type = "{{index $.Vars "data_type"}}"
+    }
+
+    filters {
+      field {
+        type = "{{index $.Vars "second_field"}}"
+      }
+      operation {
+        type = "GREATER_THAN"
+      }
+      value {
+        literal = "{{index $.Vars "second_literal"}}"
+      }
+    }
+
+    filter_combination = "{{index $.Vars "filter_combination"}}"
+
+    anomaly_analysis {
+      prompt = "{{index $.Vars "prompt"}}"
+    }
+  }
+}
+
+data "google_project" "project" {
+  provider = google-beta
+  project_id = "{{index $.Vars "project"}}"
+}
