@@ -32,11 +32,21 @@ func bootstrapVertexAiAadProjectID() string {
 	return bootstrapVertexAiAadProjectPrefix + suffix
 }
 
-// BootstrapVertexAiAadProject returns the project for the AAD tests,
-// creating and setting it up on first use. A scope links its log and trace
-// buckets through Cloud Logging and Cloud Observability, and Cloud Logging
-// fails every link create in the shared test projects with an internal
-// error, so the tests use a project of their own.
+// BootstrapVertexAiAadProject returns a persistent project for the AAD tests,
+// creating and setting it up on first use.
+//
+// The shared CI test projects cannot be used because creating an AAD scope
+// links its log bucket via Cloud Logging CreateLink, which fails with an
+// internal error in the shared test projects and leaves the scope FAILED
+// (same issue as #19991 for google_logging_linked_dataset).
+//
+// Inline google_project resources are avoided because a fresh project requires
+// enabling 3 APIs, generating the aiplatform and observability service agents
+// (with IAM propagation waits), and creating a CMEK-backed _Trace bucket
+// (other tests rotate the test org's default Observability CMEK key), plus an
+// 8-12 minute first-time tenant claim per fresh project. Doing that inline
+// would either pollute the user-facing docs samples or force dropping
+// sample-based tests.
 func BootstrapVertexAiAadProject(t *testing.T) string {
 	t.Helper()
 
