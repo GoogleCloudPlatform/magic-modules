@@ -152,7 +152,7 @@ func dataSourceAlloydbSupportedDatabaseFlagsRead(d *schema.ResourceData, meta in
 	}
 	var supportedDatabaseFlags []map[string]interface{}
 	for {
-		result := res["supportedDatabaseFlags"].([]interface{})
+		result, _ := res["supportedDatabaseFlags"].([]interface{})
 		for _, dbFlag := range result {
 			supportedDatabaseFlag := make(map[string]interface{})
 			flag := dbFlag.(map[string]interface{})
@@ -207,22 +207,23 @@ func dataSourceAlloydbSupportedDatabaseFlagsRead(d *schema.ResourceData, meta in
 			}
 			supportedDatabaseFlags = append(supportedDatabaseFlags, supportedDatabaseFlag)
 		}
-		if res["pageToken"] == nil || res["pageToken"].(string) == "" {
+		nextPageToken, ok := res["nextPageToken"].(string)
+		if !ok || nextPageToken == "" {
 			break
 		}
-		url, err = tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{project}}/locations/{{location}}/supportedDatabaseFlags?pageToken="+res["nextPageToken"].(string))
+		pageUrl, err := transport_tpg.AddQueryParams(url, map[string]string{"pageToken": nextPageToken})
 		if err != nil {
-			return fmt.Errorf("Error setting api endpoint")
+			return fmt.Errorf("Error setting api endpoint: %s", err)
 		}
 		res, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 			Config:    config,
 			Method:    "GET",
 			Project:   billingProject,
-			RawURL:    url,
+			RawURL:    pageUrl,
 			UserAgent: userAgent,
 		})
 		if err != nil {
-			return transport_tpg.HandleDataSourceNotFoundError(err, d, fmt.Sprintf("SupportedDatabaseFlags %q", d.Id()), url)
+			return transport_tpg.HandleDataSourceNotFoundError(err, d, fmt.Sprintf("SupportedDatabaseFlags %q", d.Id()), pageUrl)
 		}
 	}
 	if err := d.Set("supported_database_flags", supportedDatabaseFlags); err != nil {
