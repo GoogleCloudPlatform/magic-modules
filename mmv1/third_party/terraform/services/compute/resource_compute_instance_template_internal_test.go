@@ -224,7 +224,7 @@ func TestComputeInstanceTemplate_scratchDiskSizeCustomizeDiff(t *testing.T) {
 	}
 }
 
-func TestComputeInstanceTemplate_sourceInstanceLabelsCustomizeDiff(t *testing.T) {
+func TestComputeInstanceTemplate_sourceInstanceSetLabelsDiff(t *testing.T) {
 	t.Parallel()
 
 	type attrs = map[string]cty.Value
@@ -241,7 +241,7 @@ func TestComputeInstanceTemplate_sourceInstanceLabelsCustomizeDiff(t *testing.T)
 	const (
 		srcRel = "projects/my-project/zones/us-central1-a/instances/my-vm"
 		srcURL = "https://www.googleapis.com/compute/v1/" + srcRel
-		imgRel = "projects/debian-cloud/global/images/debian-12"
+		imgRel = "projects/debian-cloud/global/images/debian-13"
 		imgURL = "https://www.googleapis.com/compute/v1/" + imgRel
 	)
 	str, unkStr := cty.StringVal, cty.UnknownVal(cty.String)

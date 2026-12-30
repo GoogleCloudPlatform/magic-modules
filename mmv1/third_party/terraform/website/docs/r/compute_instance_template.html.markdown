@@ -324,15 +324,19 @@ Note that changing any field for this resource forces a new resource to be creat
 The following arguments are supported:
 
 * `disk` - (Optional) Disks to attach to instances created from this template.
-    This can be specified multiple times for multiple disks. Required unless `source_instance` is set. Structure is
-    [documented below](#nested_disk).
+    This can be specified multiple times for multiple disks. Structure is
+    [documented below](#nested_disk). Exactly one of `disk` or `source_instance` must be specified.
 
-* `machine_type` - (Optional) The machine type to create. Required unless `source_instance` is set.
+* `machine_type` - (Optional) The machine type to create.
 
-    To create a machine with a [custom type](https://cloud.google.com/dataproc/docs/concepts/compute/custom-machine-types) (such as extended memory), format the value like `custom-VCPUS-MEM_IN_MB` like `custom-6-20480` for 6 vCPU and 20GB of RAM.
+    To create a machine with a [custom type](https://cloud.google.com/dataproc/docs/concepts/compute/custom-machine-types) (such as extended memory), format the value like `custom-VCPUS-MEM_IN_MB` like `custom-6-20480` for 6 vCPU and 20GB of RAM. Exactly one of `machine_type` or `source_instance` must be specified.
 
     More advanced machine types like [z3](https://cloud.google.com/compute/docs/storage-optimized-machines) will
     create disks that cannot be managed by Terraform by default. You can account for that by using `lifecycle.ignore_changes` or adding these disks into your config.
+
+* `source_instance` - (Optional) The source instance used to create the template. You can provide this as a partial or full URL to the resource. Conflicts with instance property fields (`disk`, `machine_type`, etc.). When set, non-computed property fields copied server-side from the source instance (such as `metadata`, `tags`, `instance_description`, `service_account`, and `can_ip_forward`) remain unset in state until imported (or read via the data source).
+
+* `source_instance_params` - (Optional) The source instance params to use to create this instance template. Requires `source_instance` to be set. Structure is [documented below](#nested_source_instance_params).
 
 - - -
 * `name` - (Optional) The name of the instance template. If you leave
@@ -434,10 +438,6 @@ The following arguments are supported:
 
 * `workload_identity_config` - (Optional) Workload Identity Config. More details about
     this configuration option are [detailed below](#nested_workload_identity_config).
-
-* `source_instance` - (Optional) The source instance used to create the template. You can provide this as a partial or full URL to the resource. Conflicts with instance property fields such as `disk`, `machine_type`, and `network_interface`. Because this field is create-only and not returned by the API, computed fields such as `disk`, `machine_type`, `network_interface`, and `effective_labels` are populated from the created template, while other non-computed property fields remain unset in state until imported.
-
-* `source_instance_params` - (Optional) The source instance params to use to create this instance template. Requires `source_instance`. Structure is [documented below](#nested_source_instance_params).
 
 
 <a name="nested_disk"></a>The `disk` block supports:
@@ -868,9 +868,9 @@ specified, then this instance will have no external IPv6 Internet access. Struct
 
 * `auto_delete` - (Optional) Specifies whether the disk will be auto-deleted when the instance is deleted (but not when the disk is detached from the instance).
 
-* `custom_image` - (Optional) The custom source image to be used. Only valid when `instantiate_from` is `CUSTOM_IMAGE`.
+* `custom_image` - (Optional) The custom source image to be used to restore this disk when instantiating this instance template.
 
-* `instantiate_from` - (Optional) Specifies whether to include the disk and what image to use. Possible values are: `ATTACH_READ_ONLY`, `BLANK`, `CUSTOM_IMAGE`, `DEFAULT`, `DO_NOT_INCLUDE`, `SOURCE_IMAGE`, `SOURCE_IMAGE_FAMILY`.
+* `instantiate_from` - (Optional) Specifies whether to include the disk and what image to use. Possible values are: `"ATTACH_READ_ONLY"`, `"BLANK"`, `"CUSTOM_IMAGE"`, `"DEFAULT"`, `"DO_NOT_INCLUDE"`, `"SOURCE_IMAGE"`, `"SOURCE_IMAGE_FAMILY"`.
 
 ## Attributes Reference
 

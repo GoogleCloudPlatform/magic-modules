@@ -360,9 +360,9 @@ The `disk_encryption_key` block supports:
 
 * `auto_delete` - Specifies whether the disk will be auto-deleted when the instance is deleted (but not when the disk is detached from the instance).
 
-* `custom_image` - The custom source image to be used. Only valid when `instantiate_from` is `CUSTOM_IMAGE`.
+* `custom_image` - The custom source image to be used to restore this disk when instantiating this instance template.
 
-* `instantiate_from` - Specifies whether to include the disk and what image to use. Possible values are: `ATTACH_READ_ONLY`, `BLANK`, `CUSTOM_IMAGE`, `DEFAULT`, `DO_NOT_INCLUDE`, `SOURCE_IMAGE`, `SOURCE_IMAGE_FAMILY`.
+* `instantiate_from` - Specifies whether to include the disk and what image to use.
 
 ---
 

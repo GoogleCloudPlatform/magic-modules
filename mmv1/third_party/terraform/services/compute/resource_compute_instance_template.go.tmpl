@@ -74,7 +74,7 @@ func ResourceComputeInstanceTemplate() *schema.Resource {
 			resourceComputeInstanceTemplateSourceImageCustomizeDiff,
 			resourceComputeInstanceTemplateScratchDiskCustomizeDiff,
 			resourceComputeInstanceTemplateBootDiskCustomizeDiff,
-			resourceComputeInstanceTemplateLabelsCustomizeDiff,
+			resourceComputeInstanceTemplateSetLabelsDiff,
 		),
 		MigrateState: resourceComputeInstanceTemplateMigrateState,
 
@@ -1439,15 +1439,9 @@ be from 0 to 999,999,999 inclusive.`,
 				DiffSuppressFunc: tpgresource.CompareSelfLinkRelativePaths,
 				ConflictsWith: []string{
 					"can_ip_forward",
-{{- if ne $.TargetVersionName "ga" }}
-					"enable_display",
-{{- end }}
 					"instance_description",
 					"metadata",
 					"metadata_startup_script",
-{{- if ne $.TargetVersionName "ga" }}
-					"partner_metadata",
-{{- end }}
 					"network_performance_config",
 					"network_interface",
 					"resource_manager_tags",
@@ -1465,6 +1459,10 @@ be from 0 to 999,999,999 inclusive.`,
 					"key_revocation_action_type",
 					"private_ipv6_google_access",
 					"workload_identity_config",
+					{{- if ne $.TargetVersionName "ga" }}
+					"enable_display",
+					"partner_metadata",
+					{{- end }}
 				},
 				Description: `The source instance used to create the template. You can provide this as a partial or full URL to the resource.`,
 			},
@@ -1495,7 +1493,7 @@ be from 0 to 999,999,999 inclusive.`,
 										Optional:         true,
 										ForceNew:         true,
 										DiffSuppressFunc: tpgresource.CompareSelfLinkRelativePaths,
-										Description:      `The custom source image to be used. Only valid when instantiate_from is CUSTOM_IMAGE.`,
+										Description:      `The custom source image to be used to restore this disk when instantiating this instance template.`,
 									},
 									"device_name": {
 										Type:        schema.TypeString,
@@ -1629,41 +1627,32 @@ func isSourceInstanceConfigured(diff *schema.ResourceDiff) bool {
 	return false
 }
 
-func resourceComputeInstanceTemplateLabelsCustomizeDiff(ctx context.Context, diff *schema.ResourceDiff, meta interface{}) error {
-	if !isSourceInstanceConfigured(diff) {
-		return tpgresource.SetLabelsDiff(ctx, diff, meta)
+func resourceComputeInstanceTemplateSetLabelsDiff(ctx context.Context, d *schema.ResourceDiff, meta interface{}) error {
+	if !isSourceInstanceConfigured(d) {
+		return tpgresource.SetLabelsDiff(ctx, d, meta)
 	}
-	// When source_instance is configured, Compute Engine rejects properties (including
-	// properties.labels) on create and instead copies labels server-side from the source
-	// instance. Clear terraform_labels so provider default_labels and attribution labels
-	// are not planned on a resource that cannot send them, and mark effective_labels as
-	// computed on create or any ForceNew replacement.
-	if err := diff.SetNew("terraform_labels", map[string]interface{}{}); err != nil {
-		return err
+	// When creating from a source_instance, labels cannot be sent in properties
+	// (Compute Engine rejects requests specifying both sourceInstance and properties);
+	// clear terraform_labels so provider default_labels and attribution labels are not
+	// planned, and mark effective_labels computed on create or any ForceNew replacement.
+	if err := d.SetNew("terraform_labels", map[string]interface{}{}); err != nil {
+		return fmt.Errorf("error setting terraform_labels diff: %w", err)
 	}
-	// Use GetChangedKeysPrefix rather than HasChange so DiffSuppressFunc-equivalent
-	// URLs (e.g. relative vs full self_link) do not trigger a spurious ForceNew on
-	// effective_labels, while "" -> unknown transitions on existing resources are caught.
-	needsEffectiveLabels := diff.Id() == ""
-	if !needsEffectiveLabels {
-		for _, field := range []string{
-			"source_instance",
-			"source_instance_params",
-			"description",
-			"name",
-			"name_prefix",
-			"project",
-			"region",
-		} {
-			if len(diff.GetChangedKeysPrefix(field)) > 0 {
-				needsEffectiveLabels = true
+	replace := d.Id() == ""
+	if !replace {
+		// Use GetChangedKeysPrefix rather than HasChange so DiffSuppressFunc-equivalent
+		// values (e.g. relative vs full self_link) do not trigger a spurious ForceNew on
+		// effective_labels, while "" -> unknown transitions on existing resources are caught.
+		for _, field := range []string{"source_instance", "source_instance_params", "description", "name", "name_prefix", "project", "region"} {
+			if len(d.GetChangedKeysPrefix(field)) > 0 {
+				replace = true
 				break
 			}
 		}
 	}
-	if needsEffectiveLabels {
-		if err := diff.SetNewComputed("effective_labels"); err != nil {
-			return err
+	if replace {
+		if err := d.SetNewComputed("effective_labels"); err != nil {
+			return fmt.Errorf("error setting effective_labels to computed: %w", err)
 		}
 	}
 	return nil
@@ -1696,16 +1685,15 @@ func expandSourceInstanceParams(d *schema.ResourceData) *compute.SourceInstanceP
 			InstantiateFrom: cfgMap["instantiate_from"].(string),
 		}
 
-		// Inspect raw HCL config to distinguish explicit auto_delete = false from omitted auto_delete,
-		// since Compute Engine inherits autoDelete from the source instance when omitted.
+		// Only send autoDelete when explicitly configured so GCE preserves the
+		// source disk's autoDelete setting when omitted (e.g. Local SSDs cannot
+		// have autoDelete set to false).
 		autoDeletePath := cty.GetAttrPath("source_instance_params").IndexInt(0).
 			GetAttr("disk_configs").IndexInt(i).
 			GetAttr("auto_delete")
 		if val, diags := d.GetRawConfigAt(autoDeletePath); !diags.HasError() && !val.IsNull() && val.IsKnown() {
 			dc.AutoDelete = val.True()
 			dc.ForceSendFields = append(dc.ForceSendFields, "AutoDelete")
-		} else if autoDel, ok := cfgMap["auto_delete"].(bool); ok && autoDel {
-			dc.AutoDelete = true
 		}
 
 		diskConfigs = append(diskConfigs, dc)
