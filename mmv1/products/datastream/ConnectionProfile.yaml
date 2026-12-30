@@ -917,7 +917,6 @@ properties:
             description: |
               Client secret to use for authentication.
             sensitive: true
-            is_missing_in_cai: true
             # The Datastream API redacts clientSecret to empty string on read.
             ignore_read: true
           - name: secretManagerStoredClientSecret
@@ -941,7 +940,6 @@ properties:
             description: |
               Client secret to use for authentication.
             sensitive: true
-            is_missing_in_cai: true
             # The Datastream API redacts clientSecret to empty string on read.
             ignore_read: true
             exactly_one_of:
