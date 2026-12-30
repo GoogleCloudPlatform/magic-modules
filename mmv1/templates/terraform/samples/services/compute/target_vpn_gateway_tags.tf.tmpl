@@ -12,7 +12,7 @@ resource "google_compute_vpn_gateway" "target_gateway_tags" {
 }
 
 resource "google_tags_tag_key" "tag_key1" {
-  parent     = "organizations/{{index $.ResourceIdVars "org_id"}}"
+  parent     = data.google_project.project.id
   short_name = "{{index $.ResourceIdVars "tag_key"}}"
 }
 

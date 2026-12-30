@@ -12,6 +12,6 @@ resource "google_filestore_instance" "{{$.PrimaryResourceId}}" {
     reserved_ip_range = "172.19.31.8/29"
   }
   tags = {
-    "{{index $.TestEnvVars "org"}}/{{index $.ResourceIdVars "tag_key"}}" = "{{index $.ResourceIdVars "tag_value"}}"
+    "{{index $.TestEnvVars "project"}}/{{index $.ResourceIdVars "tag_key"}}" = "{{index $.ResourceIdVars "tag_value"}}"
   }
 }

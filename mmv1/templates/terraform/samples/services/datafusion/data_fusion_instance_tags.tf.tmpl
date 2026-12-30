@@ -3,6 +3,6 @@ resource "google_data_fusion_instance" "{{$.PrimaryResourceId}}" {
   region = "us-central1"
   type   = "BASIC"
   tags = {
-    "{{index $.TestEnvVars "org"}}/{{index $.ResourceIdVars "tag_key"}}" = "{{index $.ResourceIdVars "tag_value"}}"
+    "{{index $.TestEnvVars "project"}}/{{index $.ResourceIdVars "tag_key"}}" = "{{index $.ResourceIdVars "tag_value"}}"
   }
 }
