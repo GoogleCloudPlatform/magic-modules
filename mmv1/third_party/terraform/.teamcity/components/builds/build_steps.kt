@@ -114,10 +114,24 @@ fun BuildSteps.downloadTerraformBinary() {
 }
 
 // RunSweepers runs sweepers, and relies on set build configuration parameters
-fun BuildSteps.runSweepers(sweeperStepName: String) {
+fun BuildSteps.runSweepers(sweeperStepName: String, path: String, region: String, selector: String) {
+    require(path in listOf("./google/sweeper", "./google-beta/sweeper"))
+    require(region == "us-central1")
+    require(selector in listOf("", "GoogleProject", "GoogleFolder"))
+    val skipGlobal = if (selector.isEmpty()) "1" else ""
     step(ScriptBuildStep{
         name = sweeperStepName
-        scriptContent = "go test -v \"%PACKAGE_PATH%\" -run=\"%TEST_PREFIX%\" -sweep=\"%SWEEPER_REGIONS%\" -sweep-allow-failures -sweep-run=\"%SWEEP_RUN%\" -timeout 30m -json"
+        scriptContent = """
+            #!/bin/bash
+            set -euo pipefail
+            if [[ "${'$'}SWEEPER_REGIONS" != "$region" || "${'$'}{SWEEP_RUN:-}" != "$selector" ||
+                  "${'$'}{SKIP_PROJECT_SWEEPER:-}" != "$skipGlobal" || "${'$'}{SKIP_FOLDER_SWEEPER:-}" != "$skipGlobal" ||
+                  "${'$'}SWEEPER_TEST_PREFIX" != TestAcc ]]; then
+                echo "Sweeper settings do not match this build configuration"
+                exit 1
+            fi
+            go test -v "$path" -run=TestAcc -sweep="$region" -sweep-allow-failures -sweep-run="$selector" -timeout 30m -json
+        """.trimIndent()
     })
 }
 
