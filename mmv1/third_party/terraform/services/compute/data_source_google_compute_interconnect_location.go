@@ -11,6 +11,8 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
+const ComputeInterconnectLocationApiVersion = "2026-11-01"
+
 var (
 	computeInterconnectLocationIdTemplate = "projects/%s/global/interconnectlocations/%s"
 	computeInterconnectLocationLinkRegex  = regexp.MustCompile(`projects/(.+)/global/interconnectlocations/(.+)$`)
@@ -133,7 +135,7 @@ func dataSourceGoogleComputeInterconnectLocationRead(d *schema.ResourceData, met
 		Project:    project,
 		RawURL:     url,
 		UserAgent:  userAgent,
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeInterconnectLocationApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleDataSourceNotFoundError(err, d, fmt.Sprintf("InterconnectLocation Not Found : %s", name), id)

@@ -11,6 +11,8 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
+const ComputeNodeTypeApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeNodeTypes() *schema.Resource {
 	return &schema.Resource{
 		Read: dataSourceGoogleComputeNodeTypesRead,
@@ -58,7 +60,7 @@ func dataSourceGoogleComputeNodeTypesRead(d *schema.ResourceData, meta interface
 		Project:    project,
 		RawURL:     url,
 		UserAgent:  userAgent,
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeNodeTypeApiVersion,
 	})
 	if err != nil {
 		return err

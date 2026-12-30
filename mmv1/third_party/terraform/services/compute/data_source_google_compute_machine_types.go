@@ -13,6 +13,8 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
+const ComputeMachineTypeApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeMachineTypes() *schema.Resource {
 	return &schema.Resource{
 		ReadContext: dataSourceGoogleComputeMachineTypesRead,
@@ -187,7 +189,7 @@ func dataSourceGoogleComputeMachineTypesRead(ctx context.Context, d *schema.Reso
 			Project:    project,
 			RawURL:     url,
 			UserAgent:  userAgent,
-			ApiVersion: computeDataSourceApiVersion,
+			ApiVersion: ComputeMachineTypeApiVersion,
 		})
 		if err != nil {
 			return diag.FromErr(fmt.Errorf("Error retrieving machine types: %w", err))

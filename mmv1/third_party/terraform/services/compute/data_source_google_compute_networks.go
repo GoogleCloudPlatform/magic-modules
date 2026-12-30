@@ -53,7 +53,7 @@ func dataSourceGoogleComputeNetworksRead(d *schema.ResourceData, meta interface{
 		Project:    project,
 		RawURL:     url,
 		UserAgent:  userAgent,
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeNetworkApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Network Not Found : %s", project))

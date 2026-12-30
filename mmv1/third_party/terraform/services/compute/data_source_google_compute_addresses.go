@@ -13,6 +13,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
+// ComputeAddressApiVersion is currently only used by the
+// google_compute_addresses data source and should be moved up to
+// google_compute_address when that resource migrates to IBV.
+const ComputeAddressApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeAddresses() *schema.Resource {
 	return &schema.Resource{
 		ReadContext: dataSourceGoogleComputeAddressesRead,
@@ -151,7 +156,7 @@ func dataSourceGoogleComputeAddressesRead(context context.Context, d *schema.Res
 				Project:    project,
 				RawURL:     url,
 				UserAgent:  userAgent,
-				ApiVersion: computeDataSourceApiVersion,
+				ApiVersion: ComputeAddressApiVersion,
 			})
 			if err != nil {
 				return diag.FromErr(err)
@@ -191,7 +196,7 @@ func dataSourceGoogleComputeAddressesRead(context context.Context, d *schema.Res
 				Project:    project,
 				RawURL:     url,
 				UserAgent:  userAgent,
-				ApiVersion: computeDataSourceApiVersion,
+				ApiVersion: ComputeAddressApiVersion,
 			})
 			if err != nil {
 				return diag.FromErr(err)

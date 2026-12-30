@@ -118,7 +118,7 @@ func dataSourceGoogleComputeSubnetworksRead(d *schema.ResourceData, meta interfa
 			Project:    project,
 			RawURL:     url,
 			UserAgent:  userAgent,
-			ApiVersion: computeDataSourceApiVersion,
+			ApiVersion: ComputeSubnetworkApiVersion,
 		})
 		if err != nil {
 			return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Subnetworks : %s %s", project, region))

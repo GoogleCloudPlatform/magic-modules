@@ -10,6 +10,8 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
+const ComputeProjectApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeDefaultServiceAccount() *schema.Resource {
 	return &schema.Resource{
 		Read: dataSourceGoogleComputeDefaultServiceAccountRead,
@@ -66,7 +68,7 @@ func dataSourceGoogleComputeDefaultServiceAccountRead(d *schema.ResourceData, me
 		Project:    project,
 		RawURL:     url,
 		UserAgent:  userAgent,
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeProjectApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleDataSourceNotFoundError(err, d, "GCE default service account", fmt.Sprintf("%q GCE default service account", project))

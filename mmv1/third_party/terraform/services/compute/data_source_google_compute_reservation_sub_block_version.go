@@ -148,7 +148,7 @@ func dataSourceGoogleComputeReservationSubBlockVersionRead(d *schema.ResourceDat
 			"sbomSelections": selections,
 		},
 		Timeout:    d.Timeout(schema.TimeoutRead),
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeReservationApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error getting version for ReservationSubBlock %s: %w", subBlockName, err)

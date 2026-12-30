@@ -15,6 +15,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
+const ComputeZoneApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeZones() *schema.Resource {
 	return &schema.Resource{
 		Read: dataSourceGoogleComputeZonesRead,
@@ -81,7 +83,7 @@ func dataSourceGoogleComputeZonesRead(d *schema.ResourceData, meta interface{}) 
 			Project:    project,
 			RawURL:     listURL,
 			UserAgent:  userAgent,
-			ApiVersion: computeDataSourceApiVersion,
+			ApiVersion: ComputeZoneApiVersion,
 		})
 		if err != nil {
 			return err

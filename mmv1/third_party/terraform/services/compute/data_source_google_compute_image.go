@@ -143,7 +143,7 @@ func dataSourceGoogleComputeImageRead(d *schema.ResourceData, meta interface{}) 
 			Project:    project,
 			RawURL:     url,
 			UserAgent:  userAgent,
-			ApiVersion: computeDataSourceApiVersion,
+			ApiVersion: ComputeImageApiVersion,
 		})
 		log.Printf("[DEBUG] Fetched image %s", v.(string))
 	} else if v, ok := d.GetOk("family"); ok {
@@ -158,7 +158,7 @@ func dataSourceGoogleComputeImageRead(d *schema.ResourceData, meta interface{}) 
 			Project:    project,
 			RawURL:     url,
 			UserAgent:  userAgent,
-			ApiVersion: computeDataSourceApiVersion,
+			ApiVersion: ComputeImageApiVersion,
 		})
 		log.Printf("[DEBUG] Fetched latest non-deprecated image from family %s", v.(string))
 	} else if v, ok := d.GetOk("filter"); ok {
@@ -176,7 +176,7 @@ func dataSourceGoogleComputeImageRead(d *schema.ResourceData, meta interface{}) 
 			Project:    project,
 			RawURL:     url,
 			UserAgent:  userAgent,
-			ApiVersion: computeDataSourceApiVersion,
+			ApiVersion: ComputeImageApiVersion,
 		})
 		if err != nil {
 			return fmt.Errorf("error retrieving list of images: %s", err)

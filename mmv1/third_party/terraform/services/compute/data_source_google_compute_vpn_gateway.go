@@ -76,7 +76,7 @@ func dataSourceGoogleComputeVpnGatewayRead(d *schema.ResourceData, meta interfac
 		Project:    project,
 		RawURL:     url,
 		UserAgent:  userAgent,
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeVpnGatewayApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleDataSourceNotFoundError(err, d, fmt.Sprintf("VPN Gateway Not Found : %s", name), id)

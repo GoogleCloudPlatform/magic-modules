@@ -152,7 +152,7 @@ func dataSourceGoogleComputeHostVersionRead(d *schema.ResourceData, meta interfa
 			"sbomSelections": selections,
 		},
 		Timeout:    d.Timeout(schema.TimeoutRead),
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeHostApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error getting version for Host %s: %w", hostName, err)

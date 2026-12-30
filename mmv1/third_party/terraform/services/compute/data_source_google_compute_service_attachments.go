@@ -10,6 +10,11 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
+// ComputeServiceAttachmentApiVersion is currently only used by the
+// google_compute_service_attachments data source and should be moved up to
+// google_compute_service_attachment when that resource migrates to IBV.
+const ComputeServiceAttachmentApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeServiceAttachments() *schema.Resource {
 	return &schema.Resource{
 		Read: datasourceGoogleComputeServiceAttachmentsRead,
@@ -90,7 +95,7 @@ func datasourceGoogleComputeServiceAttachmentsRead(d *schema.ResourceData, meta 
 			Project:    billingProject,
 			RawURL:     url,
 			UserAgent:  userAgent,
-			ApiVersion: computeDataSourceApiVersion,
+			ApiVersion: ComputeServiceAttachmentApiVersion,
 		})
 		if err != nil {
 			return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Service Attachments Not Found in project %s, region %s", project, region))

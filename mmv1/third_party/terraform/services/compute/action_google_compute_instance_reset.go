@@ -21,6 +21,13 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
+// ComputeInstanceApiVersion is currently only used by the
+// google_compute_instance_reset action and the
+// google_compute_instance_guest_attributes and
+// google_compute_instance_serial_port data sources, and should be moved up to
+// google_compute_instance when that resource migrates to IBV.
+const ComputeInstanceApiVersion = "2026-11-01"
+
 const (
 	computeInstanceResetActionName = "google_compute_instance_reset"
 
@@ -209,7 +216,7 @@ func (a *computeInstanceResetAction) Invoke(ctx context.Context, req action.Invo
 			Project:    billingProject,
 			RawURL:     instanceURL,
 			UserAgent:  userAgent,
-			ApiVersion: computeDataSourceApiVersion,
+			ApiVersion: ComputeInstanceApiVersion,
 		})
 
 		if err != nil {
@@ -272,7 +279,7 @@ func (a *computeInstanceResetAction) Invoke(ctx context.Context, req action.Invo
 		RawURL:     instanceURL + "/reset",
 		UserAgent:  userAgent,
 		Timeout:    time.Until(deadline),
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeInstanceApiVersion,
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Error resetting instance", fmt.Sprintf("Failed to reset instance %s: %s", instanceID, err))

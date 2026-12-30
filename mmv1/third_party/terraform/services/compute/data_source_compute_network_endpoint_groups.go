@@ -87,7 +87,7 @@ func dataSourceComputeNetworkEndpointGroupsRead(d *schema.ResourceData, meta int
 			Project:    project,
 			RawURL:     url,
 			UserAgent:  userAgent,
-			ApiVersion: computeDataSourceApiVersion,
+			ApiVersion: ComputeNetworkEndpointGroupApiVersion,
 		})
 		if err != nil {
 			return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("NetworkEndpointGroups : %s %s", project, zone))

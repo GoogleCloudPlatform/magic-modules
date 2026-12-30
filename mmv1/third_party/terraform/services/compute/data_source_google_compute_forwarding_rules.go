@@ -10,6 +10,11 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
+// ComputeForwardingRuleApiVersion is currently only used by the
+// google_compute_forwarding_rules data source and should be moved up to
+// google_compute_forwarding_rule when that resource migrates to IBV.
+const ComputeForwardingRuleApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeForwardingRules() *schema.Resource {
 	return &schema.Resource{
 		Read: dataSourceGoogleComputeForwardingRulesRead,
@@ -68,7 +73,7 @@ func dataSourceGoogleComputeForwardingRulesRead(d *schema.ResourceData, meta int
 		Project:    project,
 		RawURL:     url,
 		UserAgent:  userAgent,
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeForwardingRuleApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Forwarding Rules Not Found : %s", project))

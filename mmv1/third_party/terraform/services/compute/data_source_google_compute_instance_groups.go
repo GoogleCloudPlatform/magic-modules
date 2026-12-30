@@ -92,7 +92,7 @@ func dataSourceGoogleComputeInstanceGroupsRead(d *schema.ResourceData, meta inte
 			Project:    project,
 			RawURL:     url,
 			UserAgent:  userAgent,
-			ApiVersion: computeDataSourceApiVersion,
+			ApiVersion: ComputeInstanceGroupApiVersion,
 		})
 		if err != nil {
 			return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("InstanceGroups : %s %s", project, zone))

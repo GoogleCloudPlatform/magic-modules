@@ -75,7 +75,7 @@ func computeInstanceSerialPortRead(d *schema.ResourceData, meta interface{}) err
 		Project:    project,
 		RawURL:     url,
 		UserAgent:  userAgent,
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeInstanceApiVersion,
 	})
 	if err != nil {
 		return err

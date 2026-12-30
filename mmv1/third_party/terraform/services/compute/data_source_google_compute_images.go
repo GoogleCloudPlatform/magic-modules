@@ -121,7 +121,7 @@ func dataSourceGoogleComputeImagesRead(d *schema.ResourceData, meta interface{})
 			Project:    project,
 			RawURL:     url,
 			UserAgent:  userAgent,
-			ApiVersion: computeDataSourceApiVersion,
+			ApiVersion: ComputeImageApiVersion,
 		})
 		if err != nil {
 			return transport_tpg.HandleDataSourceNotFoundError(err, d, fmt.Sprintf("Images : %s", project), fmt.Sprintf("Images : %s", project))

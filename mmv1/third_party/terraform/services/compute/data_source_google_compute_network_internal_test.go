@@ -143,8 +143,8 @@ func TestDataSourceGoogleComputeNetwork_selfLinkParsing(t *testing.T) {
 			if gotPath != "/"+wantID {
 				t.Errorf("HTTP GET path = %q, want %q", gotPath, "/"+wantID)
 			}
-			if gotApiVersion != computeDataSourceApiVersion {
-				t.Errorf("X-Goog-Api-Version = %q, want %q", gotApiVersion, computeDataSourceApiVersion)
+			if gotApiVersion != ComputeNetworkApiVersion {
+				t.Errorf("X-Goog-Api-Version = %q, want %q", gotApiVersion, ComputeNetworkApiVersion)
 			}
 			if calls != 1 {
 				t.Errorf("HTTP call count = %d, want 1", calls)

@@ -219,7 +219,7 @@ func dataSourceGoogleComputeReservationSubBlockRead(d *schema.ResourceData, meta
 		Project:    project,
 		RawURL:     url,
 		UserAgent:  userAgent,
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeReservationApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error reading ReservationSubBlock: %s", err)

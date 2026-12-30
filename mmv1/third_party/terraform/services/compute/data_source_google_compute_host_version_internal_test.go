@@ -47,8 +47,8 @@ func TestDataSourceGoogleComputeHostVersionRead(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.Method == http.MethodPost {
-			if got := r.Header.Get("X-Goog-Api-Version"); got != computeDataSourceApiVersion {
-				t.Errorf("X-Goog-Api-Version = %q, want %q", got, computeDataSourceApiVersion)
+			if got := r.Header.Get("X-Goog-Api-Version"); got != ComputeHostApiVersion {
+				t.Errorf("X-Goog-Api-Version = %q, want %q", got, ComputeHostApiVersion)
 			}
 		}
 		switch {

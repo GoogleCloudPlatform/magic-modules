@@ -124,7 +124,7 @@ func dataSourceGoogleComputeInterconnectLocationsRead(d *schema.ResourceData, me
 			Project:    project,
 			RawURL:     url,
 			UserAgent:  userAgent,
-			ApiVersion: computeDataSourceApiVersion,
+			ApiVersion: ComputeInterconnectLocationApiVersion,
 		})
 		if err != nil {
 			return fmt.Errorf("Error retrieving list of interconnect locations: %s", err)

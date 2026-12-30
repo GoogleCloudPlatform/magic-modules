@@ -9,6 +9,8 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
+const ComputeStoragePoolTypeApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeStoragePoolTypes() *schema.Resource {
 	return &schema.Resource{
 		Read: dataSourceGoogleComputeStoragePoolTypesRead,
@@ -173,7 +175,7 @@ func dataSourceGoogleComputeStoragePoolTypesRead(d *schema.ResourceData, meta in
 		Project:    project,
 		RawURL:     url,
 		UserAgent:  userAgent,
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeStoragePoolTypeApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleDataSourceNotFoundError(err, d, "GCE storage pool types", fmt.Sprintf("GCE storage pool types in project %s", project))

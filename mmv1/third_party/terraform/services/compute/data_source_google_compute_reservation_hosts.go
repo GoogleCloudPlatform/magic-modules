@@ -231,7 +231,7 @@ func dataSourceGoogleComputeReservationHostsRead(d *schema.ResourceData, meta in
 			RawURL:               url,
 			UserAgent:            userAgent,
 			ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{transport_tpg.Is429RetryableQuotaError},
-			ApiVersion:           computeDataSourceApiVersion,
+			ApiVersion:           ComputeHostApiVersion,
 		})
 		if err != nil {
 			return fmt.Errorf("Error listing Hosts: %w", err)

@@ -11,6 +11,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
+const ComputeRegionInstanceGroupApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeRegionInstanceGroup() *schema.Resource {
 	return &schema.Resource{
 		Read: dataSourceComputeRegionInstanceGroupRead,
@@ -106,7 +108,7 @@ func dataSourceComputeRegionInstanceGroupRead(d *schema.ResourceData, meta inter
 		Project:    project,
 		RawURL:     instanceGroupUrl,
 		UserAgent:  userAgent,
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeRegionInstanceGroupApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleDataSourceNotFoundError(err, d, fmt.Sprintf("Region Instance Group %q", name), id)
@@ -120,7 +122,7 @@ func dataSourceComputeRegionInstanceGroupRead(d *schema.ResourceData, meta inter
 		RawURL:     listInstancesUrl,
 		UserAgent:  userAgent,
 		Body:       map[string]any{"instanceState": "ALL"},
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeRegionInstanceGroupApiVersion,
 	})
 	if err != nil {
 		if transport_tpg.IsGoogleApiErrorWithCode(err, 404) {

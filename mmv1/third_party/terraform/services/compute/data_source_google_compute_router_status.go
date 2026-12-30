@@ -89,7 +89,7 @@ func dataSourceComputeRouterStatusRead(d *schema.ResourceData, meta interface{})
 		Project:    project,
 		RawURL:     url,
 		UserAgent:  userAgent,
-		ApiVersion: computeDataSourceApiVersion,
+		ApiVersion: ComputeRouterApiVersion,
 	})
 	if err != nil {
 		return err
