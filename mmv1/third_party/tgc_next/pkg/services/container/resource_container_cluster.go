@@ -67,16 +67,8 @@ func validateDuration(v interface{}, k string) (ws []string, errors []error) {
 // tpgresource.DurationDiffSuppress in the next major release once Go-duration
 // syntax support is dropped. Keeps legacy Go-duration configs (such as "4h")
 // from permadiffing against the API's seconds-only response.
-func windowDurationDiffSuppress(_, old, new string, _ *schema.ResourceData) bool {
-	oDuration, err := time.ParseDuration(old)
-	if err != nil {
-		return false
-	}
-	nDuration, err := time.ParseDuration(new)
-	if err != nil {
-		return false
-	}
-	return oDuration == nDuration
+func windowDurationDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
+	return tpgresource.DurationDiffSuppress(k, expandRecurringMaintenanceWindowDuration(old), expandRecurringMaintenanceWindowDuration(new), d)
 }
 
 // Deprecated: Remove expandRecurringMaintenanceWindowDuration in the next major

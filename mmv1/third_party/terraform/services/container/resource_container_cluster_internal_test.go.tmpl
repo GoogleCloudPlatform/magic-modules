@@ -2126,7 +2126,9 @@ func TestUnitContainerCluster_recurringMaintenanceWindowDuration(t *testing.T) {
 		want     bool
 	}{
 		"deprecated hour unit matches seconds": {old: "14400s", new: "4h", want: true},
+		"deprecated ms unit preserves nanos":   {old: "1.5s", new: "1500ms", want: true},
 		"equivalent fractional seconds":        {old: "3.5s", new: "3.500s", want: true},
+		"leading zero rejected on passthrough": {old: "5s", new: "05s", want: false},
 		"different values":                     {old: "60s", new: "65s", want: false},
 		"invalid old":                          {old: "not-a-duration", new: "60s", want: false},
 		"invalid new":                          {old: "60s", new: "not-a-duration", want: false},
