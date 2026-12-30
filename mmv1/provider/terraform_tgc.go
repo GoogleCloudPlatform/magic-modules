@@ -34,8 +34,6 @@ import (
 )
 
 type TerraformGoogleConversion struct {
-	IamResources []map[string]string
-
 	NonDefinedTests []string
 
 	Tests []string
@@ -47,6 +45,184 @@ type TerraformGoogleConversion struct {
 	StartTime time.Time
 
 	templateFS fs.FS
+}
+
+// legacyTgcResources lists the MMv1-generated non-IAM resources registered in
+// mmv1/third_party/tgc/resource_converters.go.tmpl. Legacy TGC is frozen; new
+// TGC resources should be added via tgc_next (include_in_tgc_next: true).
+var legacyTgcResources = map[string]bool{
+	"google_access_context_manager_access_policy":     true,
+	"google_access_context_manager_service_perimeter": true,
+	"google_alloydb_cluster":                          true,
+	"google_alloydb_instance":                         true,
+	"google_apigee_instance":                          true,
+	"google_artifact_registry_repository":             true,
+	"google_bigquery_dataset":                         true,
+	"google_cloud_run_domain_mapping":                 true,
+	"google_cloud_run_service":                        true,
+	"google_cloud_run_v2_job":                         true,
+	"google_cloud_run_v2_service":                     true,
+	"google_cloud_tasks_queue":                        true,
+	"google_compute_address":                          true,
+	"google_compute_autoscaler":                       true,
+	"google_compute_disk":                             true,
+	"google_compute_firewall":                         true,
+	"google_compute_forwarding_rule":                  true,
+	"google_compute_global_address":                   true,
+	"google_compute_global_forwarding_rule":           true,
+	"google_compute_health_check":                     true,
+	"google_compute_image":                            true,
+	"google_compute_network":                          true,
+	"google_compute_node_group":                       true,
+	"google_compute_node_template":                    true,
+	"google_compute_resource_policy":                  true,
+	"google_compute_route":                            true,
+	"google_compute_router":                           true,
+	"google_compute_snapshot":                         true,
+	"google_compute_ssl_certificate":                  true,
+	"google_compute_ssl_policy":                       true,
+	"google_compute_subnetwork":                       true,
+	"google_compute_target_http_proxy":                true,
+	"google_compute_target_https_proxy":               true,
+	"google_compute_target_ssl_proxy":                 true,
+	"google_compute_url_map":                          true,
+	"google_compute_vpn_tunnel":                       true,
+	"google_dataproc_autoscaling_policy":              true,
+	"google_datastream_connection_profile":            true,
+	"google_datastream_private_connection":            true,
+	"google_datastream_stream":                        true,
+	"google_dns_managed_zone":                         true,
+	"google_dns_policy":                               true,
+	"google_filestore_instance":                       true,
+	"google_gke_hub_feature":                          true,
+	"google_gke_hub_membership":                       true,
+	"google_iam_workload_identity_pool_provider":      true,
+	"google_kms_crypto_key":                           true,
+	"google_kms_crypto_key_version":                   true,
+	"google_kms_key_ring":                             true,
+	"google_kms_key_ring_import_job":                  true,
+	"google_logging_metric":                           true,
+	"google_monitoring_alert_policy":                  true,
+	"google_monitoring_notification_channel":          true,
+	"google_org_policy_custom_constraint":             true,
+	"google_pubsub_lite_reservation":                  true,
+	"google_pubsub_lite_subscription":                 true,
+	"google_pubsub_lite_topic":                        true,
+	"google_pubsub_schema":                            true,
+	"google_pubsub_subscription":                      true,
+	"google_pubsub_topic":                             true,
+	"google_redis_instance":                           true,
+	"google_secret_manager_secret_version":            true,
+	"google_spanner_database":                         true,
+	"google_spanner_instance":                         true,
+	"google_sql_database":                             true,
+	"google_vertex_ai_dataset":                        true,
+	"google_vmwareengine_cluster":                     true,
+	"google_vmwareengine_external_address":            true,
+	"google_vmwareengine_network_peering":             true,
+	"google_vmwareengine_network_policy":              true,
+	"google_vmwareengine_private_cloud":               true,
+	"google_vpc_access_connector":                     true,
+	"google_workbench_instance":                       true,
+}
+
+// legacyTgcIamResources lists the MMv1-generated IAM parent resources whose
+// _iam_{policy,binding,member} converters are registered in
+// mmv1/third_party/tgc/resource_converters.go.tmpl.
+var legacyTgcIamResources = map[string]bool{
+	"google_access_context_manager_access_policy":       true,
+	"google_apigee_environment":                         true,
+	"google_artifact_registry_repository":               true,
+	"google_beyondcorp_security_gateway":                true,
+	"google_beyondcorp_security_gateway_application":    true,
+	"google_biglake_iceberg_catalog":                    true,
+	"google_bigquery_analytics_hub_data_exchange":       true,
+	"google_bigquery_analytics_hub_listing":             true,
+	"google_bigquery_connection":                        true,
+	"google_bigquery_datapolicy_data_policy":            true,
+	"google_bigquery_datapolicyv2_data_policy":          true,
+	"google_bigquery_table":                             true,
+	"google_binary_authorization_attestor":              true,
+	"google_cloud_run_service":                          true,
+	"google_cloud_run_v2_job":                           true,
+	"google_cloud_run_v2_service":                       true,
+	"google_cloud_run_v2_worker_pool":                   true,
+	"google_cloud_tasks_queue":                          true,
+	"google_clouddeploy_custom_target_type":             true,
+	"google_clouddeploy_delivery_pipeline":              true,
+	"google_clouddeploy_target":                         true,
+	"google_cloudfunctions2_function":                   true,
+	"google_cloudfunctions_function":                    true,
+	"google_colab_runtime_template":                     true,
+	"google_compute_backend_bucket":                     true,
+	"google_compute_backend_service":                    true,
+	"google_compute_disk":                               true,
+	"google_compute_image":                              true,
+	"google_compute_instance":                           true,
+	"google_compute_instance_template":                  true,
+	"google_compute_instant_snapshot":                   true,
+	"google_compute_region_backend_service":             true,
+	"google_compute_region_disk":                        true,
+	"google_compute_snapshot":                           true,
+	"google_compute_storage_pool":                       true,
+	"google_compute_subnetwork":                         true,
+	"google_container_analysis_note":                    true,
+	"google_data_catalog_entry_group":                   true,
+	"google_data_catalog_policy_tag":                    true,
+	"google_data_catalog_tag_template":                  true,
+	"google_data_catalog_taxonomy":                      true,
+	"google_data_fusion_instance":                       true,
+	"google_dataplex_aspect_type":                       true,
+	"google_dataplex_asset":                             true,
+	"google_dataplex_datascan":                          true,
+	"google_dataplex_entry_group":                       true,
+	"google_dataplex_entry_type":                        true,
+	"google_dataplex_glossary":                          true,
+	"google_dataplex_lake":                              true,
+	"google_dataplex_task":                              true,
+	"google_dataplex_zone":                              true,
+	"google_dataproc_autoscaling_policy":                true,
+	"google_dataproc_metastore_database":                true,
+	"google_dataproc_metastore_federation":              true,
+	"google_dataproc_metastore_service":                 true,
+	"google_dataproc_metastore_table":                   true,
+	"google_dns_managed_zone":                           true,
+	"google_endpoints_service":                          true,
+	"google_endpoints_service_consumers":                true,
+	"google_gemini_repository_group":                    true,
+	"google_gke_backup_backup_plan":                     true,
+	"google_gke_backup_restore_plan":                    true,
+	"google_gke_hub_feature":                            true,
+	"google_gke_hub_membership":                         true,
+	"google_gke_hub_scope":                              true,
+	"google_healthcare_consent_store":                   true,
+	"google_iam_workforce_pool":                         true,
+	"google_iam_workload_identity_pool":                 true,
+	"google_iap_tunnel":                                 true,
+	"google_iap_tunnel_dest_group":                      true,
+	"google_iap_tunnel_instance":                        true,
+	"google_iap_web":                                    true,
+	"google_kms_ekm_connection":                         true,
+	"google_logging_log_view":                           true,
+	"google_privateca_ca_pool":                          true,
+	"google_privateca_certificate_template":             true,
+	"google_pubsub_schema":                              true,
+	"google_pubsub_topic":                               true,
+	"google_scc_source":                                 true,
+	"google_scc_v2_organization_source":                 true,
+	"google_secret_manager_regional_secret":             true,
+	"google_secret_manager_secret":                      true,
+	"google_secure_source_manager_instance":             true,
+	"google_secure_source_manager_repository":           true,
+	"google_service_directory_namespace":                true,
+	"google_service_directory_service":                  true,
+	"google_vertex_ai_endpoint":                         true,
+	"google_vertex_ai_feature_group":                    true,
+	"google_vertex_ai_feature_online_store":             true,
+	"google_vertex_ai_feature_online_store_featureview": true,
+	"google_vertex_ai_featurestore":                     true,
+	"google_vertex_ai_featurestore_entitytype":          true,
+	"google_workbench_instance":                         true,
 }
 
 func NewTerraformGoogleConversion(product *api.Product, versionName string, startTime time.Time, templateFS fs.FS) TerraformGoogleConversion {
@@ -95,29 +271,24 @@ func (tgc TerraformGoogleConversion) GenerateObjects(outputFolder, resourceToGen
 }
 
 func (tgc TerraformGoogleConversion) GenerateObject(object api.Resource, outputFolder, resourceToGenerate string, generateCode, generateDocs bool) {
-	if object.ExcludeTgc {
-		google.LogVerbose("Skipping fine-grained resource %s", object.Name)
+	tfName := object.TerraformName()
+	generateResource := !object.IsExcluded() && legacyTgcResources[tfName]
+	generateIam := object.IamPolicy != nil && !object.IamPolicy.Exclude && legacyTgcIamResources[tfName]
+
+	if !generateResource && !generateIam {
 		return
 	}
 
 	templateData := NewTemplateData(outputFolder, tgc.TargetVersionName, tgc.templateFS)
 
-	if !object.IsExcluded() {
+	if generateResource {
 		google.IncrementResourceGenerated()
 		tgc.GenerateResource(object, *templateData, outputFolder, generateCode, generateDocs)
-
-		if generateCode {
-			// tgc.GenerateResourceTests(object, *templateData, outputFolder)
-			// tgc.GenerateResourceSweeper(object, *templateData, outputFolder)
-		}
 	}
 
-	// if iam_policy is not defined or excluded, don't generate it
-	if object.IamPolicy == nil || object.IamPolicy.Exclude {
-		return
+	if generateIam {
+		tgc.GenerateIamPolicy(object, *templateData, outputFolder, generateCode, generateDocs)
 	}
-
-	tgc.GenerateIamPolicy(object, *templateData, outputFolder, generateCode, generateDocs)
 }
 
 func (tgc TerraformGoogleConversion) GenerateResource(object api.Resource, templateData TemplateData, outputFolder string, generateCode, generateDocs bool) {
@@ -150,7 +321,7 @@ func (tgc TerraformGoogleConversion) GenerateProduct(outputFolder string) {
 // IAM policies separately from the resource itself
 // Docs are generated for the terraform provider, not here.
 func (tgc TerraformGoogleConversion) GenerateIamPolicy(object api.Resource, templateData TemplateData, outputFolder string, generateCode, generateDocs bool) {
-	if !generateCode || object.IamPolicy.ExcludeTgc {
+	if !generateCode {
 		return
 	}
 
@@ -173,30 +344,6 @@ func (tgc TerraformGoogleConversion) GenerateIamPolicy(object api.Resource, temp
 
 	// Don't generate tests - we can rely on the terraform provider
 	//  to test these.
-}
-
-// Generates the list of resources
-func (tgc *TerraformGoogleConversion) generateCaiIamResources(products []*api.Product) {
-	for _, productDefinition := range products {
-		service := strings.ToLower(productDefinition.Name)
-		for _, object := range productDefinition.Objects {
-			if object.MinVersionObj().Name != "ga" || object.Exclude || object.ExcludeTgc {
-				continue
-			}
-
-			var iamClassName string
-			iamPolicy := object.IamPolicy
-			if iamPolicy != nil && !iamPolicy.Exclude && !iamPolicy.ExcludeTgc {
-
-				iamClassName = fmt.Sprintf("%s.ResourceConverter%s", service, object.ResourceName())
-
-				tgc.IamResources = append(tgc.IamResources, map[string]string{
-					"TerraformName": object.TerraformName(),
-					"IamClassName":  iamClassName,
-				})
-			}
-		}
-	}
 }
 
 func (tgc TerraformGoogleConversion) CompileCommonFiles(outputFolder string, products []*api.Product, overridePath string) {
@@ -233,7 +380,6 @@ func (tgc TerraformGoogleConversion) CompileCommonFiles(outputFolder string, pro
 		tgc.GenerateProduct(outputFolder)
 	} else {
 		// Shared compilation
-		tgc.generateCaiIamResources(products)
 		tgc.NonDefinedTests = retrieveFullManifestOfNonDefinedTests(tgc.templateFS)
 
 		files := retrieveFullListOfTestFiles(tgc.templateFS)

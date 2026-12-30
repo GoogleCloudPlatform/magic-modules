@@ -51,7 +51,6 @@ async:
   result:
     resource_inside_response: true
 autogen_async: true
-exclude_tgc: true
 custom_code:
 samples:
   - name: tag_key_basic

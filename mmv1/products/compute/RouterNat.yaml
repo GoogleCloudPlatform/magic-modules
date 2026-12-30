@@ -62,7 +62,6 @@ custom_code:
   pre_update: 'templates/terraform/constants/router_nat_validate_action_active_range.go.tmpl'
 custom_diff:
   - 'resourceComputeRouterNatDrainNatIpsCustomDiff'
-exclude_tgc: true
 samples:
   # These examples are not used to autogenerate tests, as fine-grained
   # resources do not fit the normal test flow - we need to test deletion

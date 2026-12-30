@@ -44,7 +44,6 @@ timeouts:
 exclude_import: true
 exclude_delete: true
 exclude_read: true
-exclude_tgc: true
 custom_code:
   post_create: templates/terraform/post_create/public_ca_external_account_key.go.tmpl
 samples:

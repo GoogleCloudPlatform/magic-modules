@@ -41,7 +41,6 @@ async:
     base_url: '{{op_id}}'
 legacy_long_form_project: true
 autogen_async: true
-exclude_tgc: true
 include_in_tgc_next: true
 samples:
   - name: cloudbuildv2_connection

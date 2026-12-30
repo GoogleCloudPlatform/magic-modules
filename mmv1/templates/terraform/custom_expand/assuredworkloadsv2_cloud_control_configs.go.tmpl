@@ -25,7 +25,6 @@
 func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
 	configured := func(string) bool { return false }
 	rawString := func(string) (string, bool) { return "", false }
-{{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }}
 	if rd, ok := d.(interface {
 		GetRawConfigAt(cty.Path) (cty.Value, diag.Diagnostics)
 	}); ok {
@@ -53,7 +52,6 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 			return val.AsString(), true
 		}
 	}
-{{- end }}
 	return assuredWorkloadsV2ExpandCloudControlConfigsWithRawStrings(v, configured, rawString)
 }
 

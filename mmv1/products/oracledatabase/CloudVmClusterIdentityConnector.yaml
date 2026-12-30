@@ -26,7 +26,6 @@ create_url: projects/{{project}}/locations/{{location}}/cloudVmClusters/{{cloud_
 create_verb: POST
 update_url: projects/{{project}}/locations/{{location}}/cloudVmClusters/{{cloud_vm_cluster}}:enableIdentityConnector
 update_verb: POST
-exclude_tgc: true
 id_format: projects/{{project}}/locations/{{location}}/cloudVmClusters/{{cloud_vm_cluster}}
 import_format:
   - projects/{{project}}/locations/{{location}}/cloudVmClusters/{{cloud_vm_cluster}}
