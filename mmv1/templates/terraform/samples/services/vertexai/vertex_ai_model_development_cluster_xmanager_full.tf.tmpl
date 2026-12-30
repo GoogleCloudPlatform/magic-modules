@@ -53,6 +53,31 @@ resource "google_storage_bucket_iam_member" "xprof" {
   member   = "serviceAccount:service-${data.google_project.project.number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com"
 }
 
+resource "google_secret_manager_secret" "oauth" {
+  provider  = google-beta
+  secret_id = "{{index $.ResourceIdVars "secret_id"}}"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "oauth" {
+  provider = google-beta
+  secret   = google_secret_manager_secret.oauth.id
+  # Replace with the client secret of your OAuth client.
+  secret_data_wo         = "oauth-client-secret"
+  secret_data_wo_version = 1
+}
+
+# XManager copies the client secret as the Vertex AI service agent.
+resource "google_secret_manager_secret_iam_member" "oauth" {
+  provider  = google-beta
+  secret_id = google_secret_manager_secret.oauth.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:service-${data.google_project.project.number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com"
+}
+
 resource "google_vertex_ai_model_development_cluster" "cluster" {
   provider                     = google-beta
   region                       = "us-east1"
@@ -105,10 +130,23 @@ resource "google_vertex_ai_model_development_cluster_xmanager" "{{$.PrimaryResou
   model_development_cluster = google_vertex_ai_model_development_cluster.cluster.model_development_cluster_id
   network                   = google_vertex_ai_model_development_cluster.cluster.network[0].network
   subnetwork                = google_compute_subnetwork.subnet.id
-  depends_on                = [google_storage_bucket_iam_member.xprof]
+  depends_on = [
+    google_storage_bucket_iam_member.xprof,
+    google_secret_manager_secret_iam_member.oauth,
+  ]
 
   xprof_config {
     gcs_bucket_uri = "gs://${google_storage_bucket.xprof.name}"
+  }
+
+  auth_config {
+    allowed_domains = ["example.com"]
+
+    oauth_client {
+      # Replace with the ID of an OAuth 2.0 Web application client in the cluster's project.
+      id             = "1234567890-example.apps.googleusercontent.com"
+      secret_version = google_secret_manager_secret_version.oauth.name
+    }
   }
 
   # Re-enable XManager on the new cluster whenever the cluster is replaced.
