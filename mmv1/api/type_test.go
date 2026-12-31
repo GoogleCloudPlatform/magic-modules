@@ -3469,3 +3469,139 @@ func TestTypeValidateReservedFieldName(t *testing.T) {
 		})
 	}
 }
+
+func TestTypeValidateVolatile(t *testing.T) {
+	t.Parallel()
+
+	one := 1
+	cases := []struct {
+		name      string
+		resName   string
+		prop      *Type
+		wantError string
+	}{
+		{
+			name: "Fingerprint defaults Output to true",
+			prop: &Type{Name: "fingerprint", Type: "Fingerprint", Volatile: true},
+		},
+		{
+			name: "enclosing output Array",
+			prop: &Type{Name: "conditions", Type: "Array", Output: true, Volatile: true, ItemType: &Type{Type: "String", Output: true}},
+		},
+		{
+			name: "nested output child under writable NestedObject",
+			prop: &Type{
+				Name: "scheduleInfo", Type: "NestedObject",
+				Properties: []*Type{{Name: "nextJobTime", Type: "String", Output: true, Volatile: true}},
+			},
+		},
+		{
+			name: "output child under flatten_object",
+			prop: &Type{
+				Name: "wrapper", Type: "NestedObject", FlattenObject: true,
+				Properties: []*Type{{Name: "lastViewedTime", Type: "String", Output: true, Volatile: true}},
+			},
+		},
+		{
+			name:      "rejects non-output field",
+			prop:      &Type{Name: "displayName", Type: "String", Volatile: true},
+			wantError: "property display_name cannot set volatile without output: true",
+		},
+		{
+			name: "rejects child under output ancestor omitting output: true",
+			prop: &Type{
+				Name: "status", Type: "NestedObject", Output: true,
+				Properties: []*Type{{Name: "state", Type: "String", Volatile: true}},
+			},
+			wantError: "property status.state cannot set volatile without output: true",
+		},
+		{
+			name:      "rejects grandfathered output + default_from_api",
+			resName:   "DataPolicy",
+			prop:      &Type{Name: "etag", Type: "String", Output: true, DefaultFromApi: true, Volatile: true},
+			wantError: "property etag cannot set both volatile and default_from_api",
+		},
+		{
+			name:      "rejects ignore_read",
+			prop:      &Type{Name: "etag", Type: "String", Output: true, IgnoreRead: true, Volatile: true},
+			wantError: "property etag cannot set both volatile and ignore_read",
+		},
+		{
+			name:      "rejects client_side",
+			prop:      &Type{Name: "secret", Type: "String", Output: true, ClientSide: true, Volatile: true},
+			wantError: "property secret cannot set volatile with client_side or url_param_only",
+		},
+		{
+			name:      "rejects url_param_only",
+			prop:      &Type{Name: "location", Type: "String", Output: true, UrlParamOnly: true, Volatile: true},
+			wantError: "property location cannot set volatile with client_side or url_param_only",
+		},
+		{
+			name: "rejects flatten_object NestedObject",
+			prop: &Type{
+				Name: "wrapper", Type: "NestedObject", Output: true, FlattenObject: true, Volatile: true,
+				Properties: []*Type{{Name: "etag", Type: "String", Output: true}},
+			},
+			wantError: "property wrapper cannot set volatile on a flatten_object NestedObject",
+		},
+		{
+			name: "rejects child inside Array (including max_size 1)",
+			prop: &Type{
+				Name: "items", Type: "Array", MaxSize: &one,
+				ItemType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "updateTime", Type: "String", Output: true, Volatile: true}}},
+			},
+			wantError: "property items.update_time cannot set volatile inside an Array or Map",
+		},
+		{
+			name: "rejects child inside Map",
+			prop: &Type{
+				Name: "entries", Type: "Map", KeyName: "key",
+				ValueType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "state", Type: "String", Output: true, Volatile: true}}},
+			},
+			wantError: "property entries.state cannot set volatile inside an Array or Map",
+		},
+		{
+			name: "rejects redundant volatile under volatile ancestor",
+			prop: &Type{
+				Name: "status", Type: "NestedObject", Output: true, Volatile: true,
+				Properties: []*Type{{Name: "state", Type: "String", Output: true, Volatile: true}},
+			},
+			wantError: "property status.state has redundant volatile: true",
+		},
+		{
+			name: "rejects volatile under ignore_read ancestor",
+			prop: &Type{
+				Name: "config", Type: "NestedObject", IgnoreRead: true,
+				Properties: []*Type{{Name: "etag", Type: "String", Output: true, Volatile: true}},
+			},
+			wantError: "property config.etag cannot set volatile because an ancestor field sets ignore_read, client_side, or url_param_only",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			prod := &Product{
+				Name:     "TestProduct",
+				Versions: []*product.Version{{Name: "ga", BaseUrl: "ga_url"}, {Name: "beta", BaseUrl: "beta_url"}},
+			}
+			resName := tc.resName
+			if resName == "" {
+				resName = "TestResource"
+			}
+			res := &Resource{Name: resName, Properties: []*Type{tc.prop}}
+			res.SetDefault(prod)
+
+			errs := tc.prop.Validate(res.Name)
+			if tc.wantError == "" {
+				if len(errs) != 0 {
+					t.Fatalf("Validate() = %v, want no errors", errs)
+				}
+				return
+			}
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), tc.wantError) {
+				t.Fatalf("Validate() = %v, want 1 error containing %q", errs, tc.wantError)
+			}
+		})
+	}
+}

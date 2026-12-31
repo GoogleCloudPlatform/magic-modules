@@ -384,8 +384,8 @@ the data source's state matches the resource's. For data sources that it doesn't
   resource stores a relative path.
 - **It only compares some fields, from one sample.** It doesn't compare fields that are only URL
   parameters, reference (`ResourceRef`) fields, or fields that the resource's import test ignores
-  (such as `ignore_read` fields and the step's `ignore_read_extra`). Keep the handwritten test if
-  it checks more.
+  (such as `ignore_read`, `volatile`, and the step's `ignore_read_extra`). Keep the handwritten
+  test if it checks more.
 
 ## Resource behavior
 

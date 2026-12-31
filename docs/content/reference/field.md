@@ -153,6 +153,40 @@ Example:
 output: true
 ```
 
+### `volatile`
+If true, marks an [`output: true`](#output) field whose value can change
+server-side between refreshes without any user activity on this resource (for
+example, async job status transitions or dataset metadata updated by child
+tables). The field stays `Computed: true` and is read and flattened normally on
+every Read (unlike [`ignore_read`](#ignore_read)), while MMv1 automatically adds
+its Terraform state path to `ImportStateVerifyIgnore` in generated acceptance
+tests and to generated data source state comparison ignores.
+
+Being `output: true`—or having a name like `etag` or `update_time`—is not proof
+of volatility. Only set `volatile: true` when the API can change the value
+without user changes to this resource's configuration. Note that
+`ImportStateVerifyIgnore` uses `strings.HasPrefix`, so take care if a volatile
+field's name prefixes a non-volatile sibling (e.g., `status` vs `status_detail`).
+
+Validation rules:
+
+- Requires explicit `output: true` (`type: Fingerprint` sets it automatically);
+  disallowed with `ignore_read`, `default_from_api`, `client_side`,
+  `url_param_only`, or `flatten_object` (mark volatile children instead).
+- Disallowed inside an `Array`, `Map`, `ignore_read`, `client_side`,
+  `url_param_only`, or already-`volatile` ancestor; mark the enclosing `Array`
+  or `Map` when the whole collection is volatile.
+- Listing a `volatile: true` field (or any dot-delimited descendant path under
+  it) in [`ignore_read_extra`]({{< ref "/reference/sample#step-attributes" >}})
+  fails validation and must be removed.
+
+```yaml
+- name: 'lastModifiedTime'
+  type: Integer
+  output: true
+  volatile: true
+```
+
 ### `sensitive`
 If true, the field is considered "sensitive", which means that its value will
 be obscured in Terraform output such as plans. If false, the value will not be
@@ -192,6 +226,8 @@ if the field cannot be read from GCP due to either API or provider constraints.
 Include an adjacent YAML comment explaining the verified API behavior that
 requires `ignore_read`. Do not use `ignore_read` to mask a write-path bug, and
 do not blanket-ignore an entire nested block when only one subfield differs.
+For `output: true` fields that are returned by the API but can change
+server-side without user activity, use [`volatile`](#volatile) instead.
 
 `ignore_read` is current not supported inside arrays of nested objects. See [tpg#23630](https://github.com/hashicorp/terraform-provider-google/issues/23630)
 for details and workarounds.

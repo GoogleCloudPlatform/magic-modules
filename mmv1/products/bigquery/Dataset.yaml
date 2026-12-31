@@ -251,12 +251,6 @@ samples:
       # BigQuery dataset ids only allow letters, numbers and underscores, so
       # the sweepable tf_test prefix is set explicitly here.
       dataset_id: '"tf_test_dataset" + randomSuffix'
-    # The API updates etag and lastModifiedTime on AWS Glue-backed external
-    # datasets shortly after creation, so later reads differ from the
-    # imported values.
-    ignore_read_extra:
-      - 'etag'
-      - 'last_modified_time'
   - name: 'bigquery_dataset_external_catalog_dataset_options_update'
     primary_resource_id: 'dataset'
     exclude_basic_doc: true
@@ -506,6 +500,7 @@ properties:
     description: |
       A hash of the resource.
     output: true
+    volatile: true
   - name: 'externalDatasetReference'
     type: NestedObject
     description: |
@@ -540,6 +535,7 @@ properties:
       The date when this dataset or any of its tables was last modified, in
       milliseconds since the epoch.
     output: true
+    volatile: true
   - name: 'location'
     type: String
     description: |
