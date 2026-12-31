@@ -1,0 +1,71 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+// Send only the settings the configuration sets. Most fields are
+// default_from_api, so resource data also holds the values read from Google
+// for unset fields; sending those back would overwrite changes made since the
+// last refresh, and can be refused outright (for example, the API sets
+// whoCanPostMessage to NONE_CAN_POST while a group is archive-only, and
+// rejects that value otherwise). Checking the raw configuration for presence,
+// not truthiness, also lets a configured false or empty string through.
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+raw := d.GetRawConfig()
+if raw.IsNull() || !raw.IsKnown() {
+	// Without the configuration every setting would be sent, overwriting
+	// ones the user doesn't manage, so refuse instead.
+	return nil, fmt.Errorf("can't tell which group settings are configured: the configuration isn't available")
+}
+fields := map[string]string{
+{{- range $prop := $.SettableProperties }}
+	"{{ $prop.ApiName }}": "{{ underscore $prop.Name }}",
+{{- end }}
+}
+// Free-text settings that a configured empty string clears.
+clearable := map[string]bool{
+{{- range $prop := $.SettableProperties }}
+{{- if eq $prop.DiffSuppressFunc "groupsSettingsUnsetTextDiffSuppress" }}
+	"{{ $prop.ApiName }}": true,
+{{- end }}
+{{- end }}
+}
+plan := d.GetRawPlan()
+plannedEmpty := func(field string) bool {
+	if plan.IsNull() || !plan.IsKnown() {
+		return false
+	}
+	p := plan.GetAttr(field)
+	return !p.IsNull() && p.IsKnown() && p.AsString() == ""
+}
+for apiName, field := range fields {
+	v := raw.GetAttr(field)
+	switch {
+	case v.IsNull():
+		delete(obj, apiName)
+	case clearable[apiName] && v.IsKnown() && v.AsString() == "":
+		if plannedEmpty(field) {
+			// The SDK can read a configured empty string as unset, which
+			// would leave it out of the request; send it so it clears the text.
+			obj[apiName] = ""
+		} else {
+			// ignore_changes kept the old text in the plan. Leave it out, so
+			// an edit made since the plan isn't overwritten.
+			delete(obj, apiName)
+		}
+	}
+}
+if obj["replyTo"] == "REPLY_TO_CUSTOM" {
+	if v, ok := obj["customReplyTo"].(string); !ok || v == "" {
+		return nil, fmt.Errorf("custom_reply_to must be set when reply_to is REPLY_TO_CUSTOM")
+	}
+}
+{{- end }}
+return obj, nil

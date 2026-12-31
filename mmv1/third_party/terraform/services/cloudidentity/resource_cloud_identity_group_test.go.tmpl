@@ -36,6 +36,11 @@ func TestAccCloudIdentityGroup(t *testing.T) {
 		"data_source_membership_basic":            testAccDataSourceCloudIdentityGroupMemberships_basicTest,
 		"data_source_transitive_membership_basic": testAccDataSourceCloudIdentityGroupTransitiveMemberships_basicTest,
 		"data_source_group_lookup":                testAccDataSourceCloudIdentityGroupLookup_basicTest,
+		// google_cloud_identity_group_settings lives in the groupssettings
+		// package, but its tests create groups, so they run here, serially.
+		"group_settings_update":                   testAccCloudIdentityGroupSettings_updateTest,
+		"group_settings_full":                     testAccCloudIdentityGroupSettings_fullTest,
+		"group_settings_archive":                  testAccCloudIdentityGroupSettings_archiveTest,
 	}
 
 	for name, tc := range testCases {

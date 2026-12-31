@@ -1,0 +1,335 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: 'GroupSettings'
+# The API's discovery document names the type Groups.
+api_resource_type_kind: 'Groups'
+# The settings of a Cloud Identity group. Named to sit beside
+# google_cloud_identity_group and google_cloud_identity_group_membership.
+legacy_name: 'google_cloud_identity_group_settings'
+description: |
+  The settings of a Google group, such as who can post messages, who can join,
+  and whether members from outside your organization are allowed. These
+  settings are managed through the Groups Settings API, separately from the
+  group itself.
+
+  Every group has settings, so creating this resource updates the group's
+  existing settings, and destroying it only removes it from Terraform state.
+  Only the settings in your configuration are sent to Google. Settings left
+  unset keep the values they have in Google, and removing a setting from the
+  configuration leaves its last value in place.
+references:
+  guides:
+    'Groups Settings API overview': 'https://developers.google.com/workspace/admin/groups-settings/concepts'
+  api: 'https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups'
+docs:
+  warning: |
+    The Groups Settings API needs the `https://www.googleapis.com/auth/apps.groups.settings`
+    OAuth scope, which isn't one of the provider's default scopes. Add it to the provider's
+    `scopes` along with the defaults, and make sure the credentials carry it. Service account
+    credentials can request it directly. For user credentials, Google doesn't grant this scope
+    to gcloud's built-in OAuth client, so sign in with an OAuth client of your own, for example
+    `gcloud auth application-default login --client-id-file=CLIENT_SECRET.json --scopes=https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/userinfo.email,https://www.googleapis.com/auth/apps.groups.settings`.
+    See [creating a desktop OAuth client](https://developers.google.com/workspace/guides/create-credentials#desktop-app).
+    Enable the Groups Settings API (`groupssettings.googleapis.com`) in the project that
+    owns the OAuth client or service account. The caller must be able to manage the group: a Google Workspace admin with groups
+    privileges, or a service account that has been assigned the Groups Administrator role.
+base_url: 'groups/{{%group_email}}?alt=json'
+self_link: 'groups/{{%group_email}}?alt=json'
+create_url: 'groups/{{%group_email}}?alt=json'
+update_url: 'groups/{{%group_email}}?alt=json'
+id_format: 'groups/{{group_email}}'
+import_format:
+  - 'groups/{{group_email}}'
+  - '{{group_email}}'
+create_verb: 'PATCH'
+update_verb: 'PATCH'
+# The API has only get, update and patch: a group's settings exist as long as
+# the group does.
+exclude_delete: true
+exclude_sweeper: true
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+custom_code:
+  pre_create: 'templates/terraform/pre_create/groups_settings_group_settings.go.tmpl'
+  encoder: 'templates/terraform/encoders/groups_settings_group_settings.go.tmpl'
+  constants: 'templates/terraform/constants/groups_settings_group_settings.go.tmpl'
+custom_diff:
+  - 'groupsSettingsCustomReplyToCustomizeDiff'
+samples:
+  - name: 'cloud_identity_group_settings_basic'
+    primary_resource_id: 'group_settings'
+    # Tested in the handwritten TestAccCloudIdentityGroup, which runs every
+    # test that creates a Cloud Identity group serially.
+    exclude_test: true
+    steps:
+      - name: 'cloud_identity_group_settings_basic'
+        resource_id_vars:
+          id_group: 'my-identity-group'
+        test_env_vars:
+          org_domain: 'ORG_DOMAIN'
+          cust_id: 'CUST_ID'
+parameters:
+  - name: 'groupEmail'
+    type: String
+    description: |
+      The email address of the group whose settings this resource manages, such as
+      the `group_key[0].id` of a `google_cloud_identity_group`.
+    required: true
+    immutable: true
+    url_param_only: true
+properties:
+  - name: 'whoCanJoin'
+    type: String
+    description: |
+      Who can join the group.
+      Possible values include `ANYONE_CAN_JOIN`, `ALL_IN_DOMAIN_CAN_JOIN`, `INVITED_CAN_JOIN`, `CAN_REQUEST_TO_JOIN`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'whoCanViewMembership'
+    type: String
+    description: |
+      Who can view the group's members list.
+      Possible values include `ALL_IN_DOMAIN_CAN_VIEW`, `ALL_MEMBERS_CAN_VIEW`, `ALL_MANAGERS_CAN_VIEW`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'whoCanViewGroup'
+    type: String
+    description: |
+      Who can view the group's messages.
+      Possible values include `ANYONE_CAN_VIEW`, `ALL_IN_DOMAIN_CAN_VIEW`, `ALL_MEMBERS_CAN_VIEW`, `ALL_MANAGERS_CAN_VIEW`, `ALL_OWNERS_CAN_VIEW`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'whoCanAddExternalMembers'
+    type: String
+    description: |
+      Who can add external members. The API ignores this field and clears it unless `allow_external_members` is `true`, so set it only together with `allow_external_members = true`; otherwise every plan shows a diff.
+      Possible values include `ONLY_ADMINS_CAN_ADD_EXTERNAL_MEMBERS`, `END_USERS_CAN_ADD_EXTERNAL_MEMBERS`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'whoCanPostMessage'
+    type: String
+    description: |
+      Who can post messages to the group. `NONE_CAN_POST` is only accepted while the group is archive-only (see `archive_only`). `ANYONE_CAN_POST` lets anyone on the internet, including people outside your organization, email the group.
+      Possible values include `NONE_CAN_POST`, `ALL_MANAGERS_CAN_POST`, `ALL_MEMBERS_CAN_POST`, `ALL_OWNERS_CAN_POST`, `ALL_IN_DOMAIN_CAN_POST`, `ANYONE_CAN_POST`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'messageModerationLevel'
+    type: String
+    description: |
+      Moderation level of incoming messages.
+
+      ~> **Warning:** Setting `MODERATE_NEW_MEMBERS` makes the API switch the group to archive-only, which sets `who_can_post_message` to `NONE_CAN_POST` so nobody can post. Leave `who_can_post_message` unset if you use it.
+
+      Possible values include `MODERATE_ALL_MESSAGES`, `MODERATE_NON_MEMBERS`, `MODERATE_NEW_MEMBERS`, `MODERATE_NONE`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'spamModerationLevel'
+    type: String
+    description: |
+      How messages detected as spam are handled. `ALLOW` posts them to the group, `MODERATE` sends them to the moderation queue, `SILENTLY_MODERATE` sends them to the moderation queue without notifying moderators, and `REJECT` rejects them.
+      Possible values include `ALLOW`, `MODERATE`, `SILENTLY_MODERATE`, `REJECT`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'replyTo'
+    type: String
+    description: |
+      Who receives the default reply to a message. `REPLY_TO_CUSTOM` requires `custom_reply_to`.
+      Possible values include `REPLY_TO_CUSTOM`, `REPLY_TO_SENDER`, `REPLY_TO_LIST`, `REPLY_TO_OWNER`, `REPLY_TO_IGNORE`, `REPLY_TO_MANAGERS`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'whoCanLeaveGroup'
+    type: String
+    description: |
+      Who can leave the group.
+      Possible values include `ALL_MANAGERS_CAN_LEAVE`, `ALL_MEMBERS_CAN_LEAVE`, `NONE_CAN_LEAVE`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'whoCanContactOwner'
+    type: String
+    description: |
+      Who can contact the group owner.
+      Possible values include `ALL_IN_DOMAIN_CAN_CONTACT`, `ALL_MANAGERS_CAN_CONTACT`, `ALL_MEMBERS_CAN_CONTACT`, `ANYONE_CAN_CONTACT`, `ALL_OWNERS_CAN_CONTACT`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'whoCanModerateMembers'
+    type: String
+    description: |
+      Who can manage members.
+      Possible values include `ALL_MEMBERS`, `OWNERS_AND_MANAGERS`, `OWNERS_ONLY`, `NONE`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'whoCanModerateContent'
+    type: String
+    description: |
+      Who can moderate content.
+      Possible values include `ALL_MEMBERS`, `OWNERS_AND_MANAGERS`, `OWNERS_ONLY`, `NONE`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'whoCanAssistContent'
+    type: String
+    description: |
+      Who can moderate metadata.
+      Possible values include `ALL_MEMBERS`, `OWNERS_AND_MANAGERS`, `MANAGERS_ONLY`, `OWNERS_ONLY`, `NONE`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'whoCanDiscoverGroup'
+    type: String
+    description: |
+      Who can discover the group.
+      Possible values include `ANYONE_CAN_DISCOVER`, `ALL_IN_DOMAIN_CAN_DISCOVER`, `ALL_MEMBERS_CAN_DISCOVER`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'defaultSender'
+    type: String
+    description: |
+      Default sender for members who can post messages as the group.
+      Possible values include `DEFAULT_SELF`, `GROUP`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
+    default_from_api: true
+  - name: 'allowExternalMembers'
+    type: Boolean
+    description: |
+      Whether members from outside your organization can join the group.
+    default_from_api: true
+    # The API takes and returns the strings "true" and "false". send_empty_value
+    # lets a configured false through; the encoder drops fields the
+    # configuration doesn't set.
+    send_empty_value: true
+    custom_expand: 'templates/terraform/custom_expand/bool_to_string.go.tmpl'
+    custom_flatten: 'templates/terraform/custom_flatten/string_to_bool.tmpl'
+  - name: 'allowWebPosting'
+    type: Boolean
+    description: |
+      Whether members can post to the group from the web, not only by email.
+    default_from_api: true
+    # The API takes and returns the strings "true" and "false". send_empty_value
+    # lets a configured false through; the encoder drops fields the
+    # configuration doesn't set.
+    send_empty_value: true
+    custom_expand: 'templates/terraform/custom_expand/bool_to_string.go.tmpl'
+    custom_flatten: 'templates/terraform/custom_flatten/string_to_bool.tmpl'
+  - name: 'isArchived'
+    type: Boolean
+    description: |
+      Whether messages sent to the group are archived.
+    default_from_api: true
+    # The API takes and returns the strings "true" and "false". send_empty_value
+    # lets a configured false through; the encoder drops fields the
+    # configuration doesn't set.
+    send_empty_value: true
+    custom_expand: 'templates/terraform/custom_expand/bool_to_string.go.tmpl'
+    custom_flatten: 'templates/terraform/custom_flatten/string_to_bool.tmpl'
+  - name: 'archiveOnly'
+    type: Boolean
+    description: |
+      Whether the group is archive-only: new messages are rejected and `who_can_post_message` is `NONE_CAN_POST`.
+      This is read-only here because the API ignores writes to it. The API turns it on when `message_moderation_level` is set to `MODERATE_NEW_MEMBERS`.
+    output: true
+    # The API returns the strings "true" and "false".
+    custom_flatten: 'templates/terraform/custom_flatten/string_to_bool.tmpl'
+  - name: 'includeCustomFooter'
+    type: Boolean
+    description: |
+      Whether to add `custom_footer_text` to messages.
+    default_from_api: true
+    # The API takes and returns the strings "true" and "false". send_empty_value
+    # lets a configured false through; the encoder drops fields the
+    # configuration doesn't set.
+    send_empty_value: true
+    custom_expand: 'templates/terraform/custom_expand/bool_to_string.go.tmpl'
+    custom_flatten: 'templates/terraform/custom_flatten/string_to_bool.tmpl'
+  - name: 'sendMessageDenyNotification'
+    type: Boolean
+    description: |
+      Whether to notify a message's author when the message is rejected.
+    default_from_api: true
+    # The API takes and returns the strings "true" and "false". send_empty_value
+    # lets a configured false through; the encoder drops fields the
+    # configuration doesn't set.
+    send_empty_value: true
+    custom_expand: 'templates/terraform/custom_expand/bool_to_string.go.tmpl'
+    custom_flatten: 'templates/terraform/custom_flatten/string_to_bool.tmpl'
+  - name: 'membersCanPostAsTheGroup'
+    type: Boolean
+    description: |
+      Whether members can post messages using the group's email address.
+    default_from_api: true
+    # The API takes and returns the strings "true" and "false". send_empty_value
+    # lets a configured false through; the encoder drops fields the
+    # configuration doesn't set.
+    send_empty_value: true
+    custom_expand: 'templates/terraform/custom_expand/bool_to_string.go.tmpl'
+    custom_flatten: 'templates/terraform/custom_flatten/string_to_bool.tmpl'
+  - name: 'includeInGlobalAddressList'
+    type: Boolean
+    description: |
+      Whether the group is included in the Global Address List.
+    default_from_api: true
+    # The API takes and returns the strings "true" and "false". send_empty_value
+    # lets a configured false through; the encoder drops fields the
+    # configuration doesn't set.
+    send_empty_value: true
+    custom_expand: 'templates/terraform/custom_expand/bool_to_string.go.tmpl'
+    custom_flatten: 'templates/terraform/custom_flatten/string_to_bool.tmpl'
+  - name: 'favoriteRepliesOnTop'
+    type: Boolean
+    description: |
+      Whether favorite replies are displayed before other replies.
+      Once `true`, the API currently ignores attempts to set it back to `false`, so a later change to `false` shows as a diff on every plan.
+    default_from_api: true
+    # The API takes and returns the strings "true" and "false". send_empty_value
+    # lets a configured false through; the encoder drops fields the
+    # configuration doesn't set.
+    send_empty_value: true
+    custom_expand: 'templates/terraform/custom_expand/bool_to_string.go.tmpl'
+    custom_flatten: 'templates/terraform/custom_flatten/string_to_bool.tmpl'
+  - name: 'enableCollaborativeInbox'
+    type: Boolean
+    description: |
+      Whether the collaborative inbox is turned on for the group.
+    default_from_api: true
+    # The API takes and returns the strings "true" and "false". send_empty_value
+    # lets a configured false through; the encoder drops fields the
+    # configuration doesn't set.
+    send_empty_value: true
+    custom_expand: 'templates/terraform/custom_expand/bool_to_string.go.tmpl'
+    custom_flatten: 'templates/terraform/custom_flatten/string_to_bool.tmpl'
+  - name: 'primaryLanguage'
+    type: String
+    description: |
+      The group's primary language, such as `en`. The value is case-sensitive. See the [supported languages](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups#supported-languages).
+    default_from_api: true
+  - name: 'customReplyTo'
+    type: String
+    description: |
+      The email address that replies go to when `reply_to` is `REPLY_TO_CUSTOM`.
+      Required when `reply_to` is `REPLY_TO_CUSTOM`.
+      The API doesn't return this value, so Terraform keeps the configured value
+      in state and can't detect changes made outside Terraform. After an import,
+      the first plan shows it being set.
+    ignore_read: true
+    diff_suppress_func: 'groupsSettingsUnsetTextDiffSuppress'
+    # Lets a configured empty string clear the text; the encoder drops the
+    # field when the configuration doesn't set it.
+    send_empty_value: true
+  - name: 'customFooterText'
+    type: String
+    description: |
+      Text of the custom footer, at most 1,000 characters.
+    diff_suppress_func: 'groupsSettingsUnsetTextDiffSuppress'
+    # Lets a configured empty string clear the text; the encoder drops the
+    # field when the configuration doesn't set it.
+    send_empty_value: true
+  - name: 'defaultMessageDenyNotificationText'
+    type: String
+    description: |
+      Text of the notification sent to a message's author when the message is rejected, at most 10,000 characters. Sent only when `send_message_deny_notification` is `true`.
+    diff_suppress_func: 'groupsSettingsUnsetTextDiffSuppress'
+    # Lets a configured empty string clear the text; the encoder drops the
+    # field when the configuration doesn't set it.
+    send_empty_value: true
+  - name: 'customRolesEnabledForSettingsToBeMerged'
+    type: Boolean
+    description: |
+      Whether the group has a custom role that's included in one of the settings being merged.
+    output: true
+    custom_flatten: 'templates/terraform/custom_flatten/string_to_bool.tmpl'

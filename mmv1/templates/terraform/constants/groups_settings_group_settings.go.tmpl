@@ -1,0 +1,50 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+// The free-text settings are Optional but not Computed, so that a configured
+// empty string plans a change and clears the text. Leaving one out of the
+// configuration means "don't manage it": suppress the diff to "" so the value
+// the group already has is kept, and the encoder doesn't send the field.
+func groupsSettingsUnsetTextDiffSuppress(k, _, _ string, d *schema.ResourceData) bool {
+	raw := d.GetRawConfig()
+	if raw.IsNull() || !raw.IsKnown() {
+		return false
+	}
+	return raw.GetAttr(k).IsNull()
+}
+
+// The API refuses REPLY_TO_CUSTOM without a custom address, with only
+// "Failed status in update settings response". Catch it at plan time when
+// reply_to is being set to REPLY_TO_CUSTOM. Otherwise reply_to may come from
+// state (for example through ignore_changes after an import, when the address
+// can't be read back), and the encoder checks what is actually sent.
+func groupsSettingsCustomReplyToCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	if diff.Id() != "" && !diff.HasChange("reply_to") {
+		return nil
+	}
+	raw := diff.GetRawConfig()
+	if raw.IsNull() || !raw.IsKnown() {
+		return nil
+	}
+	replyTo := raw.GetAttr("reply_to")
+	if replyTo.IsNull() || !replyTo.IsKnown() || replyTo.AsString() != "REPLY_TO_CUSTOM" {
+		return nil
+	}
+	customReplyTo := raw.GetAttr("custom_reply_to")
+	if !customReplyTo.IsKnown() {
+		return nil
+	}
+	if customReplyTo.IsNull() || customReplyTo.AsString() == "" {
+		return fmt.Errorf("custom_reply_to must be set when reply_to is REPLY_TO_CUSTOM")
+	}
+	return nil
+}
