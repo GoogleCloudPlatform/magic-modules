@@ -39,6 +39,9 @@ async:
   actions: [""]
   result:
     resource_inside_response: false
+custom_code:
+  encoder: templates/terraform/encoders/location_from_region.go.tmpl
+  post_import: templates/terraform/post_import/location_from_region.go.tmpl
 samples:
   - name: artifact_registry_rule_basic
     primary_resource_id: my-rule
@@ -79,6 +82,7 @@ parameters:
       or use the
       [google_artifact_registry_locations](https://registry.terraform.io/providers/hashicorp/google/latest/docs/data-sources/artifact_registry_locations)
       data source for possible values.
+      If it is not provided, the provider region is used.
     url_param_only: true
     required: false
     immutable: true

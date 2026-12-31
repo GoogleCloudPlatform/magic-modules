@@ -56,6 +56,7 @@ autogen_async: true
 include_in_tgc_next: true
 custom_code:
   encoder: templates/terraform/encoders/location_from_region.go.tmpl
+  post_import: templates/terraform/post_import/location_from_region.go.tmpl
   constants: templates/terraform/constants/artifact_registry_repository.go.tmpl
   pre_update: templates/terraform/update_encoder/artifact_registry_repository_update.go.tmpl
 samples:
@@ -366,6 +367,7 @@ parameters:
       or use the
       [google_artifact_registry_locations](https://registry.terraform.io/providers/hashicorp/google/latest/docs/data-sources/artifact_registry_locations)
       data source for possible values.
+      If it is not provided, the provider region is used.
     url_param_only: true
     required: false
     immutable: true

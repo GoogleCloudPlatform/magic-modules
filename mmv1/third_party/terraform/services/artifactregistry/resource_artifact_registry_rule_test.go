@@ -146,3 +146,45 @@ resource "google_artifact_registry_rule" "my-rule" {
 }
 `, context)
 }
+
+func TestAccArtifactRegistryRule_defaultLocation(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckArtifactRegistryRuleDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccArtifactRegistryRule_defaultLocation(context),
+				Check:  resource.TestCheckResourceAttrPair("google_artifact_registry_rule.my-rule", "location", "google_artifact_registry_repository.my-repo", "location"),
+			},
+			{
+				ResourceName:      "google_artifact_registry_rule.my-rule",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+// location is left out of both resources, so they use the provider region.
+func testAccArtifactRegistryRule_defaultLocation(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_artifact_registry_repository" "my-repo" {
+  repository_id = "tf-test-my-repository%{random_suffix}"
+  format        = "DOCKER"
+}
+
+resource "google_artifact_registry_rule" "my-rule" {
+  repository_id = google_artifact_registry_repository.my-repo.repository_id
+  rule_id       = "tf-test-my-repo-rule%{random_suffix}"
+  action        = "DENY"
+  operation     = "DOWNLOAD"
+}
+`, context)
+}
