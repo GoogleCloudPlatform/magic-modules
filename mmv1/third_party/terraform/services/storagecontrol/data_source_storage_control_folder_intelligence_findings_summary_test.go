@@ -17,7 +17,7 @@ func TestAccDataSourceGoogleStorageControlFolderIntelligenceFindingsSummary_empt
 	t.Parallel()
 
 	context := map[string]interface{}{
-		"org_id":        envvar.GetTestOrgFromEnv(t),
+		"org_id":        envvar.GetTestOrgTargetFromEnv(t),
 		"random_suffix": acctest.RandString(t, 10),
 	}
 

@@ -22,7 +22,7 @@ import (
 func TestAccLoggingFolderSink_basic(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	sinkName := "tf-test-sink-" + acctest.RandString(t, 10)
 	bucketName := "tf-test-sink-bucket-" + acctest.RandString(t, 10)
 	folderName := "tf-test-folder-skb-" + acctest.RandString(t, 10)
@@ -52,7 +52,7 @@ func TestAccLoggingFolderSink_basic(t *testing.T) {
 func TestAccLoggingFolderSink_described(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	sinkName := "tf-test-sink-" + acctest.RandString(t, 10)
 	bucketName := "tf-test-sink-bucket-" + acctest.RandString(t, 10)
 	folderName := "tf-test-folder-sded-" + acctest.RandString(t, 10)
@@ -76,7 +76,7 @@ func TestAccLoggingFolderSink_described(t *testing.T) {
 func TestAccLoggingFolderSink_disabled(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	sinkName := "tf-test-sink-" + acctest.RandString(t, 10)
 	bucketName := "tf-test-sink-bucket-" + acctest.RandString(t, 10)
 	folderName := "tf-test-folder-skdd-" + acctest.RandString(t, 10)
@@ -100,7 +100,7 @@ func TestAccLoggingFolderSink_disabled(t *testing.T) {
 func TestAccLoggingFolderSink_removeOptionals(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	sinkName := "tf-test-sink-" + acctest.RandString(t, 10)
 	bucketName := "tf-test-sink-bucket-" + acctest.RandString(t, 10)
 	folderName := "tf-test-folder-skop-" + acctest.RandString(t, 10)
@@ -133,7 +133,7 @@ func TestAccLoggingFolderSink_removeOptionals(t *testing.T) {
 func TestAccLoggingFolderSink_folderAcceptsFullFolderPath(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	sinkName := "tf-test-sink-" + acctest.RandString(t, 10)
 	bucketName := "tf-test-sink-bucket-" + acctest.RandString(t, 10)
 	folderName := "tf-test-folder-path-" + acctest.RandString(t, 10)
@@ -163,7 +163,7 @@ func TestAccLoggingFolderSink_folderAcceptsFullFolderPath(t *testing.T) {
 func TestAccLoggingFolderSink_update(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	sinkName := "tf-test-sink-" + acctest.RandString(t, 10)
 	bucketName := "tf-test-sink-bucket-" + acctest.RandString(t, 10)
 	updatedBucketName := "tf-test-sink-bucket-" + acctest.RandString(t, 10)
@@ -210,7 +210,7 @@ func TestAccLoggingFolderSink_update(t *testing.T) {
 func TestAccLoggingFolderSink_updateBigquerySink(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	sinkName := "tf-test-sink-" + acctest.RandString(t, 10)
 	bqDatasetID := "tf_test_sink_" + acctest.RandString(t, 10)
 	folderName := "tf-test-folder-upbq-" + acctest.RandString(t, 10)
@@ -243,7 +243,7 @@ func TestAccLoggingFolderSink_updateBigquerySink(t *testing.T) {
 func TestAccLoggingFolderSink_heredoc(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	sinkName := "tf-test-sink-" + acctest.RandString(t, 10)
 	bucketName := "tf-test-sink-bucket-" + acctest.RandString(t, 10)
 	folderName := "tf-test-folder-skhd-" + acctest.RandString(t, 10)
@@ -359,7 +359,7 @@ func TestAccLoggingFolderSink_updateInterceptChildren(t *testing.T) {
 
 	sinkName := "tf-test-sink-" + acctest.RandString(t, 10)
 	folderName := "intercepting-sink-folder"
-	folderParent := "organizations/" + envvar.GetTestOrgFromEnv(t)
+	folderParent := "organizations/" + envvar.GetTestOrgTargetFromEnv(t)
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },

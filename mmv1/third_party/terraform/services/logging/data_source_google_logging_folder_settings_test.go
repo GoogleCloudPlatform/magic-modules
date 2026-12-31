@@ -15,7 +15,7 @@ func TestAccLoggingFolderSettings_datasource(t *testing.T) {
 
 	context := map[string]interface{}{
 		"folder_name": "tf-test-" + acctest.RandString(t, 10),
-		"org_id":      envvar.GetTestOrgFromEnv(t),
+		"org_id":      envvar.GetTestOrgTargetFromEnv(t),
 	}
 	resourceName := "data.google_logging_folder_settings.settings"
 

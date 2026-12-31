@@ -14,7 +14,7 @@ import (
 func TestAccComputeFirewallPolicy_update(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	policyName := fmt.Sprintf("tf-test-firewall-policy-%s", acctest.RandString(t, 10))
 	folderName := fmt.Sprintf("tf-test-folder-%s", acctest.RandString(t, 10))
 

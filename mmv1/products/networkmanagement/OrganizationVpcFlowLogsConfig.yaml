@@ -35,7 +35,7 @@ sweeper:
   # key either URL reads, and each list entry builds its own config, so the two
   # entries produced two URLs that were each missing a value.
   url_substitutions:
-    - organization: "${ORG_ID}"
+    - organization: "${ORG_TARGET}"
       region: global
 async:
   type: OpAsync
@@ -53,7 +53,7 @@ samples:
     resource_id_vars:
       vpc_flow_logs_config_id: basic-org-test-id
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - vars:
           connection_logging: null

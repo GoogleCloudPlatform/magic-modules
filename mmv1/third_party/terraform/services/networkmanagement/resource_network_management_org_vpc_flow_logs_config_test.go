@@ -14,7 +14,7 @@ func TestAccNetworkManagementOrganizationVpcFlowLogsConfig_update(t *testing.T) 
 
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
-		"org_id":        envvar.GetTestOrgFromEnv(t),
+		"org_id":        envvar.GetTestOrgTargetFromEnv(t),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -50,6 +50,9 @@ resource "google_network_management_organization_vpc_flow_logs_config" "org-test
   vpc_flow_logs_config_id = "tf-test-update-org-id-%{random_suffix}"
   organization            = "%{org_id}"
   location                = "global"
+  # Use a non-default aggregation_interval so this test does not collide in
+  # parallel with the all-default BasicExample config in the same organization.
+  aggregation_interval    = "INTERVAL_1_MIN"
 }
 `, context)
 }

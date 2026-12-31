@@ -18,7 +18,7 @@ func TestAccComputeFirewallPolicyRule_multipleRules(t *testing.T) {
 
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
-		"org_name":      fmt.Sprintf("organizations/%s", envvar.GetTestOrgFromEnv(t)),
+		"org_name":      fmt.Sprintf("organizations/%s", envvar.GetTestOrgTargetFromEnv(t)),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -65,7 +65,7 @@ func TestAccComputeFirewallPolicyRule_disabled_enabled(t *testing.T) {
 
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
-		"org_name":      fmt.Sprintf("organizations/%s", envvar.GetTestOrgFromEnv(t)),
+		"org_name":      fmt.Sprintf("organizations/%s", envvar.GetTestOrgTargetFromEnv(t)),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
