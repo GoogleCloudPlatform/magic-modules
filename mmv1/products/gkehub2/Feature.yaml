@@ -543,6 +543,7 @@ properties:
     type: NestedObject
     description: Output only. The Hub-wide Feature state
     output: true
+    volatile: true
     properties:
       - name: state
         type: NestedObject
