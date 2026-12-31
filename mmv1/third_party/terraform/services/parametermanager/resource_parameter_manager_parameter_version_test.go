@@ -24,6 +24,7 @@ func TestAccParameterManagerParameterVersion_update(t *testing.T) {
 				Config: testAccParameterManagerParameterVersion_basic(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_parameter_manager_parameter_version.parameter-version-update", "data_crc32c", "1083866889"),
+					resource.TestCheckResourceAttr("google_parameter_manager_parameter_version.parameter-version-update", "checksum_source", "SERVER_GENERATED"),
 				),
 			},
 			{
@@ -36,6 +37,7 @@ func TestAccParameterManagerParameterVersion_update(t *testing.T) {
 				Config: testAccParameterManagerParameterVersion_update(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_parameter_manager_parameter_version.parameter-version-update", "data_crc32c", "1083866889"),
+					resource.TestCheckResourceAttr("google_parameter_manager_parameter_version.parameter-version-update", "checksum_source", "SERVER_GENERATED"),
 				),
 			},
 			{
@@ -50,6 +52,7 @@ func TestAccParameterManagerParameterVersion_update(t *testing.T) {
 				Config: testAccParameterManagerParameterVersion_basic(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_parameter_manager_parameter_version.parameter-version-update", "data_crc32c", "1083866889"),
+					resource.TestCheckResourceAttr("google_parameter_manager_parameter_version.parameter-version-update", "checksum_source", "SERVER_GENERATED"),
 				),
 			},
 			{
@@ -78,6 +81,7 @@ func TestAccParameterManagerParameterVersion_dataCrc32c(t *testing.T) {
 				Config: testAccParameterManagerParameterVersion_dataCrc32c(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_parameter_manager_parameter_version.parameter-version-crc32c", "data_crc32c", "1083866889"),
+					resource.TestCheckResourceAttr("google_parameter_manager_parameter_version.parameter-version-crc32c", "checksum_source", "USER_SPECIFIED"),
 				),
 			},
 			{

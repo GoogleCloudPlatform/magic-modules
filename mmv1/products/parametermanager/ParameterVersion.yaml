@@ -162,3 +162,11 @@ properties:
     description: |
       The resource name of the Cloud KMS CryptoKeyVersion used to decrypt parameter version payload. Format
       `projects/{{project}}/locations/global/keyRings/{{key_ring}}/cryptoKeys/{{crypto_key}}/cryptoKeyVersions/{{crypto_key_version}}`
+  - name: checksumSource
+    type: String
+    output: true
+    description: |
+      The source of the checksum. Possible values include `CHECKSUM_SOURCE_UNSPECIFIED`,
+      `SERVER_GENERATED`, and `USER_SPECIFIED`.
+      See the [API documentation](https://cloud.google.com/secret-manager/parameter-manager/docs/reference/rest/v1/projects.locations.parameters.versions#checksumsource)
+      for more information.

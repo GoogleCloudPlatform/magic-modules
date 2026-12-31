@@ -24,6 +24,7 @@ func TestAccParameterManagerRegionalRegionalParameterVersion_update(t *testing.T
 				Config: testAccParameterManagerRegionalRegionalParameterVersion_basic(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_parameter_manager_regional_parameter_version.regional-parameter-version-update", "data_crc32c", "4019737965"),
+					resource.TestCheckResourceAttr("google_parameter_manager_regional_parameter_version.regional-parameter-version-update", "checksum_source", "SERVER_GENERATED"),
 				),
 			},
 			{
@@ -36,6 +37,7 @@ func TestAccParameterManagerRegionalRegionalParameterVersion_update(t *testing.T
 				Config: testAccParameterManagerRegionalRegionalParameterVersion_update(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_parameter_manager_regional_parameter_version.regional-parameter-version-update", "data_crc32c", "4019737965"),
+					resource.TestCheckResourceAttr("google_parameter_manager_regional_parameter_version.regional-parameter-version-update", "checksum_source", "SERVER_GENERATED"),
 				),
 			},
 			{
@@ -50,6 +52,7 @@ func TestAccParameterManagerRegionalRegionalParameterVersion_update(t *testing.T
 				Config: testAccParameterManagerRegionalRegionalParameterVersion_basic(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_parameter_manager_regional_parameter_version.regional-parameter-version-update", "data_crc32c", "4019737965"),
+					resource.TestCheckResourceAttr("google_parameter_manager_regional_parameter_version.regional-parameter-version-update", "checksum_source", "SERVER_GENERATED"),
 				),
 			},
 			{
@@ -78,6 +81,7 @@ func TestAccParameterManagerRegionalRegionalParameterVersion_dataCrc32c(t *testi
 				Config: testAccParameterManagerRegionalRegionalParameterVersion_dataCrc32c(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_parameter_manager_regional_parameter_version.regional-parameter-version-crc32c", "data_crc32c", "4019737965"),
+					resource.TestCheckResourceAttr("google_parameter_manager_regional_parameter_version.regional-parameter-version-crc32c", "checksum_source", "USER_SPECIFIED"),
 				),
 			},
 			{
