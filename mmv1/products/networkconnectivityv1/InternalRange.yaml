@@ -113,6 +113,16 @@ properties:
     url_param_only: true
     required: true
     immutable: true
+  - name: createTime
+    type: Time
+    description: |
+      Time when the internal range was created.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Time when the internal range was updated.
+    output: true
   - name: labels
     type: KeyValueLabels
     description: |
@@ -245,6 +255,13 @@ properties:
     description: |
       Immutable ranges cannot have their fields modified, except for labels and description.
     immutable: true
+  - name: rangeStatus
+    type: String
+    description: |
+      Status of the internal range.
+      Possible values include `ACTIVE`, `OBSOLETE`, `CREATING`, `DELETING`.
+      See the [REST API documentation](https://cloud.google.com/network-connectivity/docs/reference/networkconnectivity/rest/v1/projects.locations.internalRanges#rangestatus) for details.
+    output: true
   - name: purpose
     type: Enum
     description: |
