@@ -1,0 +1,63 @@
+resource "google_privateca_ca_pool" "default" {
+  name = "{{index $.ResourceIdVars "pool_name"}}"
+  location = "us-central1"
+  tier = "ENTERPRISE"
+}
+
+resource "google_privateca_certificate_authority" "{{$.PrimaryResourceId}}" {
+  pool = google_privateca_ca_pool.default.name
+  certificate_authority_id = "{{index $.ResourceIdVars "certificate_authority_id"}}"
+  location = "us-central1"
+  deletion_protection = {{index $.Vars "deletion_protection"}}
+  skip_grace_period = {{index $.Vars "skip_grace_period"}}
+  config {
+    subject_config {
+      subject {
+        rdn_sequence {
+          attributes {
+            object_id {
+              object_id_path = [0, 9, 2342, 19200300, 100, 1, 25]
+            }
+            value = "example"
+          }
+        }
+        rdn_sequence {
+          attributes {
+            object_id {
+              object_id_path = [0, 9, 2342, 19200300, 100, 1, 25]
+            }
+            value = "com"
+          }
+        }
+      }
+      subject_alt_name {
+        custom_sans {
+          object_id {
+            object_id_path = [1, 7]
+          }
+          value = "DAp0ZXN0LXZhbHVl"
+        }
+      }
+    }
+    x509_config {
+      ca_options {
+        # is_ca *MUST* be true for certificate authorities
+        is_ca = true
+      }
+      key_usage {
+        base_key_usage {
+          # cert_sign and crl_sign *MUST* be true for certificate authorities
+          cert_sign = true
+          crl_sign = true
+        }
+        extended_key_usage {
+        }
+      }
+    }
+  }
+  # valid for 10 years
+  lifetime = "${10 * 365 * 24 * 3600}s"
+  key_spec {
+    algorithm = "RSA_PKCS1_4096_SHA256"
+  }
+}

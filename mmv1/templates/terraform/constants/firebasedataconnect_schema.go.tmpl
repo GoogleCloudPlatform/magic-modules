@@ -1,0 +1,36 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+// The API allows linking a Cloud SQL instance to an unlinked schema and
+// switching between Cloud SQL instances in place, but rejects unlinking an
+// existing Cloud SQL data source (UNLINK_DATASOURCE). Force replacement when
+// cloud_sql is removed from an existing schema.
+func firebasedataconnectSchemaCloudSqlCustomizeDiff(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	return firebasedataconnectSchemaCloudSqlCustomizeDiffFunc(d, d.Id())
+}
+
+// firebasedataconnectSchemaCloudSqlCustomizeDiffFunc takes an interface so unit
+// tests can pass a mock. id is empty on create.
+func firebasedataconnectSchemaCloudSqlCustomizeDiffFunc(diff tpgresource.TerraformResourceDiff, id string) error {
+	if id == "" {
+		return nil
+	}
+	oldVal, newVal := diff.GetChange("datasources.0.postgresql.0.cloud_sql")
+	oldCloudSql, _ := oldVal.([]interface{})
+	newCloudSql, _ := newVal.([]interface{})
+	if len(oldCloudSql) > 0 && len(newCloudSql) == 0 {
+		return diff.ForceNew("datasources.0.postgresql.0.cloud_sql")
+	}
+	return nil
+}
+{{- end }}

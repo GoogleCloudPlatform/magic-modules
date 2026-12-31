@@ -35,7 +35,6 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
-exclude_tgc: true
 samples:
   - name: agent_registry_endpoint_basic
     primary_resource_id: default

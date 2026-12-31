@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -66,59 +65,6 @@ func newTestConverter(convertUnchanged bool) (*Converter, *bytes.Buffer, error) 
 	c := NewConverter(cfg, &ancestrymanager.NoOpAncestryManager{}, offline, convertUnchanged, errorLogger)
 
 	return c, buf, nil
-}
-
-func TestSortByName(t *testing.T) {
-	cases := []struct {
-		name           string
-		unsorted       []caiasset.Asset
-		expectedSorted []caiasset.Asset
-	}{
-		{
-			name:           "Empty",
-			unsorted:       []caiasset.Asset{},
-			expectedSorted: []caiasset.Asset{},
-		},
-		{
-			name: "BCAtoABC",
-			unsorted: []caiasset.Asset{
-				{
-					Name: "b",
-					Type: "b-type",
-				},
-				{
-					Name: "c",
-					Type: "c-type",
-				},
-				{
-					Name: "a",
-					Type: "a-type",
-				},
-			},
-			expectedSorted: []caiasset.Asset{
-				{
-					Name: "a",
-					Type: "a-type",
-				},
-				{
-					Name: "b",
-					Type: "b-type",
-				},
-				{
-					Name: "c",
-					Type: "c-type",
-				},
-			},
-		},
-	}
-
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			assets := c.unsorted
-			sort.Sort(byName(assets))
-			assert.EqualValues(t, c.expectedSorted, assets)
-		})
-	}
 }
 
 func TestAddResourceChanges_nonGoogleResourceIgnored(t *testing.T) {

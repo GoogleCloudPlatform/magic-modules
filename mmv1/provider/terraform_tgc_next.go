@@ -85,7 +85,9 @@ func NewTerraformGoogleConversionNext(product *api.Product, versionName string, 
 }
 
 func (tgc TerraformGoogleConversionNext) Generate(outputFolder, resourceToGenerate string, generateCode, generateDocs bool) {
-	tgc.GenerateProduct(outputFolder)
+	if tgc.shouldGenerateProduct(resourceToGenerate) {
+		tgc.GenerateProduct(outputFolder)
+	}
 	for _, object := range tgc.Product.Objects {
 		object.ExcludeIfNotInVersion(tgc.Product.Version)
 
@@ -96,6 +98,46 @@ func (tgc TerraformGoogleConversionNext) Generate(outputFolder, resourceToGenera
 
 		tgc.GenerateObject(*object, outputFolder, tgc.TargetVersionName, generateCode, generateDocs)
 	}
+}
+
+func (tgc *TerraformGoogleConversionNext) shouldGenerateProduct(resourceToGenerate string) bool {
+	if tgc.Product == nil {
+		return false
+	}
+	for _, object := range tgc.Product.Objects {
+		if resourceToGenerate != "" && object.Name != resourceToGenerate {
+			continue
+		}
+		if object.IncludeInTGCNext && !object.ExcludeResource {
+			return true
+		}
+	}
+	return tgc.hasServiceFiles()
+}
+
+// hasServiceFiles reports whether the product has any service-specific files
+// under pkg/services/<product>/ beyond generated resources.
+func (tgc *TerraformGoogleConversionNext) hasServiceFiles() bool {
+	if tgc.Product == nil || tgc.Product.ApiName == "" {
+		return false
+	}
+	// Some copied service helpers (e.g. pkg/services/storage/client.go and
+	// pkg/services/resourcemanagerv3/client.go) reference Product from
+	// product.go even though those services have no include_in_tgc_next
+	// resources or third_party/tgc_next/pkg/services/ files.
+	servicePrefix := path.Join("pkg/services", tgc.Product.ApiName) + "/"
+	for target := range tgcNextCopiedCommonFiles {
+		if strings.HasPrefix(target, servicePrefix) {
+			return true
+		}
+	}
+	if tgc.templateFS != nil {
+		entries, err := fs.ReadDir(tgc.templateFS, path.Join("third_party/tgc_next/pkg/services", tgc.Product.ApiName))
+		if err == nil && len(entries) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func (tgc TerraformGoogleConversionNext) GenerateObject(object api.Resource, outputFolder, resourceToGenerate string, generateCode, generateDocs bool) {
@@ -142,9 +184,6 @@ func (tgc TerraformGoogleConversionNext) GenerateResource(object api.Resource, t
 	tgc.replaceImportPath(targetFolder, fileName)
 }
 
-func (tgc TerraformGoogleConversionNext) GenerateCaiToHclObjects(outputFolder, resourceToGenerate string, generateCode, generateDocs bool) {
-}
-
 func (tgc *TerraformGoogleConversionNext) GenerateResourceTests(object api.Resource, templateData TemplateData, outputFolder string) error {
 	if len(object.TGCTests) == 0 {
 		return fmt.Errorf("No TGC tests generated for resource %s. This commonly happens when all examples in the YAML are excluded AND no matching handwritten tests were found (ensure handwritten test file names match the expected convention, e.g., resource_<product>_<resource_name>_test.go)", object.Name)
@@ -179,6 +218,42 @@ func (tgc *TerraformGoogleConversionNext) GenerateProduct(outputFolder string) {
 	templateData := NewTemplateData(outputFolder, tgc.TargetVersionName, tgc.templateFS)
 	templateData.GenerateProductFile(targetFilePath, *tgc.Product)
 	tgc.replaceImportPath(targetFolder, "product.go")
+}
+
+// tgcNextCopiedCommonFiles lists files copied verbatim from third_party/terraform/
+// into tgc_next. Hoisted to package scope so hasServiceFiles can retain
+// product.go for services like storage and resourcemanagerv3 whose copied
+// client.go files reference Product despite having no tgc_next resources.
+var tgcNextCopiedCommonFiles = map[string]string{
+	// common
+	"pkg/envvar/envvar_utils.go":              "third_party/terraform/envvar/envvar_utils.go",
+	"pkg/transport/base_url.go":               "third_party/terraform/transport/base_url.go",
+	"pkg/transport/batcher.go":                "third_party/terraform/transport/batcher.go",
+	"pkg/transport/error_retry_predicates.go": "third_party/terraform/transport/error_retry_predicates.go",
+	"pkg/transport/header_transport.go":       "third_party/terraform/transport/header_transport.go",
+	"pkg/transport/retry_transport.go":        "third_party/terraform/transport/retry_transport.go",
+	"pkg/transport/retry_utils.go":            "third_party/terraform/transport/retry_utils.go",
+	"pkg/transport/transport.go":              "third_party/terraform/transport/transport.go",
+	"pkg/tpgresource/utils.go":                "third_party/terraform/tpgresource/utils.go",
+	"pkg/tpgresource/self_link_helpers.go":    "third_party/terraform/tpgresource/self_link_helpers.go",
+	"pkg/tpgresource/hashcode.go":             "third_party/terraform/tpgresource/hashcode.go",
+	"pkg/tpgresource/regional_utils.go":       "third_party/terraform/tpgresource/regional_utils.go",
+	"pkg/tpgresource/field_helpers.go":        "third_party/terraform/tpgresource/field_helpers.go",
+	"pkg/tpgresource/service_scope.go":        "third_party/terraform/tpgresource/service_scope.go",
+	"pkg/verify/validation.go":                "third_party/terraform/verify/validation.go",
+	"pkg/verify/path_or_contents.go":          "third_party/terraform/verify/path_or_contents.go",
+	"pkg/version/version.go":                  "third_party/terraform/version/version.go",
+
+	// services
+	"pkg/services/compute/image.go":                 "third_party/terraform/services/compute/image.go",
+	"pkg/services/compute/disk_type.go":             "third_party/terraform/services/compute/disk_type.go",
+	"pkg/services/kms/client.go":                    "third_party/terraform/services/kms/client.go",
+	"pkg/services/kms/kms_utils.go":                 "third_party/terraform/services/kms/kms_utils.go",
+	"pkg/services/privateca/privateca_utils.go":     "third_party/terraform/services/privateca/privateca_utils.go",
+	"pkg/services/eventarc/eventarc_utils.go":       "third_party/terraform/services/eventarc/eventarc_utils.go",
+	"pkg/services/resourcemanager/client/client.go": "third_party/terraform/services/resourcemanager/client/client.go",
+	"pkg/services/resourcemanagerv3/client.go":      "third_party/terraform/services/resourcemanagerv3/client.go",
+	"pkg/services/storage/client.go":                "third_party/terraform/services/storage/client.go",
 }
 
 func (tgc TerraformGoogleConversionNext) CompileCommonFiles(outputFolder string, products []*api.Product, overridePath string) {
@@ -267,43 +342,11 @@ func (tgc TerraformGoogleConversionNext) CopyCommonFiles(outputFolder string, ge
 		log.Println(fmt.Errorf("error creating output directory %v: %v", outputFolder, err))
 	}
 
-	resourceConverters := map[string]string{
-		// common
-		"pkg/envvar/envvar_utils.go":              "third_party/terraform/envvar/envvar_utils.go",
-		"pkg/transport/base_url.go":               "third_party/terraform/transport/base_url.go",
-		"pkg/transport/batcher.go":                "third_party/terraform/transport/batcher.go",
-		"pkg/transport/error_retry_predicates.go": "third_party/terraform/transport/error_retry_predicates.go",
-		"pkg/transport/header_transport.go":       "third_party/terraform/transport/header_transport.go",
-		"pkg/transport/retry_transport.go":        "third_party/terraform/transport/retry_transport.go",
-		"pkg/transport/retry_utils.go":            "third_party/terraform/transport/retry_utils.go",
-		"pkg/transport/transport.go":              "third_party/terraform/transport/transport.go",
-		"pkg/tpgresource/utils.go":                "third_party/terraform/tpgresource/utils.go",
-		"pkg/tpgresource/self_link_helpers.go":    "third_party/terraform/tpgresource/self_link_helpers.go",
-		"pkg/tpgresource/hashcode.go":             "third_party/terraform/tpgresource/hashcode.go",
-		"pkg/tpgresource/regional_utils.go":       "third_party/terraform/tpgresource/regional_utils.go",
-		"pkg/tpgresource/field_helpers.go":        "third_party/terraform/tpgresource/field_helpers.go",
-		"pkg/tpgresource/service_scope.go":        "third_party/terraform/tpgresource/service_scope.go",
-		"pkg/verify/validation.go":                "third_party/terraform/verify/validation.go",
-		"pkg/verify/path_or_contents.go":          "third_party/terraform/verify/path_or_contents.go",
-		"pkg/version/version.go":                  "third_party/terraform/version/version.go",
-
-		// services
-		"pkg/services/compute/image.go":                 "third_party/terraform/services/compute/image.go",
-		"pkg/services/compute/disk_type.go":             "third_party/terraform/services/compute/disk_type.go",
-		"pkg/services/kms/client.go":                    "third_party/terraform/services/kms/client.go",
-		"pkg/services/kms/kms_utils.go":                 "third_party/terraform/services/kms/kms_utils.go",
-		"pkg/services/privateca/privateca_utils.go":     "third_party/terraform/services/privateca/privateca_utils.go",
-		"pkg/services/eventarc/eventarc_utils.go":       "third_party/terraform/services/eventarc/eventarc_utils.go",
-		"pkg/services/resourcemanager/client/client.go": "third_party/terraform/services/resourcemanager/client/client.go",
-		"pkg/services/resourcemanagerv3/client.go":      "third_party/terraform/services/resourcemanagerv3/client.go",
-		"pkg/services/storage/client.go":                "third_party/terraform/services/storage/client.go",
-	}
-
 	filteredFiles := make(map[string]string)
 
 	if tgc.Product != nil {
 		// Service-specific copying
-		for target, source := range resourceConverters {
+		for target, source := range tgcNextCopiedCommonFiles {
 			if strings.Contains(target, "/services/"+tgc.Product.ApiName+"/") {
 				filteredFiles[target] = source
 			}
@@ -323,27 +366,13 @@ func (tgc TerraformGoogleConversionNext) CopyCommonFiles(outputFolder string, ge
 			log.Println(fmt.Errorf("error copying directory %v: %v", outputFolder, err))
 		}
 
-		for target, source := range resourceConverters {
+		for target, source := range tgcNextCopiedCommonFiles {
 			if !strings.Contains(target, "/services/") {
 				filteredFiles[target] = source
 			}
 		}
 		tgc.CopyFileList(outputFolder, filteredFiles)
 	}
-}
-
-func (tgc TerraformGoogleConversionNext) CopyTfToCaiCommonFiles(outputFolder string) {
-	resourceConverters := map[string]string{
-		"pkg/tfplan2cai/converters/services/compute/image.go":                             "third_party/terraform/services/compute/image.go",
-		"pkg/tfplan2cai/converters/services/compute/disk_type.go":                         "third_party/terraform/services/compute/disk_type.go",
-		"pkg/tfplan2cai/converters/services/bigtable/bigtable_app_profile_handwritten.go": "third_party/terraform/services/bigtable/bigtable_app_profile_handwritten.go",
-	}
-	tgc.CopyFileList(outputFolder, resourceConverters)
-}
-
-func (tgc TerraformGoogleConversionNext) CopyCaiToHclCommonFiles(outputFolder string) {
-	resourceConverters := map[string]string{}
-	tgc.CopyFileList(outputFolder, resourceConverters)
 }
 
 func (tgc TerraformGoogleConversionNext) CopyFileList(outputFolder string, files map[string]string) {

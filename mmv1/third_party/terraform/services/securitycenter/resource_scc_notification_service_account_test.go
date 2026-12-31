@@ -78,7 +78,7 @@ func TestSecurityCenterNotificationServiceAccount_importIdParsing(t *testing.T) 
 func TestAccSecurityCenterNotificationServiceAccount_basic(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },

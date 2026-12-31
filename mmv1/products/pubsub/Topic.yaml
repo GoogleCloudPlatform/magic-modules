@@ -328,25 +328,17 @@ properties:
                 required: false
                 default_value: \n
           - name: avroFormat
-            type: NestedObject
+            type: EmptyObject
             description: |
               Configuration for reading Cloud Storage data in Avro binary format. The
               bytes of each object will be set to the `data` field of a Pub/Sub message.
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []
-            # Meant to be an empty object with no properties.
           - name: pubsubAvroFormat
-            type: NestedObject
+            type: EmptyObject
             description: |
               Configuration for reading Cloud Storage data written via Cloud Storage
               subscriptions(See https://cloud.google.com/pubsub/docs/cloudstorage). The
               data and attributes fields of the originally exported Pub/Sub message
               will be restored when publishing.
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []
-            # Meant to be an empty object with no properties.
           - name: minimumObjectCreateTime
             type: String
             description: |

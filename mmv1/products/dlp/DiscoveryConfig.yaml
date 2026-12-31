@@ -594,19 +594,11 @@ properties:
               description: |
                 Whether creating a Dataplex Universal Catalog aspect for a profiled resource should lower the risk of the profile for that resource. This also lowers the data risk of resources at the lower levels of the resource hierarchy. For example, reducing the data risk of a table data profile also reduces the data risk of the constituent column data profiles.
         - name: publishToChronicle
-          type: NestedObject
+          type: EmptyObject
           description: Publishes generated data profiles to Google Security Operations. For more information, see [Use Sensitive Data Protection data in context-aware analytics](https://cloud.google.com/chronicle/docs/detection/usecase-dlp-high-risk-user-download).
-          send_empty_value: true
-          allow_empty_object: true
-          properties: []
-          # Meant to be an empty object with no properties.
         - name: publishToScc
-          type: NestedObject
+          type: EmptyObject
           description: Publishes findings to Security Command Center for each data profile.
-          send_empty_value: true
-          allow_empty_object: true
-          properties: []
-          # Meant to be an empty object with no properties.
   - name: targets
     type: Array
     description: Target to match against for determining what to scan and how frequently
@@ -645,12 +637,8 @@ properties:
                                 type: String
                                 description: if unset, this property matches all tables
                 - name: otherTables
-                  type: NestedObject
+                  type: EmptyObject
                   description: Catch-all. This should always be the last filter in the list because anything above it will apply first.
-                  # The fields below are necessary to include the "otherTables" filter in the payload
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
                   # Meant to be an empty object with no properties - see here : https://cloud.google.com/sensitive-data-protection/docs/reference/rest/v2/organizations.locations.discoveryConfigs#allotherbigquerytables
                 - name: tableReference
                   type: NestedObject
@@ -774,12 +762,8 @@ properties:
                         - UPDATE_FREQUENCY_DAILY
                         - UPDATE_FREQUENCY_MONTHLY
             - name: disabled
-              type: NestedObject
+              type: EmptyObject
               description: Tables that match this filter will not have profiles created.
-              # The fields below are necessary to include the "disabled" filter in the payload
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
               # Meant to be an empty object with no properties - see here : https://cloud.google.com/sensitive-data-protection/docs/reference/rest/v2/organizations.locations.discoveryConfigs#disabled
         - name: cloudSqlTarget
           type: NestedObject
@@ -817,12 +801,8 @@ properties:
                                 type: String
                                 description: Regex to test the database resource's name against. An example of a database resource name is a table's name. Other database resource names like view names could be included in the future. If empty, all database resources match.'
                 - name: others
-                  type: NestedObject
+                  type: EmptyObject
                   description: Catch-all. This should always be the last target in the list because anything above it will apply first. Should only appear once in a configuration. If none is specified, a default one will be added automatically.
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
-                  # Meant to be an empty object with no properties. The fields below are necessary to include the "others" filter in the payload
                 - name: databaseResourceReference
                   type: NestedObject
                   description: The database resource to scan. Targets including this can only include one target (the target with this database resource reference).
@@ -916,18 +896,11 @@ properties:
                         - UPDATE_FREQUENCY_DAILY
                         - UPDATE_FREQUENCY_MONTHLY
             - name: disabled
-              type: NestedObject
+              type: EmptyObject
               description: Disable profiling for database resources that match this filter.
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
         - name: secretsTarget
-          type: NestedObject
+          type: EmptyObject
           description: Discovery target that looks for credentials and secrets stored in cloud resource metadata and reports them as vulnerabilities to Security Command Center. Only one target of this type is allowed.
-          # The fields below are necessary to include the "secretsDiscoveryTarget" target in the payload
-          send_empty_value: true
-          allow_empty_object: true
-          properties: []
           # Meant to be an empty object with no properties - see here : https://cloud.google.com/sensitive-data-protection/docs/reference/rest/v2/organizations.locations.discoveryConfigs#DiscoveryConfig.SecretsDiscoveryTarget
         - name: cloudStorageTarget
           type: NestedObject
@@ -999,12 +972,8 @@ properties:
                       type: String
                       description: If within a project-level config, then this must match the config's project id.
                 - name: others
-                  type: NestedObject
+                  type: EmptyObject
                   description: Match discovery resources not covered by any other filter.
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
-                  # Meant to be an empty object with no properties. The fields below are necessary to include the "others" filter in the payload
             - name: conditions
               type: NestedObject
               description: In addition to matching the filter, these conditions must be true before a profile is generated.
@@ -1071,11 +1040,8 @@ properties:
                         - UPDATE_FREQUENCY_DAILY
                         - UPDATE_FREQUENCY_MONTHLY
             - name: disabled
-              type: NestedObject
+              type: EmptyObject
               description: Disable profiling for buckets that match this filter.
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
         - name: otherCloudTarget
           type: NestedObject
           description: Other clouds target for discovery. The first target to match a resource will be the one applied.
@@ -1138,12 +1104,8 @@ properties:
                           type: String
                           description: The bucket name.
                 - name: others
-                  type: NestedObject
+                  type: EmptyObject
                   description: Match discovery resources not covered by any other filter.
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
-                  # Meant to be an empty object with no properties. The fields below are necessary to include the "others" filter in the payload
             - name: conditions
               type: NestedObject
               description: In addition to matching the filter, these conditions must be true before a profile is generated.
@@ -1203,11 +1165,8 @@ properties:
                         - UPDATE_FREQUENCY_DAILY
                         - UPDATE_FREQUENCY_MONTHLY
             - name: disabled
-              type: NestedObject
+              type: EmptyObject
               description: Disable profiling for resources that match this filter.
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
         - name: vertexDatasetTarget
           type: NestedObject
           description: |
@@ -1249,11 +1208,8 @@ properties:
                         * `projects/{project}/locations/{location}/datasets/{dataset}`
                       required: true
                 - name: others
-                  type: NestedObject
+                  type: EmptyObject
                   description: Catch-all. This should always be the last target in the list because anything above it will apply first. Should only appear once in a configuration. If none is specified, a default one will be added automatically.
-                  send_empty_value: true
-                  allow_empty_object: true
-                  properties: []
             - name: conditions
               type: NestedObject
               description: In addition to matching the filter, these conditions must be true before a profile is generated.
@@ -1262,7 +1218,7 @@ properties:
                   type: String
                   description: The managed dataset must have been created after this date. Used to avoid backfilling. A timestamp in RFC3339 UTC "Zulu" format with nanosecond resolution and up to nine fractional digits.
                 - name: minAge
-                  type: String
+                  type: Duration
                   description: Duration format. Minimum age a managed dataset must have. If set, the value must be 1 hour or greater.
             - name: generationCadence
               type: NestedObject
@@ -1287,11 +1243,8 @@ properties:
                         - UPDATE_FREQUENCY_DAILY
                         - UPDATE_FREQUENCY_MONTHLY
             - name: disabled
-              type: NestedObject
+              type: EmptyObject
               description: Disable profiling for datasets that match this filter.
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
   - name: errors
     type: Array
     description: Output only. A stream of errors encountered when the config was activated. Repeated errors may result in the config automatically being paused. Output only field. Will return the last 100 errors. Whenever the config is modified this list will be cleared.
@@ -1357,30 +1310,18 @@ properties:
         description: Image processing falls back using this configuration.
         properties:
           - name: multiRegionProcessing
-            type: NestedObject
+            type: EmptyObject
             description: Processing occurs in a multi-region that contains the current region if available.
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []
           - name: globalProcessing
-            type: NestedObject
+            type: EmptyObject
             description: Processing occurs in the global region.
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []
       - name: documentFallbackLocation
         type: NestedObject
         description: Document processing falls back using this configuration.
         properties:
           - name: multiRegionProcessing
-            type: NestedObject
+            type: EmptyObject
             description: Processing occurs in a multi-region that contains the current region if available.
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []
           - name: globalProcessing
-            type: NestedObject
+            type: EmptyObject
             description: Processing occurs in the global region.
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []

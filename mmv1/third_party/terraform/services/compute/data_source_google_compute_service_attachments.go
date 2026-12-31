@@ -10,6 +10,11 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
+// ComputeServiceAttachmentApiVersion is currently only used by the
+// google_compute_service_attachments data source and should be moved up to
+// google_compute_service_attachment when that resource migrates to IBV.
+const ComputeServiceAttachmentApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeServiceAttachments() *schema.Resource {
 	return &schema.Resource{
 		Read: datasourceGoogleComputeServiceAttachmentsRead,
@@ -62,7 +67,7 @@ func datasourceGoogleComputeServiceAttachmentsRead(d *schema.ResourceData, meta 
 	id := fmt.Sprintf("projects/%s/regions/%s/serviceAttachments", project, region)
 	d.SetId(id)
 
-	baseURL, err := tpgresource.ReplaceVars(d, config, "{{ComputeBasePath}}projects/{{project}}/regions/{{region}}/serviceAttachments")
+	baseURL, err := tpgresource.ReplaceVars(d, config, transport_tpg.VersionedUrl(Product, config)+"projects/{{project}}/regions/{{region}}/serviceAttachments")
 	if err != nil {
 		return err
 	}
@@ -85,11 +90,12 @@ func datasourceGoogleComputeServiceAttachmentsRead(d *schema.ResourceData, meta 
 		}
 
 		resp, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			Project:   billingProject,
-			RawURL:    url,
-			UserAgent: userAgent,
+			Config:     config,
+			Method:     "GET",
+			Project:    billingProject,
+			RawURL:     url,
+			UserAgent:  userAgent,
+			ApiVersion: ComputeServiceAttachmentApiVersion,
 		})
 		if err != nil {
 			return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Service Attachments Not Found in project %s, region %s", project, region))

@@ -13,7 +13,7 @@ import (
 func TestAccSecurityCenterV2OrganizationSource_basic(t *testing.T) {
 	t.Parallel()
 
-	orgId := envvar.GetTestOrgFromEnv(t)
+	orgId := envvar.GetTestOrgTargetFromEnv(t)
 	suffix := acctest.RandString(t, 10)
 
 	acctest.VcrTest(t, resource.TestCase{

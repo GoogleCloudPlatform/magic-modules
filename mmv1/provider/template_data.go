@@ -104,6 +104,14 @@ func (td *TemplateData) GenerateProductFile(filePath string, product api.Product
 	td.GenerateFile(filePath, templatePath, product, true, templates...)
 }
 
+func (td *TemplateData) GenerateProductTestMainFile(filePath string, product api.Product) {
+	templatePath := "templates/terraform/product_test_main.go.tmpl"
+	templates := []string{
+		templatePath,
+	}
+	td.GenerateFile(filePath, templatePath, product, true, templates...)
+}
+
 func (td *TemplateData) GenerateOperationFile(filePath string, resource api.Resource) {
 	templatePath := "templates/terraform/operation.go.tmpl"
 	templates := []string{
@@ -278,7 +286,6 @@ func (td *TemplateData) GenerateTGCResourceFile(templatePath, filePath string, r
 		"templates/terraform/expand_resource_ref.tmpl",
 		"templates/terraform/schema_property.go.tmpl",
 		"templates/terraform/schema_subresource.go.tmpl",
-		"templates/terraform/flatten_property_method.go.tmpl",
 		"templates/tgc_next/tfplan2cai/expand_property_method_tgc.go.tmpl",
 		"templates/tgc_next/cai2hcl/flatten_property_method_tgc.go.tmpl",
 		"templates/tgc_next/cai2hcl/full_to_relative_path.go.tmpl",

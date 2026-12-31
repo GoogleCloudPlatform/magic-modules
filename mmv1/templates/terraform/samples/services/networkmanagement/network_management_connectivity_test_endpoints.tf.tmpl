@@ -30,6 +30,18 @@ resource "google_network_management_connectivity_test" "{{$.PrimaryResourceId}}"
     cloud_sql_instance = "projects/test-project/instances/name"
     redis_instance = "projects/test-project/locations/us-central1/instances/name"
     redis_cluster = "projects/test-project/locations/us-central1/clusters/name"
+    app_engine_version {
+      uri = "{{index $.Vars "dest_app_engine_version_uri"}}"
+    }
+    cloud_function {
+      uri = "{{index $.Vars "dest_cloud_function_uri"}}"
+    }
+    cloud_run_revision {
+      uri = "{{index $.Vars "dest_cloud_run_revision_uri"}}"
+    }
+    cloud_run_job = "{{index $.Vars "dest_cloud_run_job"}}"
+    datastream_private_connection = "{{index $.Vars "dest_datastream_private_connection"}}"
+    dms_private_connection = "{{index $.Vars "dest_dms_private_connection"}}"
   }
   bypass_firewall_checks = true
   round_trip = true

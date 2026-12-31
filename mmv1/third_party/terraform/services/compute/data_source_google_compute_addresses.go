@@ -13,6 +13,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
+// ComputeAddressApiVersion is currently only used by the
+// google_compute_addresses data source and should be moved up to
+// google_compute_address when that resource migrates to IBV.
+const ComputeAddressApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeAddresses() *schema.Resource {
 	return &schema.Resource{
 		ReadContext: dataSourceGoogleComputeAddressesRead,
@@ -131,7 +136,7 @@ func dataSourceGoogleComputeAddressesRead(context context.Context, d *schema.Res
 	filter, hasFilter := d.GetOk("filter")
 
 	if region, hasRegion := d.GetOk("region"); hasRegion {
-		baseURL := fmt.Sprintf("%sprojects/%s/regions/%s/addresses", transport_tpg.BaseUrl(Product, config), project, region.(string))
+		baseURL := fmt.Sprintf("%sprojects/%s/regions/%s/addresses", transport_tpg.VersionedUrl(Product, config), project, region.(string))
 		pageToken := ""
 		for {
 			params := map[string]string{}
@@ -146,11 +151,12 @@ func dataSourceGoogleComputeAddressesRead(context context.Context, d *schema.Res
 				return diag.FromErr(err)
 			}
 			resp, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-				Config:    config,
-				Method:    "GET",
-				Project:   project,
-				RawURL:    url,
-				UserAgent: userAgent,
+				Config:     config,
+				Method:     "GET",
+				Project:    project,
+				RawURL:     url,
+				UserAgent:  userAgent,
+				ApiVersion: ComputeAddressApiVersion,
 			})
 			if err != nil {
 				return diag.FromErr(err)
@@ -170,7 +176,7 @@ func dataSourceGoogleComputeAddressesRead(context context.Context, d *schema.Res
 			}
 		}
 	} else {
-		baseURL := fmt.Sprintf("%sprojects/%s/aggregated/addresses", transport_tpg.BaseUrl(Product, config), project)
+		baseURL := fmt.Sprintf("%sprojects/%s/aggregated/addresses", transport_tpg.VersionedUrl(Product, config), project)
 		pageToken := ""
 		for {
 			params := map[string]string{}
@@ -185,11 +191,12 @@ func dataSourceGoogleComputeAddressesRead(context context.Context, d *schema.Res
 				return diag.FromErr(err)
 			}
 			resp, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-				Config:    config,
-				Method:    "GET",
-				Project:   project,
-				RawURL:    url,
-				UserAgent: userAgent,
+				Config:     config,
+				Method:     "GET",
+				Project:    project,
+				RawURL:     url,
+				UserAgent:  userAgent,
+				ApiVersion: ComputeAddressApiVersion,
 			})
 			if err != nil {
 				return diag.FromErr(err)

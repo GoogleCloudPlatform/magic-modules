@@ -1,0 +1,10 @@
+// For secondary schemas (schema_id != "main"), the API falls back to the main
+// schema's source when "source" is omitted from updateMask. Always include
+// "source" in updateMask when updating a secondary schema.
+if d.Get("schema_id").(string) != "main" && len(updateMask) > 0 && !d.HasChange("source") {
+	updateMask = append(updateMask, "source")
+	url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(updateMask, ",")})
+	if err != nil {
+		return err
+	}
+}

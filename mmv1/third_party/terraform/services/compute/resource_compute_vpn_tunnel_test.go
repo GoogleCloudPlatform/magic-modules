@@ -135,11 +135,11 @@ func TestAccComputeVpnTunnel_defaultTrafficSelectors(t *testing.T) {
 func TestAccComputeVpnTunnel_resourceManagerTags(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	pid := envvar.GetTestProjectFromEnv()
 	suffix := acctest.RandString(t, 10)
-	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-tunnel-tagkey", "organizations/"+org, make(map[string]interface{}))
+	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-tunnel-tagkey", "projects/"+pid, make(map[string]interface{}))
 	sharedTagkey, _ := tagKeyResult["shared_tag_key"]
-	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-tunnel-tagvalue", sharedTagkey, org)
+	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-tunnel-tagvalue", sharedTagkey, pid)
 
 	context := map[string]interface{}{
 		"suffix":       suffix,

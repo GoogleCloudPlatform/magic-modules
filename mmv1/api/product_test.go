@@ -760,3 +760,160 @@ func TestMergeMinVersion(t *testing.T) {
 		}
 	})
 }
+
+func TestMergeEmptyObject(t *testing.T) {
+	t.Parallel()
+
+	newProduct := func() *Product {
+		return &Product{
+			Name: "TestProduct",
+			Versions: []*product.Version{
+				{Name: "ga", BaseUrl: "ga_url"},
+				{Name: "nightly", BaseUrl: "nightly_url"},
+				{Name: "private", BaseUrl: "private_url"},
+			},
+		}
+	}
+
+	child := func() []*Type { return []*Type{{Name: "mode", Type: "String"}} }
+	cases := []struct {
+		name           string
+		baseOutput     bool
+		override       Type
+		wantType       string
+		wantOutput     bool
+		wantAllowEmpty bool
+		wantSendEmpty  bool
+		wantNilProps   bool
+		wantPropLen    int
+	}{
+		{
+			name:     "omitted type with properties promotes",
+			override: Type{Name: "cfg", Properties: child()},
+			wantType: "NestedObject", wantAllowEmpty: true, wantSendEmpty: true, wantPropLen: 1,
+		},
+		{
+			name:     "NestedObject without flags promotes",
+			override: Type{Name: "cfg", Type: "NestedObject", Properties: child()},
+			wantType: "NestedObject", wantAllowEmpty: true, wantSendEmpty: true, wantPropLen: 1,
+		},
+		{
+			name:       "output-only base omits send_empty_value",
+			baseOutput: true,
+			override:   Type{Name: "cfg", Properties: child()},
+			wantType:   "NestedObject", wantOutput: true, wantAllowEmpty: true, wantPropLen: 1,
+		},
+		{
+			name:     "output-only override omits send_empty_value",
+			override: Type{Name: "cfg", Output: true, Properties: child()},
+			wantType: "NestedObject", wantOutput: true, wantAllowEmpty: true, wantPropLen: 1,
+		},
+		{
+			name:     "stale NestedObject with empty slice stays EmptyObject",
+			override: Type{Name: "cfg", Type: "NestedObject", Properties: []*Type{}, Description: "updated"},
+			wantType: "EmptyObject", wantNilProps: true,
+		},
+		{
+			name:     "stale NestedObject with nil properties stays EmptyObject",
+			override: Type{Name: "cfg", Type: "NestedObject", Description: "updated"},
+			wantType: "EmptyObject", wantNilProps: true,
+		},
+		{
+			name:     "omitted type with empty slice stays EmptyObject",
+			override: Type{Name: "cfg", Properties: []*Type{}, Description: "updated"},
+			wantType: "EmptyObject", wantNilProps: true,
+		},
+		{
+			name:     "explicit EmptyObject with properties is not promoted",
+			override: Type{Name: "cfg", Type: "EmptyObject", Properties: child()},
+			wantType: "EmptyObject", wantPropLen: 1,
+		},
+		{
+			name:     "explicit EmptyObject with empty slice keeps non-nil properties",
+			override: Type{Name: "cfg", Type: "EmptyObject", Properties: []*Type{}},
+			wantType: "EmptyObject",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			base := &Type{Name: "cfg", Type: "EmptyObject", Output: tc.baseOutput, Description: "base"}
+			Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(tc.override), "private")
+
+			if base.Type != tc.wantType || base.Output != tc.wantOutput ||
+				base.AllowEmptyObject != tc.wantAllowEmpty || base.SendEmptyValue != tc.wantSendEmpty ||
+				(base.Properties == nil) != tc.wantNilProps || len(base.Properties) != tc.wantPropLen {
+				t.Fatalf("got (Type=%q, Output=%t, AllowEmpty=%t, SendEmpty=%t, nilProps=%t, len=%d), want (%q, %t, %t, %t, %t, %d)",
+					base.Type, base.Output, base.AllowEmptyObject, base.SendEmptyValue, base.Properties == nil, len(base.Properties),
+					tc.wantType, tc.wantOutput, tc.wantAllowEmpty, tc.wantSendEmpty, tc.wantNilProps, tc.wantPropLen)
+			}
+			if tc.override.Description != "" && base.Description != tc.override.Description {
+				t.Errorf("Description = %q, want %q", base.Description, tc.override.Description)
+			}
+		})
+	}
+
+	t.Run("promoted child with higher min_version stays valid at lower version", func(t *testing.T) {
+		t.Parallel()
+		prod := newProduct()
+		base := &Resource{Name: "Example", Properties: []*Type{{Name: "cfg", Type: "EmptyObject"}}}
+		override := Resource{Properties: []*Type{{
+			Name:       "cfg",
+			Properties: []*Type{{Name: "extra", Type: "String", MinVersion: "private"}},
+		}}}
+
+		Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "nightly")
+		base.SetDefault(prod)
+		base.ExcludeIfNotInVersion(prod.VersionObjOrClosest("nightly"))
+
+		cfg := base.Properties[0]
+		if cfg.Type != "NestedObject" || !cfg.AllowEmptyObject || !cfg.SendEmptyValue {
+			t.Fatalf("cfg = (Type=%q, AllowEmptyObject=%t, SendEmptyValue=%t), want (NestedObject, true, true)",
+				cfg.Type, cfg.AllowEmptyObject, cfg.SendEmptyValue)
+		}
+		if got := cfg.UserProperties(); len(got) != 0 {
+			t.Errorf("cfg.UserProperties() = %v, want empty at nightly", got)
+		}
+		if errs := cfg.Validate(base.Name); len(errs) != 0 {
+			t.Errorf("cfg.Validate() = %v, want no errors", errs)
+		}
+	})
+
+	t.Run("promoted under output-only ancestor clears auto send_empty_value only", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			name         string
+			explicitSend bool
+		}{
+			{name: "auto-preserved cleared", explicitSend: false},
+			{name: "explicit override kept", explicitSend: true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				prod := newProduct()
+				base := &Resource{Name: "Example", Properties: []*Type{{
+					Name: "parent", Type: "NestedObject", Output: true,
+					Properties: []*Type{{Name: "cfg", Type: "EmptyObject"}},
+				}}}
+				override := Resource{Properties: []*Type{{
+					Name: "parent",
+					Properties: []*Type{{
+						Name: "cfg", SendEmptyValue: tc.explicitSend,
+						Properties: []*Type{{Name: "state", Type: "String", Output: true}},
+					}},
+				}}}
+
+				Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "private")
+				base.SetDefault(prod)
+				base.SetDefault(prod)
+
+				cfg := base.Properties[0].Properties[0]
+				if cfg.Type != "NestedObject" || !cfg.AllowEmptyObject || cfg.SendEmptyValue != tc.explicitSend {
+					t.Fatalf("cfg = (Type=%q, AllowEmptyObject=%t, SendEmptyValue=%t), want (NestedObject, true, %t)",
+						cfg.Type, cfg.AllowEmptyObject, cfg.SendEmptyValue, tc.explicitSend)
+				}
+			})
+		}
+	})
+}

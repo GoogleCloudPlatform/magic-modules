@@ -1,4 +1,10 @@
-data "google_project" "project" {}
+resource "google_project" "project" {
+  project_id      = "{{index $.ResourceIdVars "project_id"}}"
+  name            = "{{index $.ResourceIdVars "project_id"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
 
 resource "google_cloud_security_compliance_framework" "{{$.PrimaryResourceId}}" {
   parent       = "organizations/{{index $.TestEnvVars "org_id"}}"
@@ -34,7 +40,7 @@ resource "google_cloud_security_compliance_framework_deployment" "{{$.PrimaryRes
   
   target_resource_config {
     # Using project_id ensures the API's response matches Terraform's state
-    existing_target_resource = "projects/${data.google_project.project.project_id}"
+    existing_target_resource = "projects/${google_project.project.project_id}"
   }
   
   cloud_control_metadata {

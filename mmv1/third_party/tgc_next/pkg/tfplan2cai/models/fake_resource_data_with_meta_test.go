@@ -20,42 +20,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestFakeResourceDataWithMeta_kind(t *testing.T) {
-	p := provider.Provider()
-
-	values := map[string]interface{}{
-		"name":       "test-project",
-		"org_id":     "529579013760",
-		"project_id": "tf-test-872899419570852129",
-	}
-	d := NewFakeResourceDataWithMeta(
-		"google_project",
-		p.ResourcesMap["google_project"].Schema,
-		values,
-		false,
-		"google_project.test-project",
-	)
-	assert.Equal(t, "google_project", d.Kind())
-}
-
-func TestFakeResourceDataWithMeta_id(t *testing.T) {
-	p := provider.Provider()
-
-	values := map[string]interface{}{
-		"name":       "test-project",
-		"org_id":     "529579013760",
-		"project_id": "tf-test-872899419570852129",
-	}
-	d := NewFakeResourceDataWithMeta(
-		"google_project",
-		p.ResourcesMap["google_project"].Schema,
-		values,
-		false,
-		"google_project.test-project",
-	)
-	assert.Equal(t, d.Id(), "")
-}
-
 func TestFakeResourceDataWithMeta_get(t *testing.T) {
 	p := provider.Provider()
 
@@ -326,40 +290,4 @@ func TestFakeResourceDataWithMeta_getOknsetTypeObject(t *testing.T) {
 		"source":                          "",
 	}, res)
 	assert.False(t, ok)
-}
-
-func TestFakeResourceDataWithMeta_isDelelted(t *testing.T) {
-	p := provider.Provider()
-
-	values := map[string]interface{}{
-		"name":       "test-project",
-		"org_id":     "529579013760",
-		"project_id": "tf-test-872899419570852129",
-	}
-	d := NewFakeResourceDataWithMeta(
-		"google_project",
-		p.ResourcesMap["google_project"].Schema,
-		values,
-		true,
-		"google_project.test-project",
-	)
-	assert.Equal(t, true, d.IsDeleted())
-}
-
-func TestFakeResourceDataWithMeta_address(t *testing.T) {
-	p := provider.Provider()
-
-	values := map[string]interface{}{
-		"name":       "test-project",
-		"org_id":     "529579013760",
-		"project_id": "tf-test-872899419570852129",
-	}
-	d := NewFakeResourceDataWithMeta(
-		"google_project",
-		p.ResourcesMap["google_project"].Schema,
-		values,
-		false,
-		"google_project.test-project",
-	)
-	assert.Equal(t, "google_project.test-project", d.Address())
 }

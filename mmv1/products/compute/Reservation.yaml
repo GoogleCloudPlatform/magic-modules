@@ -590,11 +590,6 @@ properties:
     description: |
       Type of the resource. Always compute#reservations for reservations.
     output: true
-  - name: 'id'
-    type: String
-    description: |
-      The unique identifier for the resource. This identifier is defined by the server.
-    output: true
   - name: 'linkedCommitments'
     type: Array
     description: |

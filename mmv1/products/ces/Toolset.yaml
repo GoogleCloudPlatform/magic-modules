@@ -435,14 +435,11 @@ properties:
                 item_type:
                   type: String
           - name: serviceAgentIdTokenAuthConfig
-            type: NestedObject
+            type: EmptyObject
             description: |-
               Configurations for authentication with [ID
               token](https://cloud.google.com/docs/authentication/token-types#id) generated
               from service agent.
-            allow_empty_object: true
-            send_empty_value: true
-            properties: []
           - name: bearerTokenConfig
             type: NestedObject
             description: Configurations for authentication with a bearer token.
@@ -623,14 +620,11 @@ properties:
                 item_type:
                   type: String
           - name: serviceAgentIdTokenAuthConfig
-            type: NestedObject
+            type: EmptyObject
             description: |-
               Configurations for authentication with [ID
               token](https://cloud.google.com/docs/authentication/token-types#id) generated
               from service agent.
-            allow_empty_object: true
-            send_empty_value: true
-            properties: []
           - name: bearerTokenConfig
             type: NestedObject
             description: Configurations for authentication with a bearer token.

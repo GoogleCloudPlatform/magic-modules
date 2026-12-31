@@ -15,7 +15,7 @@ This document outlines the structured lifecycle for investigating, reproducing, 
 * **Historical context:** Trace Git history (`git log`, PRs, blame) in the repository and downstream providers to identify how the defect was introduced or how similar resources behave.
 
 ### 2. Empirical Issue Reproduction & Remediation Plan
-* **Empirical Reproduction (RED Check):** Formulate a minimal reproduction (acceptance test, CLI plan with dev overrides, or targeted schema test) and run it against the *unfixed baseline*.
+* **Empirical Reproduction (RED Check):** Formulate a minimal reproduction (acceptance test, CLI plan with dev overrides, or unit test for custom Go logic) and run it against the *unfixed baseline*. Keep only tests that fit `unit-test-scope.md`; remove ad-hoc reproduction tests in Step 4.
   * ❌ **If reproduction FAILS to recreate the bug** (or unexpectedly passes): STOP. The static analysis is incomplete. Re-investigate, update findings, and present a revised plan at the HITL Checkpoint.
   * ✅ **If reproduction SUCCEEDS in recreating the bug**: Document the failure signature.
 * **Remediation Plan:**

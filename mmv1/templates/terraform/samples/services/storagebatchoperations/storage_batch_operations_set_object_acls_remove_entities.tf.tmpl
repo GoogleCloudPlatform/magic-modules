@@ -1,0 +1,38 @@
+data "google_project" "project" {}
+
+resource "google_storage_bucket" "bucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "us-central1"
+  uniform_bucket_level_access = false
+  force_destroy               = true
+}
+
+resource "google_storage_bucket_iam_member" "object_admin" {
+  bucket = google_storage_bucket.bucket.name
+  role   = "roles/storage.objectAdmin"
+  member = "projectEditor:${data.google_project.project.project_id}"
+}
+
+resource "google_storage_batch_operations_job" "{{$.PrimaryResourceId}}" {
+  job_id = "{{index $.ResourceIdVars "job_id"}}"
+  bucket_list {
+    buckets {
+      bucket = google_storage_bucket.bucket.name
+      prefix_list {
+        included_object_prefixes = [
+          "bkt"
+        ]
+      }
+    }
+  }
+  set_object_acls {
+    access_controls_updates {
+      remove_entities = [
+        "allUsers"
+      ]
+    }
+  }
+  delete_protection = false
+
+  depends_on = [google_storage_bucket_iam_member.object_admin]
+}

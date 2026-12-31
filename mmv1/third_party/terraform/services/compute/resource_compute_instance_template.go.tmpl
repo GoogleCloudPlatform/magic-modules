@@ -630,6 +630,12 @@ Google Cloud KMS. Only one of kms_key_self_link, rsa_encrypted_key and raw_key m
 							Description: `Access configurations, i.e. IPs via which this instance can be accessed via the Internet. Omit to ensure that the instance is not accessible from the Internet (this means that ssh provisioners will not work unless you are running Terraform can send traffic to the instance's network (e.g. via tunnel or because it is running on another cloud instance on that network). This block can be repeated multiple times.`,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
+									"name": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										ForceNew:    true,
+										Description: `The name of this access configuration.`,
+									},
 									"nat_ip": {
 										Type:        schema.TypeString,
 										Optional:    true,
@@ -2228,7 +2234,7 @@ func resourceComputeInstanceTemplateRead(d *schema.ResourceData, meta interface{
 		if err != nil {
 			return err
 		}
-		networkInterfaces, region, _, _, err := flattenNetworkInterfaces(d, config, networkInterfacesRaw)
+		networkInterfaces, region, _, _, err := flattenNetworkInterfacesInternal(d, config, networkInterfacesRaw, true)
 		if err != nil {
 			return err
 		}
@@ -2481,7 +2487,7 @@ func convertViaJSON(in, out interface{}) error {
 }
 
 func expandNetworkInterfacesTyped(d tpgresource.TerraformResourceData, config *transport_tpg.Config) ([]*compute.NetworkInterface, error) {
-	expanded, err := expandNetworkInterfaces(d, config)
+	expanded, err := expandNetworkInterfacesInternal(d, config, true)
 	if err != nil {
 		return nil, err
 	}

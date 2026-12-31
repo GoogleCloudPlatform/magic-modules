@@ -47,7 +47,7 @@ aliases:
 {{% tabs "version" %}}
 {{< tab "GA Provider" >}}
 
-> **Note:** Presubmit VCR tests run only against `google-beta`. Verify PRs that add or promote GA resources or fields locally against the `google` provider (confirming requests hit the GA endpoint, unless all test dependencies are beta-only).
+> **Note:** Presubmit VCR tests run only against `google-beta`. Local verification against the `google` provider is required for PRs that promote resources or fields from beta to GA, and recommended for new GA resources or fields when `google` and `google-beta` use different API endpoints or different provider code for the change (confirming requests hit the GA endpoint; exempt when test dependencies are beta-only).
 
 1. Run unit tests and linters
 

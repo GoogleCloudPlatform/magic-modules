@@ -115,7 +115,7 @@ In cases where the API normalizes and returns a value in a simple, predictable w
 The `tpgresource` package in each provider supplies diff suppress functions for the following common cases:
 
 - `tpgresource.CaseDiffSuppress`: Suppress diffs from capitalization differences between the user's configuration and the API.
-- `tpgresource.DurationDiffSuppress`: Suppress diffs from duration format differences such as "60.0s" vs "60s". This is necessary for [`Duration`](https://developers.google.com/protocol-buffers/docs/reference/google.protobuf#duration) API fields.
+- `tpgresource.DurationDiffSuppress`: Suppress diffs from duration format differences such as "60.0s" vs "60s" for [`Duration`](https://developers.google.com/protocol-buffers/docs/reference/google.protobuf#duration) API fields. In MMv1 YAML, use [`type: Duration`]({{< ref "/reference/field#duration" >}}) instead, which sets it automatically; use `tpgresource.DurationDiffSuppress` directly only in handwritten resources or custom wrappers.
 - `tpgresource.ProjectNumberDiffSuppress`: Suppress diffs caused by the provider sending a project ID and the API returning a project number.
 
 
@@ -177,7 +177,7 @@ See [SDKv2 Schema Behaviors - DiffSuppressFunc ↗](https://developer.hashicorp.
 
 This is common for fields that store credentials or similar information. Such fields should also be marked as [`sensitive`]({{< ref "/reference/field#sensitive" >}}).
 
-Include an adjacent comment explaining the real, verified API behavior whenever adding `ignore_read`, `ignore_read_extra`, or `ImportStateVerifyIgnore`. Do not use `ignore_read` to mask a backend write-path bug, and do not blanket-ignore an entire nested block when only one subfield differs.
+Include an adjacent comment explaining the real, verified API behavior whenever adding `ignore_read`, or a non-standard `ignore_read_extra` or `ImportStateVerifyIgnore` entry. Standard import-ignore entries are exempt; see [Review a pull request]({{< ref "/code-review/review-pr" >}}). Do not use `ignore_read` to mask a backend write-path bug, and do not blanket-ignore an entire nested block when only one subfield differs.
 
 > **Note:** `DiffSuppressFunc` runs only at plan time, not during `ImportStateVerify`. When `GET` genuinely omits, normalizes, or adds server-side properties that differ from config, listing the affected subfield(s) in `ignore_read_extra` or `ImportStateVerifyIgnore` (with a justifying comment) is expected.
 
@@ -215,6 +215,8 @@ In tests, add the field to `ImportStateVerifyIgnore` on any relevant import step
 ```
 {{< /tab >}}
 {{% /tabs %}}
+
+If an `output: true` field *is* returned by the API but can change server-side without user activity on the resource (causing `ImportStateVerify` mismatches), do **not** set `ignore_read: true` or repeat it in `ignore_read_extra`. Instead, set [`volatile: true`]({{< ref "/reference/field#volatile" >}}) on the MMv1 field (or add it to `ImportStateVerifyIgnore` with a justifying comment in handwritten tests).
 
 ## API returns a list in a different order than was sent {#list-order}
 

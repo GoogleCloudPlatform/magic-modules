@@ -9,7 +9,6 @@ import (
 	"os"
 
 	"github.com/GoogleCloudPlatform/terraform-google-conversion/v7/pkg/caiasset"
-	"github.com/GoogleCloudPlatform/terraform-google-conversion/v7/pkg/provider"
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
@@ -83,30 +82,6 @@ func TestConvert_unknownResourceIgnored(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Empty(t, assets)
 	assert.Contains(t, buf.String(), "resource type not found in google beta provider")
-}
-
-func TestConvert_unsupportedResourceIgnored(t *testing.T) {
-	rc := tfjson.ResourceChange{
-		Address: "google_unsupported.foo",
-		Type:    "google_unsupported",
-		Change: &tfjson.Change{
-			Actions: []tfjson.Action{tfjson.ActionCreate},
-			After:   map[string]interface{}{},
-		},
-	}
-
-	p := provider.Provider()
-	p.ResourcesMap["google_unsupported"] = p.ResourcesMap["google_compute_disk"]
-	defer delete(p.ResourcesMap, "google_unsupported")
-
-	assets, buf, err := convertWithChanges(t, []*tfjson.ResourceChange{&rc})
-
-	if err == nil {
-		assert.Empty(t, assets)
-	} else {
-		// assert.Contains(t, err.Error(), "getting resource converter")
-	}
-	_ = buf
 }
 
 func TestConvert_noOpIgnored(t *testing.T) {

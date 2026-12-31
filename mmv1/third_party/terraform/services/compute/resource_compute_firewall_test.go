@@ -239,14 +239,14 @@ func TestAccComputeFirewall_enableLogging(t *testing.T) {
 func TestAccComputeFirewall_resourceManagerTags(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	pid := envvar.GetTestProjectFromEnv()
 
 	networkName := fmt.Sprintf("tf-test-firewall-%s", acctest.RandString(t, 10))
 	firewallName := fmt.Sprintf("tf-test-firewall-%s", acctest.RandString(t, 10))
 
-	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-firewall-tagkey", "organizations/"+org, make(map[string]interface{}))
+	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-firewall-tagkey", "projects/"+pid, make(map[string]interface{}))
 	sharedTagkey, _ := tagKeyResult["shared_tag_key"]
-	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-firewall-tagvalue", sharedTagkey, org)
+	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-firewall-tagvalue", sharedTagkey, pid)
 
 	context := map[string]interface{}{
 		"network_name":  networkName,

@@ -39,7 +39,6 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 	if b {
 		return b, nil
 	}
-{{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }}
 
 	// A false is only meaningful when it came from the configuration rather than from the zero
 	// value of an unset field.
@@ -50,7 +49,6 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 			return &f, nil
 		}
 	}
-{{- end }}
 
 	return nil, nil
 }

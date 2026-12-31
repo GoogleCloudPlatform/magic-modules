@@ -67,8 +67,16 @@ func testAccDataSourceComputeInstanceCheck(datasourceName string, resourceName s
 			"cpu_platform",
 			"instance_id",
 			"label_fingerprint",
+			"last_start_timestamp",
+			"last_stop_timestamp",
+			"last_suspended_timestamp",
 			"metadata_fingerprint",
+			"resource_status.#",
+			"satisfies_pzi",
+			"satisfies_pzs",
 			"self_link",
+			"start_restricted",
+			"status_message",
 			"tags_fingerprint",
 		}
 

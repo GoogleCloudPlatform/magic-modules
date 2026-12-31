@@ -21,6 +21,13 @@ Specifies the name of the field within Terraform. By default this will also
 be the key for the field in the API request message, if a separate `api_name`
 is not declared using the corresponding property.
 
+Avoid Terraform reserved field names (validated by MMv1 after snake_case conversion):
+
+* **Disallowed at the resource root** (including fields promoted via `flatten_object: true`, `parameters`, and `virtual_fields`): `connection`, `count`, `depends_on`, `for_each`, `id`, `lifecycle`, `locals`, `provider`, `provisioner`, `timeouts`, and `_`.
+* **Disallowed at any nesting level** (including `Map` `key_name`): `dynamic`.
+
+When the API uses a reserved name, choose a different Terraform field `name` and set `api_name` to the original API field name (for example, `name: versionLifecycle` with `api_name: lifecycle`).
+
 ### `type`
 Sets the expected data type of the field. All valid types are declared [here](https://github.com/GoogleCloudPlatform/magic-modules/blob/d7777055cb7618648725abd16d3b05e5c138fc56/mmv1/api/type.go#L673).
 
@@ -146,6 +153,40 @@ Example:
 output: true
 ```
 
+### `volatile`
+If true, marks an [`output: true`](#output) field whose value can change
+server-side between refreshes without any user activity on this resource (for
+example, async job status transitions or dataset metadata updated by child
+tables). The field stays `Computed: true` and is read and flattened normally on
+every Read (unlike [`ignore_read`](#ignore_read)), while MMv1 automatically adds
+its Terraform state path to `ImportStateVerifyIgnore` in generated acceptance
+tests and to generated data source state comparison ignores.
+
+Being `output: true`—or having a name like `etag` or `update_time`—is not proof
+of volatility. Only set `volatile: true` when the API can change the value
+without user changes to this resource's configuration. Note that
+`ImportStateVerifyIgnore` uses `strings.HasPrefix`, so take care if a volatile
+field's name prefixes a non-volatile sibling (e.g., `status` vs `status_detail`).
+
+Validation rules:
+
+- Requires explicit `output: true` (`type: Fingerprint` sets it automatically);
+  disallowed with `ignore_read`, `default_from_api`, `client_side`,
+  `url_param_only`, or `flatten_object` (mark volatile children instead).
+- Disallowed inside an `Array`, `Map`, `ignore_read`, `client_side`,
+  `url_param_only`, or already-`volatile` ancestor; mark the enclosing `Array`
+  or `Map` when the whole collection is volatile.
+- Listing a `volatile: true` field (or any dot-delimited descendant path under
+  it) in [`ignore_read_extra`]({{< ref "/reference/sample#step-attributes" >}})
+  fails validation and must be removed.
+
+```yaml
+- name: 'lastModifiedTime'
+  type: Integer
+  output: true
+  volatile: true
+```
+
 ### `sensitive`
 If true, the field is considered "sensitive", which means that its value will
 be obscured in Terraform output such as plans. If false, the value will not be
@@ -185,6 +226,8 @@ if the field cannot be read from GCP due to either API or provider constraints.
 Include an adjacent YAML comment explaining the verified API behavior that
 requires `ignore_read`. Do not use `ignore_read` to mask a write-path bug, and
 do not blanket-ignore an entire nested block when only one subfield differs.
+For `output: true` fields that are returned by the API but can change
+server-side without user activity, use [`volatile`](#volatile) instead.
 
 `ignore_read` is current not supported inside arrays of nested objects. See [tpg#23630](https://github.com/hashicorp/terraform-provider-google/issues/23630)
 for details and workarounds.
@@ -193,6 +236,17 @@ Example: YAML
 
 ```yaml
 ignore_read: true
+```
+
+### `ignore_output_check`
+If true, excludes this output field (and any fields nested in it) from
+`TF_ACC_CHECK_OUTPUT_FIELDS` checks. Use only for fields that legitimately stay
+unset or are flaky in acceptance tests.
+
+Example:
+
+```yaml
+ignore_output_check: true
 ```
 
 ### `default_value`
@@ -238,8 +292,8 @@ explicitly set in configuration. If the field is unset, the provider will
 accept API values as the default as usual with `default_from_api`.
 
 Due to a [bug](https://github.com/hashicorp/terraform-provider-google/issues/13201),
-NestedObject fields will currently be sent as `null` if unset (rather than being
-omitted.)
+`NestedObject` and `EmptyObject` fields will currently be sent as `null` if
+unset (rather than being omitted).
 
 Example:
 
@@ -412,8 +466,9 @@ understand how the resource maps to the underlying API.
 
 Setting `api_name: '.'` on a nested property maps it to its parent's API field
 in generated resource metadata (`_generated_meta.yaml`), which is useful for
-synthetic child fields representing an empty API object (for example, an
-`enabled` boolean inside a nested block). Because `api_name` is also used during
+existing synthetic child fields representing an empty API object (for example,
+an `enabled` boolean inside a nested block). For new empty API objects, use
+[`EmptyObject`](#emptyobject) instead. Because `api_name` is also used during
 code generation, `api_name: '.'` is restricted to children of a `NestedObject`
 that sets both `custom_expand` and `custom_flatten`, and cannot be used with
 `flatten_object` on the property or its parent.
@@ -573,8 +628,12 @@ NestedObject only. If true, the generated expander returns an empty map
 config with all optional subfields unset, and the generated flattener preserves
 an empty API object (`{}`) in state instead of flattening it to `nil`. Because
 `tpgresource.IsEmptyValue` still prunes empty maps from outgoing requests, pair
-this with [`send_empty_value: true`](#send_empty_value) to actually send `{}`
-to the API.
+this with [`send_empty_value: true`](#send_empty_value) on writable fields to
+send `{}` to the API (omit it on `output: true` fields; note the
+[unset `null` bug](https://github.com/hashicorp/terraform-provider-google/issues/13201)).
+For a direct object with no subfields, use [`EmptyObject`](#emptyobject) instead.
+Keep these flags on a `NestedObject` that can still be configured or returned as
+`{}`, including when all subfields are `min_version: beta`.
 
 When writing a `custom_expand` for a nested block, guard against `l[0] == nil`
 and return `make(map[string]interface{})` when empty objects should be
@@ -599,6 +658,48 @@ properties:
     description: |
       MULTI_LINE_FIELD_DESCRIPTION
 ```
+
+## `Duration`
+
+Represents a `google.protobuf.Duration` JSON string (seconds ending in `s` with up to nine fractional digits, such as `"3.5s"`), exposed in Terraform as a string (`TypeString`). Do not use it for ISO-8601 durations, multi-unit strings (such as `"1m"` or `"1d"`), or `{seconds, nanos}` objects.
+
+- Automatically sets [`diff_suppress_func`](#diff_suppress_func) to `tpgresource.DurationDiffSuppress` when writable (not `output: true` and not under an `output: true` ancestor), with no automatic `ValidateFunc` or `state_func`.
+- Supports `output: true`, `Array` `item_type`, [`validation.regex`](#validation), and explicit `diff_suppress_func` overrides (for custom wrappers).
+- Cannot set redundant `diff_suppress_func: tpgresource.DurationDiffSuppress`, `verify.ValidateDuration()` or `verify.ValidateNonNegativeDuration()`, or be used as a `Map` `value_type`.
+- Requires [`set_hash_func`](#set_hash_func) on any enclosing `TypeSet` (`Array` with `is_set: true`, or `Map`) when writable, because SDKv2 hashes raw strings before running `DiffSuppressFunc`.
+
+Example:
+
+```yaml
+- name: 'noSpeechTimeout'
+  type: Duration
+  description: |
+    Maximum duration to wait for speech input, in seconds ending with `s`.
+```
+
+## `EmptyObject`
+
+Represents an API object with no subfields (such as an empty protobuf message or `google.protobuf.Empty`) whose presence is meaningful, exposed in Terraform as an empty `field_name {}` block. Prefer it over `Boolean` or a synthetic `enabled` subfield so subfields can be added later without a breaking change.
+
+`EmptyObject` generates the same schema and runtime code as an empty `NestedObject`:
+- Automatically enables [`allow_empty_object`](#allow_empty_object), and enables [`send_empty_value`](#send_empty_value) when writable (not `output: true` and not under an `output: true` ancestor). Do not set either flag explicitly.
+- Supports `output: true`, preserving `{}` in state on read.
+- Sends `null` when a writable block is unset, due to the [`send_empty_value` bug](https://github.com/hashicorp/terraform-provider-google/issues/13201).
+
+It cannot set `properties`, `flatten_object`, or `is_set`, or be used as an `Array` `item_type` or `Map` `value_type`. For free-form JSON objects (such as `google.protobuf.Struct` or `google.protobuf.Any`), use [`JsonValue`](#jsonvalue).
+
+Example:
+
+```yaml
+- name: 'knowledgeInfoCard'
+  type: EmptyObject
+  description: |
+    Represents an info card response. This type has no fields.
+```
+
+### Promoting to `NestedObject`
+
+When the API adds subfields, switch `type` to `NestedObject`, add `properties`, and explicitly set `allow_empty_object: true` (plus `send_empty_value: true` when writable), even if the new child is `min_version: beta` or `output: true`. Omitting them silently breaks existing `field_name {}` blocks and is blocked by `mmv1-lint`. Keep new configurable children optional without `exactly_one_of` or `at_least_one_of` (use `conflicts` instead), following [field-level breaking changes]({{< ref "/breaking-changes/breaking-changes#field-level-breaking-changes" >}}).
 
 ## `JsonValue`
 

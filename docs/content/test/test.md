@@ -40,12 +40,11 @@ For more information about testing, see the [official Terraform documentation](h
 
 ## Add unit tests
 
-A unit test verifies functionality that is not related to interactions with the API, such as
-[diff suppress functions]({{<ref "/reference/field#diff_suppress_func" >}}),
-[validation functions]({{<ref "/reference/field#validation" >}}),
-CustomizeDiff functions, and so on.
+A unit test verifies isolated, package-owned Go logic—such as [diff suppress functions]({{<ref "/reference/field#diff_suppress_func" >}}), custom [validation functions]({{<ref "/reference/field#validation" >}}), `CustomizeDiff` branching, parsers, or custom expanders/flatteners—where breaking production behavior would fail an assertion.
 
-Unit tests should be added to the appropriate folder in [`magic-modules/mmv1/third_party/terraform/services`](https://github.com/GoogleCloudPlatform/magic-modules/tree/main/mmv1/third_party/terraform/services) in the file called `resource_PRODUCT_RESOURCE_test.go`. (You may need to create this file if it does not already exist. Replace PRODUCT with the product name and RESOURCE with the resource name; it should match the name of the generated resource file.)
+Focus unit tests on behavior owned by the package under test, not Go's stdlib, the Terraform SDK, standard MMv1-generated code, or shared helpers already tested in their own package. Prefer acceptance tests for declarative schema behavior and standard CRUD.
+
+Provider resource unit tests go alongside the resource in [`magic-modules/mmv1/third_party/terraform/services`](https://github.com/GoogleCloudPlatform/magic-modules/tree/main/mmv1/third_party/terraform/services) as `resource_PRODUCT_RESOURCE_test.go` (or `resource_PRODUCT_RESOURCE_internal_test.go` for unexported functions). Create the file if it does not already exist.
 
 Unit tests should be named like `TestFunctionName` - for example, `TestDiskImageDiffSuppress` would contain tests for the `DiskImageDiffSuppress` function.
 
@@ -84,6 +83,20 @@ Computed-only (`output: true` in MMv1, or `Computed: true` without `Optional`/`R
 - The resource has no active acceptance test.
 - The field is only populated when an optional parent block or feature is configured—extend an existing acceptance test to enable it rather than adding a new one.
 - The field has non-trivial `custom_flatten` or decoder logic—prefer a focused [unit test]({{< ref "#add-unit-tests" >}}) (and run an existing acceptance test to verify live API responses).
+
+To check that a service package's acceptance tests populate every output-only field, set `TF_ACC_CHECK_OUTPUT_FIELDS=1` (or `warn` to log without failing) and run the whole package:
+
+```sh
+TF_ACC=1 TF_ACC_CHECK_OUTPUT_FIELDS=1 go test ./google-beta/services/<product>
+```
+
+Each field on the package's managed resources must be set by at least one test. Scalar bools and numbers (`TypeBool`, `TypeInt`, `TypeFloat`) and deprecated fields are not checked. Datasources, ephemeral resources, and other resource types are not checked. To exclude a field that legitimately stays unset or is flaky:
+
+- **MMv1 resources:** set [`ignore_output_check: true`]({{< ref "/reference/field#ignore_output_check" >}}) on the field.
+- **Handwritten resources:** call `acctest.ExcludeOutputFields("<resource_type>", "<field>")` from `init()` in a service `*_test.go` file. Use `block.*` to exclude a whole block.
+- **All resources:** add the field to the `"*"` entry of `outputFieldExclusions` in `mmv1/third_party/terraform/acctest/output_fields.go`.
+
+The output check is prone to false positives, and there are legitimate output fields that can't easily be exercised (like failure statuses and maintenance info). This is a useful validation step, but not exhaustive or foolproof.
 
 When an acceptance test needs PEM certificates, public keys, or private keys (or other common fixtures), reuse committed shared fixtures in `mmv1/third_party/terraform/test-fixtures/` (such as `cert.pem` and `private-key.pem`) or service-local fixtures under `mmv1/third_party/terraform/services/<product>/test-fixtures/` rather than inline fake placeholders or split `"-----BEGIN " + "PRIVATE KEY-----"` strings. Reference shared fixtures via `../../test-fixtures/...` and service-local fixtures via `test-fixtures/...` (for example, `file("../../test-fixtures/cert.pem")` or `filebase64("../../test-fixtures/openapi.yaml")`)—MMv1 automatically renders all fixture paths as `/path/to/<file>` in generated docs. Add a new service-local fixture only when the shared ones do not fit.
 

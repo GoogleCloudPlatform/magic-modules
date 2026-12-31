@@ -418,13 +418,10 @@ properties:
     output: true
     custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
   - name: llmAgent
-    type: NestedObject
+    type: EmptyObject
     description: |-
       Default agent type. The agent uses instructions and callbacks specified in
       the agent to perform the task using a large language model.
-    allow_empty_object: true
-    send_empty_value: true
-    properties: []
   - name: remoteA2aAgent
     type: NestedObject
     description: |-
@@ -634,14 +631,11 @@ properties:
                       CES service agent
                       `service-@gcp-sa-ces.iam.gserviceaccount.com`.
               - name: serviceAgentIdTokenAuthConfig
-                type: NestedObject
+                type: EmptyObject
                 description: |-
                   Configurations for authentication with [ID
                   token](https://cloud.google.com/docs/authentication/token-types#id) generated
                   from service agent.
-                allow_empty_object: true
-                send_empty_value: true
-                properties: []
           - name: contextId
             type: String
             description: |-

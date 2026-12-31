@@ -18,7 +18,7 @@
     {{ template "SchemaFieldsFW" $prop }}
   {{ end -}}
 {{- else -}}
-  {{- if eq .Type "NestedObject" -}}
+  {{- if or (eq .Type "NestedObject") (eq .Type "EmptyObject") -}}
 "{{underscore .Name -}}": schema.SingleNestedAttribute{
   Attributes: map[string]schema.Attribute{
     {{- range $prop := .ResourceMetadata.OrderProperties $.UserProperties }}

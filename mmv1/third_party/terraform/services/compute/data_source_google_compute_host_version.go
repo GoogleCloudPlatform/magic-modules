@@ -132,7 +132,7 @@ func dataSourceGoogleComputeHostVersionRead(d *schema.ResourceData, meta interfa
 	}
 	selection := selections[0]
 
-	baseURL := strings.TrimRight(transport_tpg.BaseUrl(Product, config), "/") + "/"
+	baseURL := strings.TrimRight(transport_tpg.VersionedUrl(Product, config), "/") + "/"
 	var rawURL, id string
 	if association == "" {
 		rawURL = fmt.Sprintf("%sprojects/%s/zones/%s/hosts/%s/getVersion", baseURL, neturl.PathEscape(project), neturl.PathEscape(zone), neturl.PathEscape(hostName))
@@ -151,7 +151,8 @@ func dataSourceGoogleComputeHostVersionRead(d *schema.ResourceData, meta interfa
 		Body: map[string]interface{}{
 			"sbomSelections": selections,
 		},
-		Timeout: d.Timeout(schema.TimeoutRead),
+		Timeout:    d.Timeout(schema.TimeoutRead),
+		ApiVersion: ComputeHostApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error getting version for Host %s: %w", hostName, err)

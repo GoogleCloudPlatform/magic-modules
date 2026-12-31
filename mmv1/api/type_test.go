@@ -7,6 +7,7 @@ import (
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
+	"go.yaml.in/yaml/v3"
 )
 
 func TestTypeMinVersionObj(t *testing.T) {
@@ -1599,20 +1600,20 @@ func TestTypeValidateRequiredUnderOutput(t *testing.T) {
 		})
 	}
 
-	t.Run("hasOutputAncestor is nil-safe and cycle-safe", func(t *testing.T) {
+	t.Run("HasOutputAncestor is nil-safe and cycle-safe", func(t *testing.T) {
 		t.Parallel()
 		var nilType *Type
-		if nilType.hasOutputAncestor() {
+		if nilType.HasOutputAncestor() {
 			t.Errorf("expected nil Type to return false")
 		}
 		a := &Type{Name: "a", Type: "NestedObject"}
 		b := &Type{Name: "b", Type: "NestedObject", ParentMetadata: a}
 		a.ParentMetadata = b
-		if a.hasOutputAncestor() {
+		if a.HasOutputAncestor() {
 			t.Errorf("expected cycle without output ancestor to return false")
 		}
 		b.Output = true
-		if !a.hasOutputAncestor() {
+		if !a.HasOutputAncestor() {
 			t.Errorf("expected cycle with output ancestor to return true")
 		}
 	})
@@ -1937,15 +1938,15 @@ func TestTypeValidateDefaultValue(t *testing.T) {
 		},
 		{
 			description: "Integer with int succeeds",
-			prop:        &Type{Name: "count", Type: "Integer", DefaultValue: 42},
+			prop:        &Type{Name: "itemCount", Type: "Integer", DefaultValue: 42},
 		},
 		{
 			description: "Integer with int64 succeeds",
-			prop:        &Type{Name: "count", Type: "Integer", DefaultValue: int64(42)},
+			prop:        &Type{Name: "itemCount", Type: "Integer", DefaultValue: int64(42)},
 		},
 		{
 			description: "Integer with zero value 0 succeeds",
-			prop:        &Type{Name: "count", Type: "Integer", DefaultValue: 0},
+			prop:        &Type{Name: "itemCount", Type: "Integer", DefaultValue: 0},
 		},
 		{
 			description: "Double with float64 succeeds",
@@ -2007,13 +2008,13 @@ func TestTypeValidateDefaultValue(t *testing.T) {
 		},
 		{
 			description: "Integer with string default_value returns error",
-			prop:        &Type{Name: "count", Type: "Integer", DefaultValue: "1"},
-			wantErrors:  []string{"property count has default_value 1 of type string, expected int or int64 for Integer in resource TestResource"},
+			prop:        &Type{Name: "itemCount", Type: "Integer", DefaultValue: "1"},
+			wantErrors:  []string{"property item_count has default_value 1 of type string, expected int or int64 for Integer in resource TestResource"},
 		},
 		{
 			description: "Integer with float64 default_value returns error",
-			prop:        &Type{Name: "count", Type: "Integer", DefaultValue: 1.5},
-			wantErrors:  []string{"property count has default_value 1.5 of type float64, expected int or int64 for Integer in resource TestResource"},
+			prop:        &Type{Name: "itemCount", Type: "Integer", DefaultValue: 1.5},
+			wantErrors:  []string{"property item_count has default_value 1.5 of type float64, expected int or int64 for Integer in resource TestResource"},
 		},
 		{
 			description: "Double with string default_value returns error",
@@ -2107,8 +2108,8 @@ func TestTypeValidateDefaultValue(t *testing.T) {
 		},
 		{
 			description: "required with 0 zero default_value returns error",
-			prop:        &Type{Name: "count", Type: "Integer", Required: true, DefaultValue: 0},
-			wantErrors:  []string{"property count cannot set both default_value and required in resource TestResource"},
+			prop:        &Type{Name: "itemCount", Type: "Integer", Required: true, DefaultValue: 0},
+			wantErrors:  []string{"property item_count cannot set both default_value and required in resource TestResource"},
 		},
 		{
 			description: "required with empty string zero default_value returns error",
@@ -2127,8 +2128,8 @@ func TestTypeValidateDefaultValue(t *testing.T) {
 		},
 		{
 			description: "output with 0 zero default_value returns error",
-			prop:        &Type{Name: "count", Type: "Integer", Output: true, DefaultValue: 0},
-			wantErrors:  []string{"property count cannot set both default_value and output in resource TestResource"},
+			prop:        &Type{Name: "itemCount", Type: "Integer", Output: true, DefaultValue: 0},
+			wantErrors:  []string{"property item_count cannot set both default_value and output in resource TestResource"},
 		},
 		{
 			description: "nested property default_value error uses full lineage path",
@@ -2838,4 +2839,769 @@ func TestTypeGetPrefix(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestTypeEmptyObjectDefaultsAndHelpers(t *testing.T) {
+	t.Parallel()
+
+	prod := &Product{
+		Name:     "TestProduct",
+		Versions: []*product.Version{{Name: "ga", BaseUrl: "ga_url"}},
+	}
+
+	rw := &Type{Name: "rwEmpty", Type: "EmptyObject"}
+	ro := &Type{Name: "roEmpty", Type: "EmptyObject", Output: true}
+	roExplicitSend := &Type{Name: "roExplicit", Type: "EmptyObject", Output: true, SendEmptyValue: true}
+	underRO := &Type{Name: "underRo", Type: "EmptyObject"}
+	roParent := &Type{Name: "roParent", Type: "NestedObject", Output: true, Properties: []*Type{underRO}}
+	underROArray := &Type{Name: "underRoArray", Type: "EmptyObject"}
+	roArray := &Type{
+		Name:     "roArray",
+		Type:     "Array",
+		Output:   true,
+		ItemType: &Type{Type: "NestedObject", Properties: []*Type{underROArray}},
+	}
+
+	res := &Resource{
+		Name:       "TestResource",
+		Properties: []*Type{rw, ro, roExplicitSend, roParent, roArray},
+	}
+	// Run SetDefault twice to mirror loader's pre- and post-AddExtraFields passes.
+	res.SetDefault(prod)
+	res.SetDefault(prod)
+
+	if !rw.AllowEmptyObject || !rw.SendEmptyValue {
+		t.Errorf("rw = (AllowEmptyObject=%t, SendEmptyValue=%t), want (true, true)", rw.AllowEmptyObject, rw.SendEmptyValue)
+	}
+	if rw.Description != "A nested object resource." {
+		t.Errorf("rw.Description = %q, want default NestedObject description", rw.Description)
+	}
+	for name, prop := range map[string]*Type{"ro": ro, "underRO": underRO, "underROArray": underROArray} {
+		if !prop.AllowEmptyObject || prop.SendEmptyValue {
+			t.Errorf("%s = (AllowEmptyObject=%t, SendEmptyValue=%t), want (true, false)", name, prop.AllowEmptyObject, prop.SendEmptyValue)
+		}
+	}
+	if !roExplicitSend.SendEmptyValue {
+		t.Errorf("roExplicitSend.SendEmptyValue was cleared; want explicit true preserved for Validate")
+	}
+	if errs := roExplicitSend.Validate(res.Name); len(errs) != 1 || !strings.Contains(errs[0].Error(), "cannot set both send_empty_value and output") {
+		t.Errorf("roExplicitSend.Validate() = %v, want send_empty_value+output error", errs)
+	}
+	if got := rw.TFType(rw.Type); got != "schema.TypeList" {
+		t.Errorf("TFType = %q, want schema.TypeList", got)
+	}
+	if got := rw.GetFWType(); got != "Object" {
+		t.Errorf("GetFWType = %q, want Object", got)
+	}
+}
+
+func TestTypeEmptyObjectMarshalYAML(t *testing.T) {
+	t.Parallel()
+
+	prod := &Product{
+		Name:     "TestProduct",
+		Versions: []*product.Version{{Name: "ga", BaseUrl: "ga_url"}},
+	}
+
+	postRW := &Type{Name: "rw", Type: "EmptyObject", Description: "Empty marker."}
+	postRO := &Type{Name: "ro", Type: "EmptyObject", Description: "Empty marker.", Output: true}
+	postUnderRO := &Type{Name: "child", Type: "EmptyObject", Description: "Empty marker."}
+	postROParent := &Type{Name: "parent", Type: "NestedObject", Output: true, Properties: []*Type{postUnderRO}}
+	postROExplicitSend := &Type{Name: "roSend", Type: "EmptyObject", Output: true, SendEmptyValue: true}
+
+	res := &Resource{
+		Name:       "TestResource",
+		Properties: []*Type{postRW, postRO, postROParent, postROExplicitSend},
+	}
+	res.SetDefault(prod)
+
+	cases := []struct {
+		name        string
+		target      *Type
+		wantPresent []string
+		wantAbsent  []string
+	}{
+		{
+			name:        "RW omits defaulted flags and properties",
+			target:      postRW,
+			wantPresent: []string{"type: EmptyObject"},
+			wantAbsent:  []string{"allow_empty_object", "send_empty_value", "properties", "output"},
+		},
+		{
+			name:        "RO keeps output and omits defaulted flags",
+			target:      postRO,
+			wantPresent: []string{"type: EmptyObject", "output: true"},
+			wantAbsent:  []string{"allow_empty_object", "send_empty_value", "properties"},
+		},
+		{
+			name:        "under RO ancestor omits defaulted flags and output",
+			target:      postUnderRO,
+			wantPresent: []string{"type: EmptyObject"},
+			wantAbsent:  []string{"allow_empty_object", "send_empty_value", "properties", "output"},
+		},
+		{
+			name:        "RO preserves explicit send_empty_value",
+			target:      postROExplicitSend,
+			wantPresent: []string{"type: EmptyObject", "output: true", "send_empty_value: true"},
+			wantAbsent:  []string{"allow_empty_object", "properties"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := yaml.Marshal(tc.target)
+			if err != nil {
+				t.Fatalf("yaml.Marshal() error = %v", err)
+			}
+			got := string(out)
+			for _, want := range tc.wantPresent {
+				if !strings.Contains(got, want) {
+					t.Errorf("marshaled YAML missing %q:\n%s", want, got)
+				}
+			}
+			for _, absent := range tc.wantAbsent {
+				if strings.Contains(got, absent) {
+					t.Errorf("marshaled YAML unexpectedly contains %q:\n%s", absent, got)
+				}
+			}
+		})
+	}
+}
+
+func TestTypeValidateEmptyAndNestedObject(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name          string
+		compiler      string
+		targetVersion string
+		prop          *Type
+		wantError     string
+	}{
+		{name: "canonical RW EmptyObject", prop: &Type{Name: "marker", Type: "EmptyObject"}},
+		{name: "canonical RO EmptyObject", prop: &Type{Name: "marker", Type: "EmptyObject", Output: true}},
+		{
+			name:      "EmptyObject rejects empty properties slice",
+			prop:      &Type{Name: "marker", Type: "EmptyObject", Properties: []*Type{}},
+			wantError: "property marker of type EmptyObject cannot set properties in resource TestResource",
+		},
+		{
+			name:      "EmptyObject rejects non-empty properties without duplicate error",
+			prop:      &Type{Name: "marker", Type: "EmptyObject", Properties: []*Type{{Name: "child", Type: "String"}}},
+			wantError: "property marker of type EmptyObject cannot set properties in resource TestResource",
+		},
+		{
+			name:      "EmptyObject rejects flatten_object",
+			prop:      &Type{Name: "marker", Type: "EmptyObject", FlattenObject: true},
+			wantError: "property marker of type EmptyObject cannot set flatten_object in resource TestResource",
+		},
+		{
+			name:      "EmptyObject rejects is_set",
+			prop:      &Type{Name: "marker", Type: "EmptyObject", IsSet: true},
+			wantError: "property marker of type EmptyObject cannot set is_set in resource TestResource",
+		},
+		{
+			name:      "EmptyObject rejected as Array item_type",
+			prop:      &Type{Name: "items", Type: "Array", ItemType: &Type{Type: "EmptyObject"}},
+			wantError: "property items cannot use type EmptyObject as item_type in resource TestResource; use type JsonValue",
+		},
+		{
+			name:      "EmptyObject rejected as Map value_type",
+			prop:      &Type{Name: "entries", Type: "Map", KeyName: "key", ValueType: &Type{Type: "EmptyObject"}},
+			wantError: "property entries cannot use type EmptyObject as value_type in resource TestResource; use type JsonValue",
+		},
+		{
+			name:      "allow_empty_object rejected on Array",
+			prop:      &Type{Name: "items", Type: "Array", AllowEmptyObject: true, ItemType: &Type{Type: "String"}},
+			wantError: "property items allow_empty_object can only be set on NestedObject fields (got Array) in resource TestResource",
+		},
+		{
+			name:      "NestedObject rejects nil properties when non-excluded",
+			prop:      &Type{Name: "cfg", Type: "NestedObject"},
+			wantError: "property cfg of type NestedObject must specify properties in resource TestResource",
+		},
+		{name: "NestedObject allows nil properties when excluded", prop: &Type{Name: "cfg", Type: "NestedObject", Exclude: true}},
+		{
+			name: "canonical RW empty NestedObject still allowed",
+			prop: &Type{Name: "cfg", Type: "NestedObject", AllowEmptyObject: true, SendEmptyValue: true, Properties: []*Type{}},
+		},
+		{
+			name: "canonical RO empty NestedObject allowed without send_empty_value",
+			prop: &Type{Name: "cfg", Type: "NestedObject", Output: true, AllowEmptyObject: true, Properties: []*Type{}},
+		},
+		{
+			name: "empty NestedObject under RO ancestor requires only allow_empty_object",
+			prop: &Type{
+				Name: "parent", Type: "NestedObject", Output: true,
+				Properties: []*Type{{Name: "cfg", Type: "NestedObject", AllowEmptyObject: true, Properties: []*Type{}}},
+			},
+		},
+		{
+			name: "empty NestedObject under RO ancestor missing allow_empty_object",
+			prop: &Type{
+				Name: "parent", Type: "NestedObject", Output: true,
+				Properties: []*Type{{Name: "cfg", Type: "NestedObject", Properties: []*Type{}}},
+			},
+			wantError: "property parent.cfg is an empty NestedObject missing allow_empty_object: true in resource TestResource; use type EmptyObject instead",
+		},
+		{
+			name:      "direct empty RW NestedObject missing both flags suggests EmptyObject",
+			prop:      &Type{Name: "cfg", Type: "NestedObject", Properties: []*Type{}},
+			wantError: "property cfg is an empty NestedObject missing allow_empty_object: true and send_empty_value: true in resource TestResource; use type EmptyObject instead",
+		},
+		{
+			name:      "direct empty RW NestedObject missing send_empty_value",
+			prop:      &Type{Name: "cfg", Type: "NestedObject", AllowEmptyObject: true, Properties: []*Type{}},
+			wantError: "property cfg is an empty NestedObject missing send_empty_value: true in resource TestResource; use type EmptyObject instead",
+		},
+		{
+			name:          "version-filtered empty NestedObject suggests flags or min_version",
+			targetVersion: "ga",
+			prop:          &Type{Name: "cfg", Type: "NestedObject", Properties: []*Type{{Name: "betaChild", Type: "String", MinVersion: "beta"}}},
+			wantError:     "property cfg is a NestedObject with no non-excluded properties in resource TestResource; set allow_empty_object: true and send_empty_value: true, or set min_version on this field",
+		},
+		{
+			name:          "version-filtered empty NestedObject with both flags allowed",
+			targetVersion: "ga",
+			prop:          &Type{Name: "cfg", Type: "NestedObject", AllowEmptyObject: true, SendEmptyValue: true, Properties: []*Type{{Name: "betaChild", Type: "String", MinVersion: "beta"}}},
+		},
+		{
+			name:     "TGC compiler does not treat output-only children as excluded",
+			compiler: "terraformgoogleconversionnext-codegen",
+			prop:     &Type{Name: "cfg", Type: "NestedObject", Properties: []*Type{{Name: "state", Type: "String", Output: true}}},
+		},
+		{
+			name:          "Array item_type NestedObject with only excluded child suggests min_version",
+			targetVersion: "ga",
+			prop: &Type{
+				Name: "items", Type: "Array",
+				ItemType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "betaChild", Type: "String", MinVersion: "beta"}}},
+			},
+			wantError: "property items item_type of type NestedObject has no non-excluded properties in resource TestResource; set min_version on the parent field",
+		},
+		{
+			name:      "Map value_type NestedObject with empty properties suggests JsonValue",
+			prop:      &Type{Name: "entries", Type: "Map", KeyName: "key", ValueType: &Type{Type: "NestedObject", Properties: []*Type{}}},
+			wantError: "property entries value_type of type NestedObject cannot have zero non-excluded properties in resource TestResource; use type JsonValue",
+		},
+		{
+			name:      "deprecated_bool_to_object.go.tmpl rejected outside allowlist",
+			prop:      &Type{Name: "flag", Type: "Boolean", CustomExpand: "templates/terraform/custom_expand/deprecated_bool_to_object.go.tmpl"},
+			wantError: "property flag cannot use deprecated_bool_to_object.go.tmpl or object_to_bool.go.tmpl in resource TestResource; use type EmptyObject instead",
+		},
+		{
+			name:      "object_to_bool.go.tmpl rejected outside allowlist",
+			prop:      &Type{Name: "flag", Type: "Boolean", CustomFlatten: "templates/terraform/custom_flatten/object_to_bool.go.tmpl"},
+			wantError: "property flag cannot use deprecated_bool_to_object.go.tmpl or object_to_bool.go.tmpl in resource TestResource; use type EmptyObject instead",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			prod := &Product{
+				Name:     "TestProduct",
+				Compiler: tc.compiler,
+				Versions: []*product.Version{
+					{Name: "ga", BaseUrl: "ga_url"},
+					{Name: "beta", BaseUrl: "beta_url"},
+				},
+			}
+			res := &Resource{Name: "TestResource", Properties: []*Type{tc.prop}}
+			res.SetDefault(prod)
+			if tc.targetVersion != "" {
+				res.ExcludeIfNotInVersion(prod.VersionObjOrClosest(tc.targetVersion))
+			}
+
+			errs := tc.prop.Validate(res.Name)
+			if tc.wantError == "" {
+				if len(errs) != 0 {
+					t.Fatalf("Validate() = %v, want no errors", errs)
+				}
+				return
+			}
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), tc.wantError) {
+				t.Fatalf("Validate() = %v, want 1 error containing %q", errs, tc.wantError)
+			}
+		})
+	}
+}
+
+func TestTypeValidateDuration(t *testing.T) {
+	t.Parallel()
+
+	prod := &Product{Name: "TestProduct", Versions: []*product.Version{{Name: "ga", BaseUrl: "ga_url"}}}
+	validate := func(prop *Type) []error {
+		res := &Resource{Name: "TestResource", Properties: []*Type{prop}}
+		res.SetDefault(prod)
+		return prop.Validate(res.Name)
+	}
+
+	cases := []struct {
+		name      string
+		prop      *Type
+		wantError string
+	}{
+		{name: "writable scalar", prop: &Type{Name: "ttl", Type: "Duration"}},
+		{name: "output-only scalar", prop: &Type{Name: "ttl", Type: "Duration", Output: true}},
+		{name: "custom diff_suppress_func override", prop: &Type{Name: "ttl", Type: "Duration", DiffSuppressFunc: "suppressOmittedMaxDuration"}},
+		{name: "validation.regex allowed", prop: &Type{Name: "ttl", Type: "Duration", Validation: resource.Validation{Regex: `^[0-9]+s$`}}},
+		{
+			name: "Array item_validation.regex allowed",
+			prop: &Type{Name: "ttls", Type: "Array", ItemType: &Type{Type: "Duration"}, ItemValidation: resource.Validation{Regex: `^[0-9]+s$`}},
+		},
+		{
+			name:      "redundant diff_suppress_func on scalar",
+			prop:      &Type{Name: "ttl", Type: "Duration", DiffSuppressFunc: "tpgresource.DurationDiffSuppress"},
+			wantError: "property ttl of type Duration must not set redundant diff_suppress_func: tpgresource.DurationDiffSuppress",
+		},
+		{
+			name:      "redundant diff_suppress_func on Array item_type",
+			prop:      &Type{Name: "ttls", Type: "Array", ItemType: &Type{Type: "Duration", DiffSuppressFunc: "tpgresource.DurationDiffSuppress"}},
+			wantError: "property ttls of type Duration must not set redundant diff_suppress_func: tpgresource.DurationDiffSuppress",
+		},
+		{
+			name:      "rejects verify.ValidateDuration on scalar",
+			prop:      &Type{Name: "ttl", Type: "Duration", Validation: resource.Validation{Function: "verify.ValidateDuration()"}},
+			wantError: "property ttl of type Duration cannot use verify.ValidateDuration()",
+		},
+		{
+			name:      "rejects verify.ValidateNonNegativeDuration on Array item_validation",
+			prop:      &Type{Name: "ttls", Type: "Array", ItemType: &Type{Type: "Duration"}, ItemValidation: resource.Validation{Function: "verify.ValidateNonNegativeDuration()"}},
+			wantError: "property ttls[] of type Duration cannot use verify.ValidateNonNegativeDuration()",
+		},
+		{
+			name:      "rejects Map value_type without duplicate TypeSet error",
+			prop:      &Type{Name: "entries", Type: "Map", KeyName: "key", ValueType: &Type{Type: "Duration"}},
+			wantError: "property entries must use KeyValuePairs instead of Map with value_type: Duration",
+		},
+		{
+			name:      "writable Array set without set_hash_func",
+			prop:      &Type{Name: "ttls", Type: "Array", IsSet: true, ItemType: &Type{Type: "Duration"}},
+			wantError: "property ttls is a writable Duration inside TypeSet ttls without set_hash_func",
+		},
+		{
+			name: "writable Array set with set_hash_func",
+			prop: &Type{Name: "ttls", Type: "Array", IsSet: true, SetHashFunc: "hashDuration", ItemType: &Type{Type: "Duration"}},
+		},
+		{
+			name: "output-only Array set without set_hash_func",
+			prop: &Type{Name: "ttls", Type: "Array", IsSet: true, Output: true, ItemType: &Type{Type: "Duration"}},
+		},
+		{
+			name: "writable Duration nested in Array set without set_hash_func",
+			prop: &Type{
+				Name: "rules", Type: "Array", IsSet: true,
+				ItemType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "ttl", Type: "Duration"}}},
+			},
+			wantError: "property rules.ttl is a writable Duration inside TypeSet rules without set_hash_func",
+		},
+		{
+			name: "writable Duration nested in Map without set_hash_func",
+			prop: &Type{
+				Name: "rules", Type: "Map", KeyName: "id",
+				ValueType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "ttl", Type: "Duration"}}},
+			},
+			wantError: "property rules.ttl is a writable Duration inside TypeSet rules without set_hash_func",
+		},
+		{
+			name: "writable Duration nested in Map with set_hash_func",
+			prop: &Type{
+				Name: "rules", Type: "Map", KeyName: "id", SetHashFunc: "hashRule",
+				ValueType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "ttl", Type: "Duration"}}},
+			},
+		},
+		{
+			name: "outer unhashed set rejected even when inner set has set_hash_func",
+			prop: &Type{
+				Name: "outer", Type: "Array", IsSet: true,
+				ItemType: &Type{Type: "NestedObject", Properties: []*Type{
+					{Name: "inner", Type: "Array", IsSet: true, SetHashFunc: "hashDuration", ItemType: &Type{Type: "Duration"}},
+				}},
+			},
+			wantError: "property outer.inner is a writable Duration inside TypeSet outer without set_hash_func",
+		},
+		{
+			name: "output-only Duration nested in writable Map",
+			prop: &Type{
+				Name: "rules", Type: "Map", KeyName: "id",
+				ValueType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "ttl", Type: "Duration", Output: true}}},
+			},
+		},
+		{
+			name: "Duration under output-only NestedObject inside Array set",
+			prop: &Type{
+				Name: "rules", Type: "Array", IsSet: true,
+				ItemType: &Type{Type: "NestedObject", Properties: []*Type{
+					{Name: "status", Type: "NestedObject", Output: true, Properties: []*Type{{Name: "ttl", Type: "Duration"}}},
+				}},
+			},
+		},
+		{
+			name: "excluded Duration inside Array set",
+			prop: &Type{Name: "ttls", Type: "Array", IsSet: true, Exclude: true, ItemType: &Type{Type: "Duration"}},
+		},
+		{
+			name:      "non-string default_value",
+			prop:      &Type{Name: "ttl", Type: "Duration", DefaultValue: 60},
+			wantError: "expected string for Duration",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			errs := validate(tc.prop)
+			if tc.wantError == "" {
+				if len(errs) != 0 {
+					t.Fatalf("Validate() = %v, want no errors", errs)
+				}
+				return
+			}
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), tc.wantError) {
+				t.Fatalf("Validate() = %v, want 1 error containing %q", errs, tc.wantError)
+			}
+		})
+	}
+
+	t.Run("default_value protobuf duration syntax", func(t *testing.T) {
+		t.Parallel()
+		for _, val := range []string{"0s", "-0s", "-0.5s", "3.5s", "3.500s", "315576000000.999999999s", "-315576000000.999999999s"} {
+			if errs := validate(&Type{Name: "ttl", Type: "Duration", DefaultValue: val}); len(errs) != 0 {
+				t.Errorf("default_value %q: got %v, want valid", val, errs)
+			}
+		}
+		invalid := []string{
+			"", "0", "05s", "00s", "-00s", "+5s", "5.s", ".5s", ".s", "1.0000000001s",
+			"315576000001s", "-315576000001s", "99999999999999999999s",
+			"60S", "1m", "100ms", "1e2s", " 5s", "5s\n", "NaNs",
+		}
+		for _, val := range invalid {
+			errs := validate(&Type{Name: "ttl", Type: "Duration", DefaultValue: val})
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), "invalid protobuf duration default_value") {
+				t.Errorf("default_value %q: got %v, want invalid protobuf duration error", val, errs)
+			}
+		}
+	})
+}
+
+func TestTypeValidateReservedFieldName(t *testing.T) {
+	t.Parallel()
+
+	p := &Product{Name: "testprod", PackagePath: "products/testprod"}
+	assertErrors := func(t *testing.T, errs []error, want []string) {
+		t.Helper()
+		if len(errs) != len(want) {
+			t.Fatalf("Validate() = %v (%d errors), want %d (%v)", errs, len(errs), len(want), want)
+		}
+		for i, w := range want {
+			if !strings.Contains(errs[i].Error(), w) {
+				t.Errorf("errs[%d] = %q, want substring %q", i, errs[i].Error(), w)
+			}
+		}
+	}
+
+	nameCases := []struct {
+		fieldName     string
+		wantRootErr   string
+		wantNestedErr string
+	}{
+		{"_", `uses Terraform reserved root field name "_"`, ""},
+		{"-", `uses Terraform reserved root field name "_"`, ""},
+		{"connection", `uses Terraform reserved root field name "connection"`, ""},
+		{"count", `uses Terraform reserved root field name "count"`, ""},
+		{"depends_on", `uses Terraform reserved root field name "depends_on"`, ""},
+		{"dependsOn", `uses Terraform reserved root field name "depends_on"`, ""},
+		{"for_each", `uses Terraform reserved root field name "for_each"`, ""},
+		{"forEach", `uses Terraform reserved root field name "for_each"`, ""},
+		{"id", `uses Terraform reserved root field name "id"`, ""},
+		{"lifecycle", `uses Terraform reserved root field name "lifecycle"`, ""},
+		{"locals", `uses Terraform reserved root field name "locals"`, ""},
+		{"provider", `uses Terraform reserved root field name "provider"`, ""},
+		{"provisioner", `uses Terraform reserved root field name "provisioner"`, ""},
+		{"timeouts", `uses Terraform reserved root field name "timeouts"`, ""},
+		{"dynamic", `uses Terraform reserved field name "dynamic"`, `property config.dynamic uses Terraform reserved field name "dynamic"`},
+		{"alias", "", ""},
+		{"version", "", ""},
+		{"source", "", ""},
+	}
+
+	for _, tc := range nameCases {
+		t.Run("name/"+tc.fieldName, func(t *testing.T) {
+			t.Parallel()
+			for _, level := range []struct {
+				label string
+				prop  *Type
+				want  string
+			}{
+				{"root", &Type{Name: tc.fieldName, Type: "String"}, tc.wantRootErr},
+				{"nested", &Type{Name: "config", Type: "NestedObject", Properties: []*Type{{Name: tc.fieldName, Type: "String"}}}, tc.wantNestedErr},
+			} {
+				t.Run(level.label, func(t *testing.T) {
+					res := &Resource{Name: "TestResource", Properties: []*Type{level.prop}}
+					res.SetDefault(p)
+					var want []string
+					if level.want != "" {
+						want = []string{level.want}
+					}
+					assertErrors(t, level.prop.Validate(res.Name), want)
+				})
+			}
+		})
+	}
+
+	structCases := []struct {
+		name       string
+		res        *Resource
+		wantErrors []string
+	}{
+		{
+			name:       "root Array with reserved name reports once",
+			res:        &Resource{Properties: []*Type{{Name: "dependsOn", Type: "Array", ItemType: &Type{Type: "String"}}}},
+			wantErrors: []string{`property depends_on uses Terraform reserved root field name "depends_on"`},
+		},
+		{
+			name: "dynamic nested in Array of NestedObject",
+			res: &Resource{Properties: []*Type{{
+				Name:     "rules",
+				Type:     "Array",
+				ItemType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "dynamic", Type: "Boolean"}}},
+			}}},
+			wantErrors: []string{`property rules.dynamic uses Terraform reserved field name "dynamic"`},
+		},
+		{
+			name: "dynamic as Map key_name",
+			res: &Resource{Properties: []*Type{{
+				Name:      "entries",
+				Type:      "Map",
+				KeyName:   "dynamic",
+				ValueType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "val", Type: "String"}}},
+			}}},
+			wantErrors: []string{`property entries key_name "dynamic" uses Terraform reserved field name "dynamic"`},
+		},
+		{
+			name: "dynamic nested in Map value_type",
+			res: &Resource{Properties: []*Type{{
+				Name:      "entries",
+				Type:      "Map",
+				KeyName:   "key",
+				ValueType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "dynamic", Type: "String"}}},
+			}}},
+			wantErrors: []string{`property entries.dynamic uses Terraform reserved field name "dynamic"`},
+		},
+		{
+			name: "renamed field with reserved api_name allowed",
+			res:  &Resource{Properties: []*Type{{Name: "versionLifecycle", ApiName: "lifecycle", Type: "String"}}},
+		},
+		{
+			name: "flatten_object wrapper with reserved name allowed",
+			res: &Resource{Properties: []*Type{{
+				Name: "lifecycle", Type: "NestedObject", FlattenObject: true,
+				Properties: []*Type{{Name: "rule", Type: "String"}},
+			}}},
+		},
+		{
+			name: "reserved child promoted via flatten_object",
+			res: &Resource{Properties: []*Type{{
+				Name: "config", Type: "NestedObject", FlattenObject: true,
+				Properties: []*Type{{Name: "forEach", Type: "String"}},
+			}}},
+			wantErrors: []string{`property for_each uses Terraform reserved root field name "for_each"`},
+		},
+		{
+			name: "reserved child promoted through doubly-flattened objects",
+			res: &Resource{Properties: []*Type{{
+				Name: "outer", Type: "NestedObject", FlattenObject: true,
+				Properties: []*Type{{
+					Name: "inner", Type: "NestedObject", FlattenObject: true,
+					Properties: []*Type{{Name: "timeouts", Type: "String"}},
+				}},
+			}}},
+			wantErrors: []string{`property timeouts uses Terraform reserved root field name "timeouts"`},
+		},
+		{
+			name: "reserved child under flatten_object inside non-flattened parent allowed",
+			res: &Resource{Properties: []*Type{{
+				Name: "outer", Type: "NestedObject",
+				Properties: []*Type{{
+					Name: "inner", Type: "NestedObject", FlattenObject: true,
+					Properties: []*Type{{Name: "count", Type: "Integer"}},
+				}},
+			}}},
+		},
+		{
+			name: "excluded reserved root field allowed",
+			res:  &Resource{Properties: []*Type{{Name: "lifecycle", Type: "String", Exclude: true}}},
+		},
+		{
+			name: "excluded nested dynamic field allowed",
+			res: &Resource{Properties: []*Type{{
+				Name: "config", Type: "NestedObject",
+				Properties: []*Type{{Name: "dynamic", Type: "String", Exclude: true}, {Name: "valid", Type: "String"}},
+			}}},
+		},
+		{
+			name: "parameters and virtual_fields validated",
+			res: &Resource{
+				Parameters:    []*Type{{Name: "provider", Type: "String"}},
+				Properties:    []*Type{{Name: "name", Type: "String"}},
+				VirtualFields: []*Type{{Name: "timeouts", Type: "String"}},
+			},
+			wantErrors: []string{
+				`property provider uses Terraform reserved root field name "provider"`,
+				`property timeouts uses Terraform reserved root field name "timeouts"`,
+			},
+		},
+		{
+			name: "exclude_resource skips reserved field validation",
+			res:  &Resource{ExcludeResource: true, Properties: []*Type{{Name: "lifecycle", Type: "String"}}},
+		},
+	}
+
+	for _, tc := range structCases {
+		t.Run("structure/"+tc.name, func(t *testing.T) {
+			t.Parallel()
+			tc.res.Name = "TestResource"
+			tc.res.Description = "desc"
+			tc.res.SetDefault(p)
+			assertErrors(t, tc.res.Validate(), tc.wantErrors)
+		})
+	}
+}
+
+func TestTypeValidateVolatile(t *testing.T) {
+	t.Parallel()
+
+	one := 1
+	cases := []struct {
+		name      string
+		resName   string
+		prop      *Type
+		wantError string
+	}{
+		{
+			name: "Fingerprint defaults Output to true",
+			prop: &Type{Name: "fingerprint", Type: "Fingerprint", Volatile: true},
+		},
+		{
+			name: "enclosing output Array",
+			prop: &Type{Name: "conditions", Type: "Array", Output: true, Volatile: true, ItemType: &Type{Type: "String", Output: true}},
+		},
+		{
+			name: "nested output child under writable NestedObject",
+			prop: &Type{
+				Name: "scheduleInfo", Type: "NestedObject",
+				Properties: []*Type{{Name: "nextJobTime", Type: "String", Output: true, Volatile: true}},
+			},
+		},
+		{
+			name: "output child under flatten_object",
+			prop: &Type{
+				Name: "wrapper", Type: "NestedObject", FlattenObject: true,
+				Properties: []*Type{{Name: "lastViewedTime", Type: "String", Output: true, Volatile: true}},
+			},
+		},
+		{
+			name:      "rejects non-output field",
+			prop:      &Type{Name: "displayName", Type: "String", Volatile: true},
+			wantError: "property display_name cannot set volatile without output: true",
+		},
+		{
+			name: "rejects child under output ancestor omitting output: true",
+			prop: &Type{
+				Name: "status", Type: "NestedObject", Output: true,
+				Properties: []*Type{{Name: "state", Type: "String", Volatile: true}},
+			},
+			wantError: "property status.state cannot set volatile without output: true",
+		},
+		{
+			name:      "rejects grandfathered output + default_from_api",
+			resName:   "DataPolicy",
+			prop:      &Type{Name: "etag", Type: "String", Output: true, DefaultFromApi: true, Volatile: true},
+			wantError: "property etag cannot set both volatile and default_from_api",
+		},
+		{
+			name:      "rejects ignore_read",
+			prop:      &Type{Name: "etag", Type: "String", Output: true, IgnoreRead: true, Volatile: true},
+			wantError: "property etag cannot set both volatile and ignore_read",
+		},
+		{
+			name:      "rejects client_side",
+			prop:      &Type{Name: "secret", Type: "String", Output: true, ClientSide: true, Volatile: true},
+			wantError: "property secret cannot set volatile with client_side or url_param_only",
+		},
+		{
+			name:      "rejects url_param_only",
+			prop:      &Type{Name: "location", Type: "String", Output: true, UrlParamOnly: true, Volatile: true},
+			wantError: "property location cannot set volatile with client_side or url_param_only",
+		},
+		{
+			name: "rejects flatten_object NestedObject",
+			prop: &Type{
+				Name: "wrapper", Type: "NestedObject", Output: true, FlattenObject: true, Volatile: true,
+				Properties: []*Type{{Name: "etag", Type: "String", Output: true}},
+			},
+			wantError: "property wrapper cannot set volatile on a flatten_object NestedObject",
+		},
+		{
+			name: "rejects child inside Array (including max_size 1)",
+			prop: &Type{
+				Name: "items", Type: "Array", MaxSize: &one,
+				ItemType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "updateTime", Type: "String", Output: true, Volatile: true}}},
+			},
+			wantError: "property items.update_time cannot set volatile inside an Array or Map",
+		},
+		{
+			name: "rejects child inside Map",
+			prop: &Type{
+				Name: "entries", Type: "Map", KeyName: "key",
+				ValueType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "state", Type: "String", Output: true, Volatile: true}}},
+			},
+			wantError: "property entries.state cannot set volatile inside an Array or Map",
+		},
+		{
+			name: "rejects redundant volatile under volatile ancestor",
+			prop: &Type{
+				Name: "status", Type: "NestedObject", Output: true, Volatile: true,
+				Properties: []*Type{{Name: "state", Type: "String", Output: true, Volatile: true}},
+			},
+			wantError: "property status.state has redundant volatile: true",
+		},
+		{
+			name: "rejects volatile under ignore_read ancestor",
+			prop: &Type{
+				Name: "config", Type: "NestedObject", IgnoreRead: true,
+				Properties: []*Type{{Name: "etag", Type: "String", Output: true, Volatile: true}},
+			},
+			wantError: "property config.etag cannot set volatile because an ancestor field sets ignore_read, client_side, or url_param_only",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			prod := &Product{
+				Name:     "TestProduct",
+				Versions: []*product.Version{{Name: "ga", BaseUrl: "ga_url"}, {Name: "beta", BaseUrl: "beta_url"}},
+			}
+			resName := tc.resName
+			if resName == "" {
+				resName = "TestResource"
+			}
+			res := &Resource{Name: resName, Properties: []*Type{tc.prop}}
+			res.SetDefault(prod)
+
+			errs := tc.prop.Validate(res.Name)
+			if tc.wantError == "" {
+				if len(errs) != 0 {
+					t.Fatalf("Validate() = %v, want no errors", errs)
+				}
+				return
+			}
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), tc.wantError) {
+				t.Fatalf("Validate() = %v, want 1 error containing %q", errs, tc.wantError)
+			}
+		})
+	}
 }

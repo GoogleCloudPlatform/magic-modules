@@ -260,22 +260,16 @@ properties:
                 required: true
                 description: Required. The token endpoint of the target OAuth authorization server to retrieve resource tokens.
           - name: googleAccount
-            type: NestedObject
+            type: EmptyObject
             description: Configuration when using Google Accounts as the issuer.
-            send_empty_value: true
-            allow_empty_object: true
             conflicts:
               - auth_provider_type_params.0.xaa_auth_provider.0.custom_issuer
               - auth_provider_type_params.0.xaa_auth_provider.0.workforce_identity_federation
-            properties: []
           - name: idJagInput
-            type: NestedObject
+            type: EmptyObject
             description: Configuration for when the input is already an ID-JAG.
-            send_empty_value: true
-            allow_empty_object: true
             conflicts:
               - auth_provider_type_params.0.xaa_auth_provider.0.id_token_input
-            properties: []
           - name: idTokenInput
             type: NestedObject
             description: Configuration for when the input is an ID token.
@@ -283,13 +277,10 @@ properties:
               - auth_provider_type_params.0.xaa_auth_provider.0.id_jag_input
             properties:
               - name: agentIdentityPool
-                type: NestedObject
+                type: EmptyObject
                 description: Indicates the managed Agent Identity pool should be used to fetch the ID-JAG.
-                send_empty_value: true
-                allow_empty_object: true
                 conflicts:
                   - auth_provider_type_params.0.xaa_auth_provider.0.id_token_input.0.id_jag_auth_provider
-                properties: []
               - name: idJagAdditionalClaims
                 type: JsonValue
                 description: |-
@@ -301,14 +292,11 @@ properties:
                 conflicts:
                   - auth_provider_type_params.0.xaa_auth_provider.0.id_token_input.0.agent_identity_pool
           - name: workforceIdentityFederation
-            type: NestedObject
+            type: EmptyObject
             description: Configuration when using Workforce Identity Federation as the issuer.
-            send_empty_value: true
-            allow_empty_object: true
             conflicts:
               - auth_provider_type_params.0.xaa_auth_provider.0.custom_issuer
               - auth_provider_type_params.0.xaa_auth_provider.0.google_account
-            properties: []
   - name: blockedScopes
     type: Array
     description: |-

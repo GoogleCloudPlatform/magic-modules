@@ -165,3 +165,10 @@ properties:
 
       A timestamp in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to
       nine fractional digits. Examples: "2014-10-02T15:01:23Z" and "2014-10-02T15:01:23.045123456Z".
+  - name: cryptoKeyName
+    type: String
+    description: |
+      The resource name of the Cloud KMS CryptoKey used to encrypt this
+      configuration data, if CMEK was enabled during Security Command Center
+      activation.
+    output: true
