@@ -42,6 +42,10 @@ func DataSourceGoogleFolder() *schema.Resource {
 				Type:     schema.TypeString,
 				Computed: true,
 			},
+			"delete_time": {
+				Type:     schema.TypeString,
+				Computed: true,
+			},
 			"lookup_organization": {
 				Type:     schema.TypeBool,
 				Optional: true,

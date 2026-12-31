@@ -45,6 +45,7 @@ The following attributes are exported:
 * `parent` - The resource name of the parent Folder or Organization.
 * `display_name` - The folder's display name.
 * `create_time` - Timestamp when the Organization was created. A timestamp in RFC3339 UTC "Zulu" format, accurate to nanoseconds. Example: "2014-10-02T15:01:23.045123456Z".
+* `delete_time` - Timestamp when the Folder was requested to be deleted. A timestamp in RFC3339 UTC "Zulu" format, accurate to nanoseconds. Example: "2014-10-02T15:01:23.045123456Z".
 * `lifecycle_state` - The Folder's current lifecycle state.
 * `organization` - If `lookup_organization` is enable, the resource name of the Organization that the folder belongs.
 * `configured_capabilities` - Optional capabilities configured for this folder.
