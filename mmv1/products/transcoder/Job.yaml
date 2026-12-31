@@ -34,8 +34,6 @@ samples:
     steps:
       - name: transcoder_job_basic
         ignore_read_extra:
-          - state
-          - end_time
           # audio_stream.mapping is asynchronously populated by the Transcoder API after
           # Create returns PENDING when omitted.
           - config.0.elementary_streams.2.audio_stream.0.mapping
@@ -47,8 +45,6 @@ samples:
     steps:
       - name: transcoder_job_pubsub
         ignore_read_extra:
-          - state
-          - end_time
           # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
           - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
@@ -61,8 +57,6 @@ samples:
       - name: transcoder_job_encryptions
         min_version: beta
         ignore_read_extra:
-          - state
-          - end_time
           # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
           - config.0.elementary_streams.1.audio_stream.0.mapping
         resource_id_vars:
@@ -73,9 +67,6 @@ samples:
     steps:
       - name: transcoder_job_overlays
         ignore_read_extra:
-          - state
-          - start_time
-          - end_time
           # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
           - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
@@ -85,9 +76,6 @@ samples:
     steps:
       - name: transcoder_job_manifests
         ignore_read_extra:
-          - state
-          - start_time
-          - end_time
           # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
           - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
@@ -97,9 +85,6 @@ samples:
     steps:
       - name: transcoder_job_h265
         ignore_read_extra:
-          - state
-          - start_time
-          - end_time
           # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
           - config.0.elementary_streams.3.audio_stream.0.mapping
         resource_id_vars:
@@ -110,9 +95,6 @@ samples:
     steps:
       - name: transcoder_job_h265_minimal
         ignore_read_extra:
-          - state
-          - start_time
-          - end_time
           # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
           - config.0.elementary_streams.1.audio_stream.0.mapping
         resource_id_vars:
@@ -122,9 +104,6 @@ samples:
     steps:
       - name: transcoder_job_vp9
         ignore_read_extra:
-          - state
-          - start_time
-          - end_time
           # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
           - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
@@ -135,28 +114,18 @@ samples:
     steps:
       - name: transcoder_job_vp9_minimal
         ignore_read_extra:
-          - state
-          - start_time
-          - end_time
           # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
           - config.0.elementary_streams.1.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
   - name: transcoder_job_audio_text_streams
     primary_resource_id: default
-    ignore_read_extra:
-      - state
-      - start_time
-      - end_time
     resource_id_vars:
       bucket_name: transcoder-job
   - name: transcoder_job_audio_text_streams_minimal
     primary_resource_id: default
     exclude_basic_doc: true
     ignore_read_extra:
-      - state
-      - start_time
-      - end_time
       # text_stream.mapping is asynchronously populated by the Transcoder API when omitted.
       - config.0.elementary_streams.2.text_stream.0.mapping
     resource_id_vars:
@@ -185,16 +154,19 @@ properties:
     description: |
       The time the transcoding started.
     output: true
+    volatile: true
   - name: endTime
     type: Time
     description: |
       The time the transcoding finished.
     output: true
+    volatile: true
   - name: state
     type: String
     description: |
       The current state of the job.
     output: true
+    volatile: true
   - name: labels
     type: KeyValueLabels
     description: |

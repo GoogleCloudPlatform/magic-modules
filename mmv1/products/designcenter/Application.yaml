@@ -106,11 +106,10 @@ samples:
     primary_resource_id: 'example'
     exclude_basic_doc: true
     # Switching between shared template revisions triggers an asynchronous
-    # server-side outdated-revision check that updates update_time and
-    # recomputes system-populated roles_apis_config after apply.
+    # server-side outdated-revision check that recomputes system-populated
+    # roles_apis_config after apply.
     ignore_read_extra:
       - 'roles_apis_config'
-      - 'update_time'
     steps:
       - name: 'designcenter_application_shared_template'
         resource_id_vars:
@@ -867,5 +866,6 @@ properties:
   - name: 'updateTime'
     type: Time
     output: true
+    volatile: true
     description: |
       Update time.

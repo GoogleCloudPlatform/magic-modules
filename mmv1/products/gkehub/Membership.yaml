@@ -57,8 +57,6 @@ custom_code:
 samples:
   - name: gkehub_membership_regional
     primary_resource_id: membership
-    ignore_read_extra:
-      - endpoint.0.kubernetes_metadata
     steps:
       - name: gkehub_membership_regional
         resource_id_vars:
@@ -75,8 +73,6 @@ samples:
           name: '"basic" + randomSuffix'
   - name: gkehub_membership_basic
     primary_resource_id: membership
-    ignore_read_extra:
-      - endpoint.0.kubernetes_metadata
     steps:
       - name: gkehub_membership_basic
         resource_id_vars:
@@ -95,8 +91,6 @@ samples:
           deletion_protection: "false"
   - name: gkehub_membership_issuer
     primary_resource_id: membership
-    ignore_read_extra:
-      - endpoint.0.kubernetes_metadata
     steps:
       - name: gkehub_membership_issuer
         resource_id_vars:
@@ -246,6 +240,7 @@ properties:
         description: |
           Useful Kubernetes-specific metadata.
         output: true
+        volatile: true
         properties:
           - name: kubernetesApiServerVersion
             type: String

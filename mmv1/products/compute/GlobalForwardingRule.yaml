@@ -281,6 +281,7 @@ properties:
     description: |
       The extensions that are attached to this ForwardingRule.
     output: true
+    volatile: true
     item_type:
       type: NestedObject
       properties:

@@ -51,13 +51,6 @@ samples:
         resource_id_vars:
           display_name: test-training-pipeline
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_model
     primary_resource_id: model_pipeline
     steps:
@@ -70,13 +63,6 @@ samples:
           bucket_name: test-model-bucket
         test_vars_overrides:
           parent_model: 'bootstrapTestParentModel(t, "us-central1")'
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_dataset
     primary_resource_id: dataset_pipeline
     steps:
@@ -86,13 +72,6 @@ samples:
           dataset_name: test-dataset
           bucket_name: test-bucket
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_encryption
     primary_resource_id: encryption_pipeline
     bootstrap_iam:
@@ -107,13 +86,6 @@ samples:
           kms_key_name: kms-key
         test_vars_overrides:
           kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_predefined_split
     primary_resource_id: predefined_split_pipeline
     exclude_basic_doc: true
@@ -124,13 +96,6 @@ samples:
           dataset_name: test-dataset-predefined
           bucket_name: test-bucket-predefined
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_timestamp_split
     primary_resource_id: timestamp_split_pipeline
     exclude_basic_doc: true
@@ -141,13 +106,6 @@ samples:
           dataset_name: test-dataset-timestamp
           bucket_name: test-bucket-timestamp
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_stratified_split
     primary_resource_id: stratified_split_pipeline
     exclude_basic_doc: true
@@ -158,13 +116,6 @@ samples:
           dataset_name: test-dataset-stratified
           bucket_name: test-bucket-stratified
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_fraction_split
     primary_resource_id: fraction_split_pipeline
     exclude_basic_doc: true
@@ -175,13 +126,6 @@ samples:
           dataset_name: test-dataset-fraction
           bucket_name: test-bucket-fraction
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_saved_query
     primary_resource_id: saved_query_pipeline
     exclude_basic_doc: true
@@ -197,13 +141,6 @@ samples:
         test_vars_overrides:
           dataset_id: 'bootstrapTestDatasetWithSavedQuery(t, "us-central1").DatasetId'
           saved_query_id: 'bootstrapTestDatasetWithSavedQuery(t, "us-central1").SavedQueryId'
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_liveness_probe_exec
     primary_resource_id: liveness_probe_exec_pipeline
     exclude_basic_doc: true
@@ -213,13 +150,6 @@ samples:
           display_name: test-tp-liveness-exec
           model_name: test-model-live-exec
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_liveness_probe_http_get
     primary_resource_id: liveness_probe_http_get_pipeline
     exclude_basic_doc: true
@@ -229,13 +159,6 @@ samples:
           display_name: test-tp-liveness-http
           model_name: test-model-live-http
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_liveness_probe_http_get_minimal
     primary_resource_id: liveness_probe_http_get_min_pipeline
     exclude_basic_doc: true
@@ -245,13 +168,6 @@ samples:
           display_name: test-tp-liveness-http-min
           model_name: test-model-live-http-min
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_liveness_probe_http_get_header_minimal
     primary_resource_id: liveness_probe_http_get_hdr_min_pipeline
     exclude_basic_doc: true
@@ -261,13 +177,6 @@ samples:
           display_name: test-tp-liveness-hdr-min
           model_name: test-model-live-hdr-min
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_liveness_probe_grpc
     primary_resource_id: liveness_probe_grpc_pipeline
     exclude_basic_doc: true
@@ -277,13 +186,6 @@ samples:
           display_name: test-tp-liveness-grpc
           model_name: test-model-live-grpc
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_liveness_probe_grpc_minimal
     primary_resource_id: liveness_probe_grpc_min_pipeline
     exclude_basic_doc: true
@@ -293,13 +195,6 @@ samples:
           display_name: test-tp-liveness-grpc-min
           model_name: test-model-live-grpc-min
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_liveness_probe_tcp_socket
     primary_resource_id: liveness_probe_tcp_socket_pipeline
     exclude_basic_doc: true
@@ -309,13 +204,6 @@ samples:
           display_name: test-tp-liveness-tcp
           model_name: test-model-live-tcp
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_liveness_probe_tcp_socket_minimal
     primary_resource_id: liveness_probe_tcp_socket_min_pipeline
     exclude_basic_doc: true
@@ -325,13 +213,6 @@ samples:
           display_name: test-tp-liveness-tcp-min
           model_name: test-model-live-tcp-min
           model_id: test-model-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_health_probe_http_get
     primary_resource_id: http_get_pipeline
     exclude_basic_doc: true
@@ -341,13 +222,6 @@ samples:
           display_name: hp-http-get
           model_name: hp-http-get-model
           model_id: hp-http-get-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_health_probe_grpc
     primary_resource_id: grpc_pipeline
     exclude_basic_doc: true
@@ -357,13 +231,6 @@ samples:
           display_name: hp-grpc
           model_name: hp-grpc-model
           model_id: hp-grpc-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
   - name: vertex_ai_training_pipeline_health_probe_tcp_socket
     primary_resource_id: tcp_socket_pipeline
     exclude_basic_doc: true
@@ -373,13 +240,6 @@ samples:
           display_name: hp-tcp-socket
           model_name: hp-tcp-socket-model
           model_id: hp-tcp-socket-id
-        ignore_read_extra:
-          - end_time
-          - error
-          - start_time
-          - state
-          - training_task_metadata
-          - update_time
 parameters:
   - name: region
     type: String
@@ -916,11 +776,13 @@ properties:
     description: |
       The detailed state of the pipeline.
     output: true
+    volatile: true
   - name: error
     type: NestedObject
     description: |
       Only populated when the pipeline's state is PIPELINE_STATE_FAILED or PIPELINE_STATE_CANCELLED.
     output: true
+    volatile: true
     properties:
       - name: code
         type: Integer
@@ -940,18 +802,22 @@ properties:
     description: |
       Time when the TrainingPipeline for the first time entered the PIPELINE_STATE_RUNNING state.
     output: true
+    volatile: true
   - name: endTime
     type: String
     description: |
       Time when the TrainingPipeline entered any of the following states: PIPELINE_STATE_SUCCEEDED, PIPELINE_STATE_FAILED, PIPELINE_STATE_CANCELLED.
     output: true
+    volatile: true
   - name: updateTime
     type: String
     description: |
       Time when the TrainingPipeline was most recently updated.
     output: true
+    volatile: true
   - name: trainingTaskMetadata
     type: JsonValue
     description: |
       The metadata information as specified in the training_task_definition's metadata.
     output: true
+    volatile: true

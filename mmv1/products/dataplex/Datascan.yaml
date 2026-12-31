@@ -100,8 +100,6 @@ samples:
           datascan_name: dataprofile-onetime
         test_env_vars:
           project_name: PROJECT_NAME
-        ignore_read_extra:
-          - execution_status.0.latest_job_end_time
   - name: dataplex_datascan_basic_quality
     primary_resource_id: basic_quality
     steps:
@@ -137,8 +135,6 @@ samples:
           datascan_name: dataquality-onetime
         test_env_vars:
           project_name: PROJECT_NAME
-        ignore_read_extra:
-          - execution_status.0.latest_job_end_time
   - name: dataplex_datascan_basic_discovery
     primary_resource_id: basic_discovery
     steps:
@@ -167,8 +163,6 @@ samples:
         test_env_vars:
           project_name: PROJECT_NAME
           location: REGION
-        ignore_read_extra:
-          - execution_status.0.latest_job_end_time
   - name: dataplex_datascan_documentation
     primary_resource_id: documentation
     steps:
@@ -210,8 +204,6 @@ samples:
           datascan_name: datadocumentation-onetime
         test_env_vars:
           project_name: PROJECT_NAME
-        ignore_read_extra:
-          - execution_status.0.latest_job_end_time
   - name: dataplex_datascan_execution_identity_user_credential
     primary_resource_id: identity_user_credential
     steps:
@@ -220,8 +212,6 @@ samples:
           datascan_name: dataplex-id-user-cred
         test_env_vars:
           project_name: PROJECT_NAME
-        ignore_read_extra:
-          - execution_status.0.latest_job_end_time
   - name: dataplex_datascan_execution_identity_service_account
     primary_resource_id: identity_service_account
     external_providers: [time]
@@ -430,6 +420,7 @@ properties:
         description: |
           The time when the latest DataScanJob ended.
         output: true
+        volatile: true
       - name: latestJobStartTime
         type: String
         description: |

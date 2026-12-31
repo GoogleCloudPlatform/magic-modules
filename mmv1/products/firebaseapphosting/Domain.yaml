@@ -68,9 +68,6 @@ samples:
     primary_resource_id: example
     steps:
       - name: firebase_app_hosting_domain_full
-        ignore_read_extra:
-          # This isn't guaranteed to be set right away.
-          - custom_domain_status
         resource_id_vars:
           backend_id: domain-full
           service_act_id: sa-id
@@ -107,6 +104,7 @@ properties:
     type: NestedObject
     description: The status of a custom domain's linkage to the Backend.
     output: true
+    volatile: true
     properties:
       - name: certState
         type: String

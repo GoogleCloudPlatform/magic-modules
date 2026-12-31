@@ -50,9 +50,6 @@ samples:
           kms_key_name: kms-name
         test_vars_overrides:
           kms_key_name: kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name
-        # state.0.disk_utilization_bytes can grow asynchronously as storage initializes after creation.
-        ignore_read_extra:
-          - state.0.disk_utilization_bytes
 parameters:
   - name: region
     type: String
@@ -104,3 +101,4 @@ properties:
         description: |
           The disk utilization of the MetadataStore in bytes.
         output: true
+        volatile: true

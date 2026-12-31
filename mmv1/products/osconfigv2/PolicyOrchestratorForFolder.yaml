@@ -1024,6 +1024,7 @@ properties:
     type: NestedObject
     description: Describes the state of the orchestration process.
     output: true
+    volatile: true
     properties:
       - name: currentIterationState
         type: NestedObject

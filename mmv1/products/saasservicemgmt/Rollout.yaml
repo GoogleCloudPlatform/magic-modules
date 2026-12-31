@@ -55,18 +55,6 @@ samples:
       rolloutkind_name: example-rolloutkind
       saas_name: example-saas
       unitkind_name: example-unitkind
-    # The rollout progresses asynchronously after Create, refreshing
-    # output-only state, timestamps, etag, root_rollout, and stats.
-    ignore_read_extra:
-      - end_time
-      - etag
-      - root_rollout
-      - start_time
-      - state
-      - state_message
-      - state_transition_time
-      - stats
-      - update_time
     steps:
       - name: saas_runtime_rollout_basic
   - name: saas_runtime_rollout_full
@@ -82,18 +70,6 @@ samples:
       rolloutkind_name: example-rolloutkind
       saas_name: example-saas
       unitkind_name: example-unitkind
-    # The rollout progresses asynchronously after Create/Update, refreshing
-    # output-only state, timestamps, etag, root_rollout, and stats.
-    ignore_read_extra:
-      - end_time
-      - etag
-      - root_rollout
-      - start_time
-      - state
-      - state_message
-      - state_transition_time
-      - stats
-      - update_time
     steps:
       - name: saas_runtime_rollout_full
         vars:
@@ -208,6 +184,7 @@ properties:
       yet. Once set, the rollout is in terminal state and all the results are
       final.
     output: true
+    volatile: true
   - name: etag
     type: String
     description: |-
@@ -215,6 +192,7 @@ properties:
       resource. It can be used to confirm that the client and server agree on
       the ordering of a resource being written.
     output: true
+    volatile: true
   - name: labels
     type: KeyValueLabels
     description: |-
@@ -270,12 +248,14 @@ properties:
 
       "projects/{project}/locations/{location}/rollouts/{rollout_id}"
     output: true
+    volatile: true
   - name: startTime
     type: String
     description: |-
       The time when the rollout started executing. Will be empty if the rollout
       hasn't started yet.
     output: true
+    volatile: true
   - name: state
     type: String
     description: |-
@@ -291,20 +271,24 @@ properties:
       ROLLOUT_STATE_RESUMING
       ROLLOUT_STATE_PAUSING
     output: true
+    volatile: true
   - name: stateMessage
     type: String
     description: |-
       Human readable message indicating details about the last state transition.
     output: true
+    volatile: true
   - name: stateTransitionTime
     type: String
     description: |-
       The time when the rollout transitioned into its current state.
     output: true
+    volatile: true
   - name: stats
     type: NestedObject
     description: Details about the progress of the rollout.
     output: true
+    volatile: true
     properties:
       - name: estimatedTotalUnitCount
         type: Integer
@@ -364,3 +348,4 @@ properties:
       change to the resource made by users must refresh this value.
       Changes to a resource made by the service should refresh this value.
     output: true
+    volatile: true

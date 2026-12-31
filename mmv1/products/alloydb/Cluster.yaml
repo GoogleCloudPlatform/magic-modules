@@ -121,7 +121,6 @@ samples:
           network_name: compute.BootstrapSharedTestNetwork(t, "alloydb-instance-basic")
         ignore_read_extra:
           - deletion_protection
-          - reconciling
           - update_time
   - name: alloydb_secondary_cluster_basic
     primary_resource_id: secondary
@@ -251,9 +250,8 @@ samples:
     test_vars_overrides:
       network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
     ignore_read_extra:
-      # reconciling is transient and deletion_protection is a client-side field not returned on read.
+      # deletion_protection is a client-side field not returned by the API on read.
       - deletion_protection
-      - reconciling
     steps:
       - name: alloydb_secondary_cluster_mandatory_fields
   - name: alloydb_secondary_cluster_update
@@ -264,9 +262,8 @@ samples:
     test_vars_overrides:
       network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
     ignore_read_extra:
-      # reconciling is transient and deletion_protection is a client-side field not returned on read.
+      # deletion_protection is a client-side field not returned by the API on read.
       - deletion_protection
-      - reconciling
     steps:
       - name: alloydb_secondary_cluster_mandatory_fields
       - name: alloydb_secondary_cluster_update
@@ -280,9 +277,8 @@ samples:
       network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
       kms_key_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east1", "tf-bootstrap-alloydb-secondary-key1").CryptoKey.Name
     ignore_read_extra:
-      # reconciling is transient and deletion_protection is a client-side field not returned on read.
+      # deletion_protection is a client-side field not returned by the API on read.
       - deletion_protection
-      - reconciling
     steps:
       - name: alloydb_secondary_cluster_using_cmek
   - name: alloydb_secondary_cluster_with_network_config
@@ -293,9 +289,8 @@ samples:
     test_vars_overrides:
       network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
     ignore_read_extra:
-      # reconciling is transient and deletion_protection is a client-side field not returned on read.
+      # deletion_protection is a client-side field not returned by the API on read.
       - deletion_protection
-      - reconciling
     steps:
       - name: alloydb_secondary_cluster_with_network_config
   - name: alloydb_secondary_cluster_with_network_config_and_ip_range
@@ -308,9 +303,8 @@ samples:
       network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
       address_name: compute.BootstrapSharedTestGlobalAddress(t, "alloydb-1")
     ignore_read_extra:
-      # reconciling is transient and deletion_protection is a client-side field not returned on read.
+      # deletion_protection is a client-side field not returned by the API on read.
       - deletion_protection
-      - reconciling
     steps:
       - name: alloydb_secondary_cluster_with_network_config_and_ip_range
   - name: alloydb_secondary_cluster_promote
@@ -321,9 +315,8 @@ samples:
     test_vars_overrides:
       network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
     ignore_read_extra:
-      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      # deletion_protection and deletion_policy are client-side fields not returned on read.
       - deletion_protection
-      - reconciling
       - deletion_policy
     steps:
       - name: alloydb_secondary_cluster_with_instance
@@ -336,9 +329,8 @@ samples:
     test_vars_overrides:
       network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
     ignore_read_extra:
-      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      # deletion_protection and deletion_policy are client-side fields not returned on read.
       - deletion_protection
-      - reconciling
       - deletion_policy
     steps:
       - name: alloydb_secondary_cluster_with_instance
@@ -351,9 +343,8 @@ samples:
     test_vars_overrides:
       network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
     ignore_read_extra:
-      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      # deletion_protection and deletion_policy are client-side fields not returned on read.
       - deletion_protection
-      - reconciling
       - deletion_policy
     steps:
       - name: alloydb_secondary_cluster_with_instance
@@ -367,9 +358,8 @@ samples:
     test_vars_overrides:
       network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
     ignore_read_extra:
-      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      # deletion_protection and deletion_policy are client-side fields not returned on read.
       - deletion_protection
-      - reconciling
       - deletion_policy
     steps:
       - name: alloydb_secondary_cluster_with_instance
@@ -385,9 +375,8 @@ samples:
       network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
       address_name: compute.BootstrapSharedTestGlobalAddress(t, "alloydb-1")
     ignore_read_extra:
-      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      # deletion_protection and deletion_policy are client-side fields not returned on read.
       - deletion_protection
-      - reconciling
       - deletion_policy
     steps:
       - name: alloydb_secondary_cluster_with_instance_and_ip_range
@@ -400,9 +389,8 @@ samples:
     test_vars_overrides:
       network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
     ignore_read_extra:
-      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      # deletion_protection and deletion_policy are client-side fields not returned on read.
       - deletion_protection
-      - reconciling
       - deletion_policy
     steps:
       - name: alloydb_secondary_cluster_with_instance
@@ -417,9 +405,8 @@ samples:
     test_vars_overrides:
       network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
     ignore_read_extra:
-      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      # deletion_protection and deletion_policy are client-side fields not returned on read.
       - deletion_protection
-      - reconciling
       - deletion_policy
     steps:
       - name: alloydb_secondary_cluster_with_instance
@@ -587,6 +574,7 @@ properties:
       Set to true if the current state of Cluster does not match the user's intended state, and the service is actively updating the resource to reconcile them.
       This can happen due to user-triggered updates or system actions like failover or maintenance.
     output: true
+    volatile: true
   - name: state
     type: String
     description: Output only. The current serving state of the cluster.

@@ -44,8 +44,6 @@ samples:
         resource_id_vars:
           skill_id: ar-skill
           revision: ar-rev
-        ignore_read_extra:
-          - scan_result
   - name: agent_registry_skill_revision_gcs_source
     primary_resource_id: default
     steps:
@@ -54,8 +52,6 @@ samples:
           skill_id: ar-skill-gcs
           bucket: ar-skill-bucket
           revision: ar-rev-gcs
-        ignore_read_extra:
-          - scan_result
 
 parameters:
   - name: location
@@ -141,6 +137,7 @@ properties:
     description: |
       Scan result of the skill revision.
     output: true
+    volatile: true
     properties:
       - name: scanState
         type: String

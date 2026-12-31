@@ -51,10 +51,6 @@ samples:
         test_env_vars:
           location: 'REGION'
           service_account: 'SERVICE_ACCT'
-        ignore_read_extra:
-          - last_scheduled_run_response
-          - next_run_time
-          - started_run_count
   - name: 'colab_schedule_paused'
     primary_resource_id: 'schedule'
     steps:
@@ -68,9 +64,6 @@ samples:
           service_account: 'SERVICE_ACCT'
         ignore_read_extra:
           - desired_state
-          - last_scheduled_run_response
-          - next_run_time
-          - started_run_count
   - name: 'colab_schedule_full'
     primary_resource_id: 'schedule'
     min_version: beta
@@ -99,10 +92,6 @@ samples:
           end_time: 'time.Date(time.Now().Year(), 12, 31, 0, 0, 0, 0, time.Now().Location()).AddDate(0, 0, 10).Format(time.RFC3339)'
           # for backward compatible
           secret: '"secret" + randomSuffix'
-        ignore_read_extra:
-          - last_scheduled_run_response
-          - next_run_time
-          - started_run_count
   - name: colab_schedule_notebook_full
     primary_resource_id: schedule
     steps:
@@ -119,10 +108,6 @@ samples:
           service_account: 'SERVICE_ACCT'
         test_vars_overrides:
           key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
-        ignore_read_extra:
-          - last_scheduled_run_response
-          - next_run_time
-          - started_run_count
   - name: colab_schedule_pipeline
     primary_resource_id: schedule
     steps:
@@ -144,10 +129,6 @@ samples:
           failure_policy: PIPELINE_FAILURE_POLICY_FAIL_FAST
         test_vars_overrides:
           key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
-        ignore_read_extra:
-          - last_scheduled_run_response
-          - next_run_time
-          - started_run_count
       - name: colab_schedule_pipeline
         resource_id_vars:
           storage_bucket: pipeline-job
@@ -166,10 +147,6 @@ samples:
           failure_policy: PIPELINE_FAILURE_POLICY_FAIL_SLOW
         test_vars_overrides:
           key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
-        ignore_read_extra:
-          - last_scheduled_run_response
-          - next_run_time
-          - started_run_count
   - name: colab_schedule_workbench_runtime_vm
     primary_resource_id: schedule
     steps:
@@ -179,10 +156,6 @@ samples:
           bucket: 'my_bucket'
         test_env_vars:
           service_account: 'SERVICE_ACCT'
-        ignore_read_extra:
-          - last_scheduled_run_response
-          - next_run_time
-          - started_run_count
   - name: colab_schedule_workbench_runtime_vm_name
     primary_resource_id: schedule
     exclude_basic_doc: true
@@ -193,10 +166,6 @@ samples:
           bucket: 'my_bucket'
         test_env_vars:
           service_account: 'SERVICE_ACCT'
-        ignore_read_extra:
-          - last_scheduled_run_response
-          - next_run_time
-          - started_run_count
   - name: colab_schedule_workbench_runtime_custom_container
     primary_resource_id: schedule
     steps:
@@ -206,10 +175,6 @@ samples:
           bucket: 'my_bucket'
         test_env_vars:
           service_account: 'SERVICE_ACCT'
-        ignore_read_extra:
-          - last_scheduled_run_response
-          - next_run_time
-          - started_run_count
   - name: colab_schedule_workbench_runtime_custom_container_no_tag
     primary_resource_id: schedule
     exclude_basic_doc: true
@@ -220,10 +185,6 @@ samples:
           bucket: 'my_bucket'
         test_env_vars:
           service_account: 'SERVICE_ACCT'
-        ignore_read_extra:
-          - last_scheduled_run_response
-          - next_run_time
-          - started_run_count
 virtual_fields:
   - name: 'desired_state'
     description: |
@@ -700,6 +661,7 @@ properties:
   - name: 'lastScheduledRunResponse'
     type: NestedObject
     output: true
+    volatile: true
     description: Status of a scheduled run.
     properties:
       - name: 'runResponse'
@@ -717,10 +679,12 @@ properties:
     type: String
     description: Timestamp when this Schedule should schedule the next run. Having a next_run_time in the past means the runs are being started behind schedule.
     output: true
+    volatile: true
   - name: 'startedRunCount'
     type: String
     description: The number of runs started by this schedule.
     output: true
+    volatile: true
   - name: 'updateTime'
     type: String
     description: Timestamp when this Schedule was updated.

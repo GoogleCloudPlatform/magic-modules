@@ -82,9 +82,6 @@ samples:
       policy_orchestrator_id: test-po
       orchestrated_resource_id: test-orchestrated-resource
       os_policy_id: test-os-policy
-    ignore_read_extra:
-      # orchestration_state contains dynamic status fields (e.g. performed_actions, progress) that advance asynchronously in the background as the orchestrator runs.
-      - orchestration_state
     steps:
       - name: osconfigv2_policy_orchestrator_basic
       - name: osconfigv2_policy_orchestrator_update
@@ -1042,6 +1039,7 @@ properties:
     type: NestedObject
     description: Describes the state of the orchestration process.
     output: true
+    volatile: true
     properties:
       - name: currentIterationState
         type: NestedObject

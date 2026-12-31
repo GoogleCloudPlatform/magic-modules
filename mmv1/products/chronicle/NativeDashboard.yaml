@@ -31,8 +31,6 @@ samples:
     primary_resource_id: my_basic_dashboard
     steps:
       - name: chronicle_nativedashboard_basic
-        ignore_read_extra:
-          - "last_viewed_time"
         resource_id_vars:
           dashboard_name: 'dashboard'
           dashboard_description: 'dashboard_description'
@@ -46,9 +44,6 @@ samples:
     exclude_basic_doc: true
     test_env_vars:
       chronicle_id: CHRONICLE_ID
-    ignore_read_extra:
-      # Server-managed timestamp updated on view/read, matching existing sample.
-      - last_viewed_time
     steps:
       - name: chronicle_nativedashboard_update_basic
       - name: chronicle_nativedashboard_update
@@ -104,6 +99,7 @@ properties:
       - name: lastViewedTime
         type: String
         output: true
+        volatile: true
         description: The time when this dashboard was last viewed.
   - name: definition
     type: NestedObject

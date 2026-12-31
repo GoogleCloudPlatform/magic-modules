@@ -56,8 +56,6 @@ samples:
       project: BootstrapApihubInstanceProject(t)
       api: BootstrapApihubSpecApi(t)
       version: BootstrapApihubSpecVersion(t)
-    ignore_read_extra:
-      - update_time
     steps:
       - name: apihub_spec_source_uri
         vars:
@@ -92,9 +90,8 @@ samples:
       api: BootstrapApihubSpecApi(t)
       version: BootstrapApihubSpecVersion(t)
     ignore_read_extra:
-      # Async standard-linter can populate lint_response and bump update_time between Apply and ImportState.
+      # Async standard-linter can populate lint_response between Apply and ImportState.
       - lint_response
-      - update_time
     steps:
       - name: apihub_spec_contents
       - name: apihub_spec_contents_update
@@ -616,3 +613,4 @@ properties:
     type: String
     description: The time at which the spec was last updated.
     output: true
+    volatile: true

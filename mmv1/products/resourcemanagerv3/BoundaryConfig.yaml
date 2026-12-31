@@ -85,8 +85,6 @@ samples:
         resource_id_vars:
           folder_name: 'bndcfg-fldr'
           tag_key_short_name: 'boundary-config-tag-key'
-        ignore_read_extra:
-          - 'update_time'
       - name: 'resource_manager_boundary_config_update'
         test_env_vars:
           org_id: 'ORG_ID'
@@ -95,8 +93,6 @@ samples:
           folder_name: 'bndcfg-fldr'
           tag_key_short_name: 'boundary-config-tag-key'
           tag_key_short_name_2: 'boundary-config-tag-key-2'
-        ignore_read_extra:
-          - 'update_time'
 parameters:
   - name: 'parent'
     type: String
@@ -140,3 +136,4 @@ properties:
     description: |
       The most recent time this BoundaryConfig was modified.
     output: true
+    volatile: true

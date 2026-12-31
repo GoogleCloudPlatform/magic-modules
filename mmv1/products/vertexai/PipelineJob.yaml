@@ -51,15 +51,10 @@ samples:
         resource_id_vars:
           pipeline_job_id: 'example-pipeline-job'
           storage_bucket: 'example-pipeline-bucket'
+        # The API populates both deploymentSpec and deploymentConfig in pipeline_spec on read even when only one is configured, and diff_suppress_func does not apply during ImportStateVerify; deletion_policy is a client-side virtual field.
         ignore_read_extra:
           - 'deletion_policy'
-          - 'end_time'
-          - 'error'
-          - 'job_detail'
           - 'pipeline_spec'
-          - 'start_time'
-          - 'state'
-          - 'update_time'
   - name: 'vertex_ai_pipeline_job_full'
     primary_resource_id: 'pipeline_job'
     bootstrap_iam:
@@ -81,15 +76,10 @@ samples:
           kms_key_name: 'example-key'
         test_vars_overrides:
           kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
+        # The API populates both deploymentSpec and deploymentConfig in pipeline_spec on read even when only one is configured, and diff_suppress_func does not apply during ImportStateVerify; deletion_policy is a client-side virtual field.
         ignore_read_extra:
           - 'deletion_policy'
-          - 'end_time'
-          - 'error'
-          - 'job_detail'
           - 'pipeline_spec'
-          - 'start_time'
-          - 'state'
-          - 'update_time'
   - name: 'vertex_ai_pipeline_job_persistent_resource'
     primary_resource_id: 'pipeline_job'
     min_version: 'beta'
@@ -100,15 +90,10 @@ samples:
           pipeline_job_id: 'example-pipeline-job-pr'
           persistent_resource_id: 'example-persistent-resource'
           storage_bucket: 'example-pipeline-bucket-pr'
+        # The API populates both deploymentSpec and deploymentConfig in pipeline_spec on read even when only one is configured, and diff_suppress_func does not apply during ImportStateVerify; deletion_policy is a client-side virtual field.
         ignore_read_extra:
           - 'deletion_policy'
-          - 'end_time'
-          - 'error'
-          - 'job_detail'
           - 'pipeline_spec'
-          - 'start_time'
-          - 'state'
-          - 'update_time'
 virtual_fields:
   - name: 'deletion_policy'
     description: |
@@ -158,16 +143,19 @@ properties:
     description: |
       Pipeline start time in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits.
     output: true
+    volatile: true
   - name: 'endTime'
     type: String
     description: |
       Pipeline end time in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits.
     output: true
+    volatile: true
   - name: 'updateTime'
     type: String
     description: |
       Timestamp when this PipelineJob was most recently updated in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits.
     output: true
+    volatile: true
   - name: 'pipelineSpec'
     type: JsonValue
     description: |
@@ -179,6 +167,7 @@ properties:
     description: |
       The detailed state of the job.
     output: true
+    volatile: true
   - name: 'templateUri'
     type: String
     description: |
@@ -329,6 +318,7 @@ properties:
     description: |
       The error that occurred during pipeline execution. Only populated when the pipeline's state is FAILED or CANCELLED.
     output: true
+    volatile: true
     properties:
       - name: 'code'
         type: Integer
@@ -352,6 +342,7 @@ properties:
     description: |
       The details of pipeline run. Not available in the list view.
     output: true
+    volatile: true
     properties:
       - name: 'pipelineContext'
         type: NestedObject

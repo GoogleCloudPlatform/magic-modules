@@ -54,8 +54,6 @@ samples:
       - name: storage_anywhere_cache_basic
         resource_id_vars:
           bucket_name: bucket-name
-        ignore_read_extra:
-          - update_time
 parameters:
   - name: bucket
     type: ResourceRef
@@ -95,6 +93,7 @@ properties:
   - name: updateTime
     type: Time
     output: true
+    volatile: true
     description: The modification time of the cache instance metadata in RFC 3339 format.
   - name: pendingUpdate
     type: Boolean
