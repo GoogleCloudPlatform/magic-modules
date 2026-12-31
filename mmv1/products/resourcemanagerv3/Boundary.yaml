@@ -69,10 +69,6 @@ samples:
           tag_key_short_name: 'bndkey'
           tag_value_short_name: 'bndval'
           boundary_id: 'bnd'
-        # Background membership recomputation asynchronously updates update_time
-        # after create/update completes.
-        ignore_read_extra:
-          - 'update_time'
       - name: 'resource_manager_boundary_basic_update'
         test_env_vars:
           org_id: 'ORG_ID'
@@ -82,10 +78,6 @@ samples:
           tag_key_short_name: 'bndkey'
           tag_value_short_name: 'bndval'
           boundary_id: 'bnd'
-        # Background membership recomputation asynchronously updates update_time
-        # after create/update completes.
-        ignore_read_extra:
-          - 'update_time'
 parameters:
   - name: 'parent'
     type: String
@@ -182,3 +174,4 @@ properties:
     description: |
       The most recent time this Boundary was modified.
     output: true
+    volatile: true
