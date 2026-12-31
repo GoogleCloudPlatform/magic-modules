@@ -281,6 +281,7 @@ properties:
       An array of the consumer forwarding rules connected to this service
       attachment.
     output: true
+    volatile: true
     item_type:
       type: NestedObject
       properties:
