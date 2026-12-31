@@ -1,0 +1,179 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: EvaluationSet
+description: |
+  An EvaluationSet is a collection of related EvaluationItems that are evaluated together
+  in Vertex AI.
+references:
+  guides:
+    'Official Documentation': 'https://cloud.google.com/vertex-ai/generative-ai/docs/models/evaluation-overview'
+  api: 'https://cloud.google.com/vertex-ai/docs/reference/rest'
+base_url: projects/{{project}}/locations/{{region}}/evaluationSets
+self_link: projects/{{project}}/locations/{{region}}/evaluationSets/{{name}}
+create_url: projects/{{project}}/locations/{{region}}/evaluationSets
+id_format: projects/{{project}}/locations/{{region}}/evaluationSets/{{name}}
+import_format:
+  - projects/{{project}}/locations/{{region}}/evaluationSets/{{name}}
+update_verb: PATCH
+update_mask: true
+generate_list_resource: true
+sweeper:
+  identifier_field: displayName
+  url_substitutions:
+    - region: us-central1
+    - region: us-east1
+async:
+  type: OpAsync
+  operation:
+    base_url: '{{op_id}}'
+  actions: ['delete']
+samples:
+  - name: vertex_ai_evaluation_set_basic
+    primary_resource_id: evaluation_set
+    resource_id_vars:
+      display_name: eval-set-basic
+      item_display_name: eval-item-basic
+  - name: vertex_ai_evaluation_set_full
+    primary_resource_id: evaluation_set
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@gcp-sa-aiplatform.iam.gserviceaccount.com"
+        role: "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+    resource_id_vars:
+      display_name: eval-set
+      item_display_name: eval-item
+      item_2_display_name: eval-item-2
+      kms_key_name: projects/my-project/locations/us-east1/keyRings/my-kr/cryptoKeys/my-key
+    test_vars_overrides:
+      kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-east1").CryptoKey.Name'
+    steps:
+      - name: vertex_ai_evaluation_set_full
+      - name: vertex_ai_evaluation_set_full_update
+      - name: vertex_ai_evaluation_set_full_unset_fields
+      - name: vertex_ai_evaluation_set_full_unset_agent_configs
+parameters:
+  - name: region
+    type: String
+    description: The region of the EvaluationSet. eg us-central1
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The short name of the EvaluationSet (the final component of the resource name).
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+  - name: displayName
+    type: String
+    description: |
+      The user-friendly display name for the EvaluationSet.
+    required: true
+    immutable: true
+  - name: evaluationItems
+    type: Array
+    description: |
+      The EvaluationItems that are part of this EvaluationSet.
+      Format: `projects/{project}/locations/{location}/evaluationItems/{evaluationItem}`.
+    required: true
+    diff_suppress_func: 'tpgresource.ProjectNumberDiffSuppress'
+    item_type:
+      type: String
+  - name: metadata
+    type: JsonValue
+    description: |
+      User-defined metadata for this EvaluationSet as a JSON string.
+    immutable: true
+  - name: labels
+    type: KeyValueLabels
+    description: |
+      The labels with user-defined metadata to organize your EvaluationSets.
+  - name: agentConfigs
+    type: Map
+    description: |
+      Static configurations for each agent associated with the items in this set.
+      The key (`name`) is the agent identifier (matching the `author` field in `events`),
+      and the value is the static configuration of the agent.
+    key_name: name
+    value_type:
+      type: NestedObject
+      properties:
+        - name: agentId
+          type: String
+          description: |
+            Unique identifier of the agent. This ID is used to refer to this agent,
+            for example in `AgentEvent.author` or in the `sub_agents` field. It must
+            be unique within the `agent_configs` map.
+          required: true
+        - name: agentType
+          type: String
+          description: |
+            The type or class of the agent (for example, `"LlmAgent"`, `"RouterAgent"`,
+            `"ToolUseAgent"`). Useful for the autorater to understand the expected
+            behavior of the agent.
+        - name: description
+          type: String
+          description: |
+            A high-level description of the agent's role and responsibilities.
+            Critical for evaluating if the agent is routing tasks correctly.
+        - name: instruction
+          type: String
+          description: |
+            Provides instructions for the LLM model, guiding the agent's behavior.
+            Can be static or dynamic. Dynamic instructions can contain placeholders
+            like `{variable_name}` that will be resolved at runtime using the
+            `AgentEvent.state_delta` field.
+        - name: tools
+          type: JsonValue
+          description: |
+            The list of tools available to this agent, encoded as a JSON array string
+            (using camelCase field names matching the REST API).
+            See the [API documentation](https://cloud.google.com/vertex-ai/docs/reference/rest/v1/projects.locations.cachedContents#Tool)
+            for the full schema.
+        - name: subAgents
+          type: Array
+          description: |
+            The list of valid agent IDs that this agent can delegate to. This defines
+            the directed edges in the multi-agent system graph topology.
+          item_type:
+            type: String
+  - name: encryptionSpec
+    type: NestedObject
+    description: |
+      Customer-managed encryption key spec for this EvaluationSet. If set, this
+      EvaluationSet and its sub-resources will be secured by this key.
+    immutable: true
+    properties:
+      - name: kmsKeyName
+        type: String
+        description: |
+          The Cloud KMS resource identifier of the customer managed encryption key
+          used to protect the resource. The key must be in the same region as the
+          resource and have the format
+          `projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}`.
+        required: true
+        immutable: true
+  - name: createTime
+    type: String
+    description: |
+      The timestamp of when the EvaluationSet was created in RFC3339 UTC "Zulu" format,
+      with nanosecond resolution and up to nine fractional digits.
+    output: true
+  - name: updateTime
+    type: String
+    description: |
+      The timestamp of when the EvaluationSet was last updated in RFC3339 UTC "Zulu" format,
+      with nanosecond resolution and up to nine fractional digits.
+    output: true

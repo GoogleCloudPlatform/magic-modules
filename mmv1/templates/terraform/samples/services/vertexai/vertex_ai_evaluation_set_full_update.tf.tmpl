@@ -1,0 +1,67 @@
+resource "google_vertex_ai_evaluation_item" "evaluation_item" {
+  region               = "us-east1"
+  display_name         = "{{index $.ResourceIdVars "item_display_name"}}"
+  evaluation_item_type = "REQUEST"
+  evaluation_request {
+    prompt {
+      text = "hello"
+    }
+  }
+}
+
+resource "google_vertex_ai_evaluation_item" "evaluation_item_2" {
+  region               = "us-east1"
+  display_name         = "{{index $.ResourceIdVars "item_2_display_name"}}"
+  evaluation_item_type = "REQUEST"
+  evaluation_request {
+    prompt {
+      text = "What is the largest planet in our solar system?"
+    }
+  }
+}
+
+resource "google_vertex_ai_evaluation_set" "{{$.PrimaryResourceId}}" {
+  region       = "us-east1"
+  display_name = "{{index $.ResourceIdVars "display_name"}}"
+  evaluation_items = [
+    google_vertex_ai_evaluation_item.evaluation_item.id,
+    google_vertex_ai_evaluation_item.evaluation_item_2.id,
+  ]
+  metadata = jsonencode({
+    "env" = "test"
+  })
+  labels = {
+    env  = "prod"
+    team = "evaluation"
+  }
+  encryption_spec {
+    kms_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
+  }
+  agent_configs {
+    name        = "coordinator_agent"
+    agent_id    = "coordinator_agent"
+    agent_type  = "LlmAgent"
+    description = "Coordinates multi-step evaluation workflows."
+    instruction = "Coordinate sub-agents and summarize results."
+    sub_agents  = ["worker_agent", "reviewer_agent"]
+    tools = jsonencode([
+      {
+        functionDeclarations = [
+          {
+            name        = "search_docs"
+            description = "Search documentation for relevant topics."
+            parameters = {
+              type = "OBJECT"
+              properties = {
+                query = {
+                  type = "STRING"
+                }
+              }
+              required = ["query"]
+            }
+          }
+        ]
+      }
+    ])
+  }
+}
