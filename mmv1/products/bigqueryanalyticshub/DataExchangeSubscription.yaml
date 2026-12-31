@@ -43,11 +43,6 @@ samples:
     region_override: us
     steps:
       - name: bigquery_analyticshub_dataexchange_subscription_basic
-        ignore_read_extra:
-          - last_modify_time
-          - state
-          - linked_dataset_map
-          - linked_resources
         resource_id_vars:
           data_exchange_id: my_test_dataexchange
           listing_dataset_id: listing_src_dataset
@@ -176,6 +171,7 @@ properties:
     type: Time
     description: Timestamp when the subscription was last modified.
     output: true
+    volatile: true
   - name: organizationId
     type: String
     description: Organization of the project this subscription belongs to.
@@ -188,12 +184,14 @@ properties:
     type: String
     description: Current state of the subscription.
     output: true
+    volatile: true
   - name: resourceType
     type: String
     description: Listing shared asset type.
     output: true
   - name: linkedDatasetMap
     output: true
+    volatile: true
     type: Map
     description: |-
       Output only. Map of listing resource names to associated linked resource,
@@ -220,6 +218,7 @@ properties:
     description: |
       Output only. Linked resources created in the subscription. Only contains values if state = STATE_ACTIVE.
     output: true
+    volatile: true
     item_type:
       type: NestedObject
       properties:
