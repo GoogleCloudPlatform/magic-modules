@@ -165,6 +165,84 @@ properties:
         - name: uri
           type: String
           description: The URI of the VPC network.
+        - name: requiredForNewSiteToSiteDataTransferSpokes
+          type: Boolean
+          description: |
+            If true, indicates that this VPC network is currently associated with spokes that use the data transfer feature (spokes where the site_to_site_data_transfer field is set to true). If you create new spokes that use data transfer, they must be associated with this VPC network. At most, one VPC network will have this field set to true.
+          output: true
+  - name: routeTables
+    type: Array
+    description: |
+      The route tables that belong to this hub. They use the following form:
+      `projects/{project_number}/locations/global/hubs/{hub_id}/routeTables/{route_table_id}`
+      This field is read-only. Network Connectivity Center automatically populates it based on the route tables nested under the hub.
+    output: true
+    item_type:
+      type: String
+  - name: spokeSummary
+    type: NestedObject
+    description: |
+      A summary of the spokes associated with a hub. The summary includes a count of spokes according to type and according to state. If any spokes are inactive, the summary also lists the reasons they are inactive, including a count for each reason.
+    output: true
+    properties:
+      - name: spokeTypeCounts
+        type: Array
+        description: |
+          Counts the number of spokes of each type that are associated with a specific hub.
+        output: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: spokeType
+              type: String
+              description: |
+                The type of the spokes.
+                See the [API reference](https://docs.cloud.google.com/network-connectivity/docs/reference/networkconnectivity/rest/v1/projects.locations.global.hubs#spoketype) for possible values.
+              output: true
+            - name: count
+              type: String
+              description: |
+                The total number of spokes of this type that are associated with the hub.
+              output: true
+      - name: spokeStateCounts
+        type: Array
+        description: |
+          Counts the number of spokes that are in each state and associated with a given hub.
+        output: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: state
+              type: String
+              description: |
+                The state of the spokes.
+                See the [API reference](https://docs.cloud.google.com/network-connectivity/docs/reference/networkconnectivity/rest/v1/projects.locations.global.hubs#state) for possible values.
+              output: true
+            - name: count
+              type: String
+              description: |
+                The total number of spokes that are in this state and associated with a given hub.
+              output: true
+      - name: spokeStateReasonCounts
+        type: Array
+        description: |
+          Counts the number of spokes that are inactive for each possible reason and associated with a given hub.
+        output: true
+        ignore_output_check: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: stateReasonCode
+              type: String
+              description: |
+                The reason that a spoke is inactive.
+                See the [API reference](https://docs.cloud.google.com/network-connectivity/docs/reference/networkconnectivity/rest/v1/projects.locations.global.hubs#code) for possible values.
+              output: true
+            - name: count
+              type: String
+              description: |
+                The total number of spokes that are inactive for a particular reason and associated with a given hub.
+              output: true
   - name: presetTopology
     type: Enum
     description: Optional. The topology implemented in this hub. Currently, this field is only used when policyMode = PRESET. The available preset topologies are MESH and STAR. If presetTopology is unspecified and policyMode = PRESET, the presetTopology defaults to MESH. When policyMode = CUSTOM, the presetTopology is set to PRESET_TOPOLOGY_UNSPECIFIED.
