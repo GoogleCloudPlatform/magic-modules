@@ -36,10 +36,8 @@ samples:
       - name: 'chronicle_parser_basic'
         test_env_vars:
           chronicle_id: 'CHRONICLE_ID'
+        # validated_on_empty_logs is write-only in the API (ignore_read: true) and not returned on read.
         ignore_read_extra:
-          - 'state'
-          - 'validation_report'
-          - 'validation_stage'
           - 'validated_on_empty_logs'
   - name: 'chronicle_parser_full'
     primary_resource_id: 'example'
@@ -47,10 +45,8 @@ samples:
       - name: 'chronicle_parser_full'
         test_env_vars:
           chronicle_id: 'CHRONICLE_ID'
+        # validated_on_empty_logs and append_repeated_fields are marked ignore_read: true (not read back from the API); version_info uses a custom flattener that preserves local state when GET returns nil for custom parsers, which is unavailable on import.
         ignore_read_extra:
-          - 'state'
-          - 'validation_report'
-          - 'validation_stage'
           - 'validated_on_empty_logs'
           - 'low_code.0.field_extractors.0.append_repeated_fields'
           - 'version_info'
@@ -270,6 +266,7 @@ properties:
       ACTIVE
       INACTIVE
     output: true
+    volatile: true
   - name: type
     type: String
     description: |-
@@ -290,6 +287,7 @@ properties:
     type: String
     description: The Validation report generated during parser validation.
     output: true
+    volatile: true
   - name: validationSkipped
     type: Boolean
     immutable: true
@@ -317,6 +315,7 @@ properties:
       INTERNAL_ERROR
       VALIDATION_SKIPPED
     output: true
+    volatile: true
   - name: versionInfo
     type: NestedObject
     custom_flatten: 'templates/terraform/custom_flatten/chronicle_parser_version_info.go.tmpl'
