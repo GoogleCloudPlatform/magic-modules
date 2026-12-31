@@ -41,12 +41,6 @@ samples:
     primary_resource_id: custom_job
     steps:
       - name: vertex_ai_custom_job_basic
-        ignore_read_extra:
-          - state
-          - update_time
-          - start_time
-          - end_time
-          - error
         resource_id_vars:
           display_name: example-custom-job
           bucket_name: example-custom-job-bucket
@@ -61,12 +55,6 @@ samples:
     primary_resource_id: custom_job
     steps:
       - name: vertex_ai_custom_job_models
-        ignore_read_extra:
-          - state
-          - update_time
-          - start_time
-          - end_time
-          - error
         resource_id_vars:
           display_name: example-custom-job-models
           model: example-model
@@ -79,13 +67,8 @@ samples:
         role: "roles/cloudkms.cryptoKeyEncrypterDecrypter"
     steps:
       - name: vertex_ai_custom_job_python_package
+        # Vertex AI injects server-managed billing labels (such as goog-vertex-ai-* and goog-originating-service-id) on GPU/FLEX_START and TPU/reservation jobs, which appear in synthesized effective_labels.
         ignore_read_extra:
-          - state
-          - update_time
-          - start_time
-          - end_time
-          - error
-          - web_access_uris
           - effective_labels
         resource_id_vars:
           display_name: example-custom-job-python
@@ -101,12 +84,8 @@ samples:
     primary_resource_id: custom_job
     steps:
       - name: vertex_ai_custom_job_tpu_network
+        # Vertex AI injects server-managed billing labels (such as goog-vertex-ai-* and goog-originating-service-id) on GPU/FLEX_START and TPU/reservation jobs, which appear in synthesized effective_labels.
         ignore_read_extra:
-          - state
-          - update_time
-          - start_time
-          - end_time
-          - error
           - effective_labels
         resource_id_vars:
           display_name: example-custom-job-tpu
@@ -427,6 +406,7 @@ properties:
   - name: state
     type: String
     output: true
+    volatile: true
     description: The detailed state of the job.
   - name: createTime
     type: String
@@ -435,19 +415,23 @@ properties:
   - name: startTime
     type: String
     output: true
+    volatile: true
     description: Time when the CustomJob for the first time entered the `JOB_STATE_RUNNING` state.
   - name: endTime
     type: String
     output: true
+    volatile: true
     description: |-
       Time when the CustomJob entered any of the following states: `JOB_STATE_SUCCEEDED`, `JOB_STATE_FAILED`, `JOB_STATE_CANCELLED`.
   - name: updateTime
     type: String
     output: true
+    volatile: true
     description: Time when the CustomJob was most recently updated.
   - name: error
     type: NestedObject
     output: true
+    volatile: true
     description: Only populated when job's state is `JOB_STATE_FAILED` or `JOB_STATE_CANCELLED`.
     properties:
       - name: code
@@ -469,6 +453,7 @@ properties:
   - name: webAccessUris
     type: KeyValuePairs
     output: true
+    volatile: true
     description: URIs for accessing interactive shells (one URI for each training node).
   - name: satisfiesPzs
     type: Boolean
