@@ -52,7 +52,7 @@ samples:
           dataset_id: my_dataset_id
           folder_display_name: folder-name
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
 parameters:
   - name: folder
     type: String

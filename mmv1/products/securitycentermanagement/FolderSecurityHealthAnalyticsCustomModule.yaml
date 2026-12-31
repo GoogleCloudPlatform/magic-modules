@@ -48,7 +48,7 @@ samples:
           folder_display_name: folder-name
           display_name: basic_custom_module
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: scc_management_folder_security_health_analytics_custom_module_full
     primary_resource_id: example
     external_providers: [random, time]
@@ -59,7 +59,7 @@ samples:
           folder_display_name: folder-name
           display_name: full_custom_module
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: update
     primary_resource_id: example
     sequential_test_group: CustomModule
@@ -72,7 +72,7 @@ samples:
       folder_display_name: folder-name
       display_name: custom_module
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: scc_management_folder_security_health_analytics_custom_module_basic_beta
       - name: scc_management_folder_security_health_analytics_custom_module_full_beta

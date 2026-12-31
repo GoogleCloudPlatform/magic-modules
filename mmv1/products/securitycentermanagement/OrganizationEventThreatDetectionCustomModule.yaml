@@ -46,7 +46,7 @@ samples:
           display_name: basic_custom_module
           type: CONFIGURABLE_BAD_IP
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: update
     primary_resource_id: example
     sequential_test_group: CustomModule
@@ -56,7 +56,7 @@ samples:
     resource_id_vars:
       display_name: custom_module
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: scc_management_organization_event_threat_detection_custom_module_basic_beta
       - name: scc_management_organization_event_threat_detection_custom_module_update_beta

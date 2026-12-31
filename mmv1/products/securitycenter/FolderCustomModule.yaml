@@ -49,7 +49,7 @@ samples:
           folder_display_name: folder-name
           display_name: basic_custom_module
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: scc_folder_custom_module_full
     primary_resource_id: example
     # Docs-only example without the test-only 2m folder propagation time_sleep;
@@ -61,7 +61,7 @@ samples:
           folder_display_name: folder-name
           display_name: full_custom_module
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: basic
     primary_resource_id: example
     sequential_test_group: CustomModule
@@ -73,7 +73,7 @@ samples:
           folder_display_name: folder-name
           display_name: basic_custom_module
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: update
     primary_resource_id: example
     sequential_test_group: CustomModule
@@ -83,7 +83,7 @@ samples:
       folder_display_name: folder-name
       display_name: full_custom_module
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: scc_folder_custom_module_full_test
       - name: scc_folder_custom_module_update_test
