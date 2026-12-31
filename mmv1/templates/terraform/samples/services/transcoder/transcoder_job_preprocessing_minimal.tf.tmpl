@@ -27,7 +27,9 @@ resource "google_transcoder_job" "{{$.PrimaryResourceId}}" {
       key = "input0"
       uri = "gs://${google_storage_bucket.default.name}/${google_storage_bucket_object.example_mp4_0.name}"
       preprocessing_config {
-        color {}
+        audio {}
+        crop {}
+        pad {}
       }
     }
 
@@ -68,12 +70,12 @@ resource "google_transcoder_job" "{{$.PrimaryResourceId}}" {
     }
 
     output {
-      uri = "gs://${google_storage_bucket.default.name}/outputs/color/"
+      uri = "gs://${google_storage_bucket.default.name}/outputs/filters/"
     }
   }
 }
 
-resource "google_transcoder_job" "minimal_filters" {
+resource "google_transcoder_job" "minimal_yadif" {
   location = "us-central1"
 
   config {
@@ -81,11 +83,6 @@ resource "google_transcoder_job" "minimal_filters" {
       key = "input0"
       uri = "gs://${google_storage_bucket.default.name}/${google_storage_bucket_object.example_mp4_0.name}"
       preprocessing_config {
-        denoise {}
-        deblock {}
-        audio {}
-        crop {}
-        pad {}
         deinterlace {
           yadif {}
         }
@@ -129,7 +126,7 @@ resource "google_transcoder_job" "minimal_filters" {
     }
 
     output {
-      uri = "gs://${google_storage_bucket.default.name}/outputs/filters/"
+      uri = "gs://${google_storage_bucket.default.name}/outputs/yadif/"
     }
   }
 }
