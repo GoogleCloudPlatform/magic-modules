@@ -119,3 +119,8 @@ properties:
     immutable: true
     ignore_read: true
     sensitive: true
+  - name: updateTime
+    type: String
+    description: |
+      Timestamp when this debug token was most recently updated.
+    output: true
