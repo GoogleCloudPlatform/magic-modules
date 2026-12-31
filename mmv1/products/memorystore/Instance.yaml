@@ -72,8 +72,6 @@ samples:
           prevent_destroy: "true"
         test_vars_overrides:
           prevent_destroy: "false"
-        ignore_read_extra:
-          - update_time
   - name: memorystore_instance_full
     primary_resource_id: instance-full
     bootstrap_iam:
@@ -91,8 +89,6 @@ samples:
         test_vars_overrides:
           prevent_destroy: "false"
           kms_key_name: kms.BootstrapKMSKeyInLocation(t, "northamerica-south1").CryptoKey.Name
-        ignore_read_extra:
-          - update_time
   - name: memorystore_instance_persistence_aof
     primary_resource_id: instance-persistence-aof
     steps:
@@ -105,8 +101,6 @@ samples:
           prevent_destroy: "true"
         test_vars_overrides:
           prevent_destroy: "false"
-        ignore_read_extra:
-          - update_time
   - name: memorystore_instance_secondary_instance
     primary_resource_id: secondary_instance
     steps:
@@ -134,8 +128,6 @@ samples:
           secondary_instance_deletion_protection_enabled: "false"
           primary_instance_prevent_destroy: "false"
           secondary_instance_prevent_destroy: "false"
-        ignore_read_extra:
-          - update_time
   - name: memorystore_instance_flexible_ca
     primary_resource_id: test-instance
     bootstrap_iam:
@@ -171,8 +163,6 @@ samples:
           prevent_destroy: "false"
         oics_vars_overrides:
           prevent_destroy: "false"
-        ignore_read_extra:
-          - update_time
   - name: memorystore_instance_automated_backup_config_update
     primary_resource_id: test_abc
     exclude_basic_doc: true
@@ -295,6 +285,7 @@ properties:
     type: String
     description: 'Output only. Latest update timestamp of the instance. '
     output: true
+    volatile: true
   - name: labels
     type: KeyValueLabels
     description: 'Optional. Labels to represent user-provided metadata. '
