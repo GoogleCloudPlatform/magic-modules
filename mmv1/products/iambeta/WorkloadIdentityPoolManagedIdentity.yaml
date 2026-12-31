@@ -142,6 +142,13 @@ properties:
     description: |
       Whether the managed identity is disabled. If disabled, credentials may no longer be issued for
       the identity, however existing credentials will still be accepted until they expire.
+  - name: expireTime
+    type: String
+    description: |
+      Time after which the managed identity will be permanently purged and cannot
+      be recovered.
+    output: true
+    ignore_output_check: true
   - name: attestationRules
     type: Array
     description: |
