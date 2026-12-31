@@ -1,16 +1,20 @@
 package datastream_test
 
 import (
+	"fmt"
+	"os"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/datastream"
+	"github.com/hashicorp/terraform-provider-google/google/services/datastream"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/sql"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/storage"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
 func TestAccDatastreamStream_update(t *testing.T) {
@@ -599,6 +603,848 @@ resource "google_datastream_stream" "default" {
             }
         }
     }
+}
+`, context)
+}
+
+// testAccDatastreamBootstrapConnectionProfile creates a Datastream ConnectionProfile
+// directly via the v1 API with force=true and registers t.Cleanup to delete it after
+// the test finishes. This allows GA Stream tests to reference source connection profile
+// types (e.g. salesforceProfile, salesforceMarketingCloudProfile) that are not yet
+// exposed in GA google_datastream_connection_profile.
+func testAccDatastreamBootstrapConnectionProfile(t *testing.T, location, profileID, profileField string, profileConfig map[string]interface{}) string {
+	t.Helper()
+
+	project := envvar.GetTestProjectFromEnv()
+	profileName := fmt.Sprintf("projects/%s/locations/%s/connectionProfiles/%s", project, location, profileID)
+	if os.Getenv("VCR_PATH") != "" && os.Getenv("VCR_MODE") == "REPLAYING" {
+		return profileName
+	}
+
+	config := transport_tpg.BootstrapConfig(t)
+	if config == nil {
+		return profileName
+	}
+
+	baseURL := transport_tpg.BaseUrl(datastream.Product, config)
+	createURL := fmt.Sprintf("%sprojects/%s/locations/%s/connectionProfiles?connectionProfileId=%s&force=true", baseURL, project, location, profileID)
+
+	body := map[string]interface{}{
+		"displayName": profileID,
+		profileField:  profileConfig,
+	}
+
+	op, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "POST",
+		Project:   project,
+		RawURL:    createURL,
+		UserAgent: config.UserAgent,
+		Body:      body,
+	})
+	if err != nil {
+		t.Fatalf("Error creating bootstrap Datastream ConnectionProfile %q: %s", profileName, err)
+	}
+
+	if err := datastream.DatastreamOperationWaitTime(config, op, project, "Creating bootstrap ConnectionProfile", config.UserAgent, 10*time.Minute); err != nil {
+		t.Fatalf("Error waiting for bootstrap Datastream ConnectionProfile %q creation: %s", profileName, err)
+	}
+
+	t.Cleanup(func() {
+		deleteURL := fmt.Sprintf("%s%s", baseURL, profileName)
+		delOp, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "DELETE",
+			Project:   project,
+			RawURL:    deleteURL,
+			UserAgent: config.UserAgent,
+		})
+		if err != nil {
+			if transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+				return
+			}
+			t.Logf("Error deleting bootstrap Datastream ConnectionProfile %q: %s", profileName, err)
+			return
+		}
+		if err := datastream.DatastreamOperationWaitTime(config, delOp, project, "Deleting bootstrap ConnectionProfile", config.UserAgent, 10*time.Minute); err != nil {
+			t.Logf("Error waiting for bootstrap Datastream ConnectionProfile %q deletion: %s", profileName, err)
+		}
+	})
+
+	return profileName
+}
+
+func TestAccDatastreamStream_salesforceFieldsUpdate(t *testing.T) {
+	t.Parallel()
+
+	randomSuffix := acctest.RandString(t, 10)
+	sourceProfile := testAccDatastreamBootstrapConnectionProfile(
+		t,
+		"us-central1",
+		"tf-test-sf-profile"+randomSuffix,
+		"salesforceProfile",
+		map[string]interface{}{
+			"domain": "example.my.salesforce.com",
+			"oauth2ClientCredentials": map[string]interface{}{
+				"clientId":     "test-client-id",
+				"clientSecret": "test-client-secret",
+			},
+		},
+	)
+
+	context := map[string]interface{}{
+		"random_suffix":             randomSuffix,
+		"source_connection_profile": sourceProfile,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDatastreamStreamDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDatastreamStream_salesforceFieldsBasic(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_datastream_stream.default", "source_config.0.salesforce_source_config.0.include_objects.0.objects.0.fields.0.nillable", "false"),
+					resource.TestCheckResourceAttr("google_datastream_stream.default", "source_config.0.salesforce_source_config.0.exclude_objects.0.objects.0.fields.0.nillable", "false"),
+				),
+			},
+			{
+				ResourceName:            "google_datastream_stream.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"create_without_validation", "stream_id", "location", "desired_state"},
+			},
+			{
+				Config: testAccDatastreamStream_salesforceFieldsModify(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_datastream_stream.default", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_datastream_stream.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"create_without_validation", "stream_id", "location", "desired_state"},
+			},
+			{
+				Config: testAccDatastreamStream_salesforceFieldsUnset(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_datastream_stream.default", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_datastream_stream.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"create_without_validation", "stream_id", "location", "desired_state"},
+			},
+		},
+	})
+}
+
+func testAccDatastreamStream_salesforceFieldsBasic(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-sf-gcs-bucket%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_datastream_connection_profile" "gcs_destination" {
+  display_name              = "GCS Destination Profile"
+  location                  = "us-central1"
+  connection_profile_id     = "tf-test-sf-gcs-dest%{random_suffix}"
+  create_without_validation = true
+
+  gcs_profile {
+    bucket    = google_storage_bucket.bucket.name
+    root_path = "/path"
+  }
+}
+
+resource "google_datastream_stream" "default" {
+  display_name              = "tf-salesforce-fields-stream"
+  location                  = "us-central1"
+  stream_id                 = "tf-test-sf-stream%{random_suffix}"
+  create_without_validation = true
+
+  source_config {
+    source_connection_profile = "%{source_connection_profile}"
+    salesforce_source_config {
+      polling_interval = "600s"
+      include_objects {
+        objects {
+          object_name = "Account"
+          fields {
+            name      = "Id"
+            data_type = "id"
+          }
+          fields {
+            name      = "Name"
+            data_type = "string"
+          }
+        }
+        objects {
+          object_name = "Contact"
+        }
+      }
+      exclude_objects {
+        objects {
+          object_name = "Contact"
+          fields {
+            name      = "Email"
+            data_type = "email"
+          }
+        }
+      }
+    }
+  }
+
+  destination_config {
+    destination_connection_profile = google_datastream_connection_profile.gcs_destination.id
+    gcs_destination_config {
+      path                   = "/mydata"
+      file_rotation_mb       = 50
+      file_rotation_interval = "60s"
+      json_file_format {
+        schema_file_format = "NO_SCHEMA_FILE"
+        compression        = "GZIP"
+      }
+    }
+  }
+
+  backfill_none {}
+}
+`, context)
+}
+
+func testAccDatastreamStream_salesforceFieldsModify(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-sf-gcs-bucket%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_datastream_connection_profile" "gcs_destination" {
+  display_name              = "GCS Destination Profile"
+  location                  = "us-central1"
+  connection_profile_id     = "tf-test-sf-gcs-dest%{random_suffix}"
+  create_without_validation = true
+
+  gcs_profile {
+    bucket    = google_storage_bucket.bucket.name
+    root_path = "/path"
+  }
+}
+
+resource "google_datastream_stream" "default" {
+  display_name              = "tf-salesforce-fields-stream"
+  location                  = "us-central1"
+  stream_id                 = "tf-test-sf-stream%{random_suffix}"
+  create_without_validation = true
+
+  source_config {
+    source_connection_profile = "%{source_connection_profile}"
+    salesforce_source_config {
+      polling_interval = "600s"
+      include_objects {
+        objects {
+          object_name = "Account"
+          fields {
+            name      = "Id"
+            data_type = "string"
+          }
+          fields {
+            name      = "Name"
+            data_type = "textarea"
+          }
+        }
+        objects {
+          object_name = "Contact"
+        }
+      }
+      exclude_objects {
+        objects {
+          object_name = "Contact"
+          fields {
+            name      = "Email"
+            data_type = "string"
+          }
+        }
+      }
+    }
+  }
+
+  destination_config {
+    destination_connection_profile = google_datastream_connection_profile.gcs_destination.id
+    gcs_destination_config {
+      path                   = "/mydata"
+      file_rotation_mb       = 50
+      file_rotation_interval = "60s"
+      json_file_format {
+        schema_file_format = "NO_SCHEMA_FILE"
+        compression        = "GZIP"
+      }
+    }
+  }
+
+  backfill_none {}
+}
+`, context)
+}
+
+func testAccDatastreamStream_salesforceFieldsUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-sf-gcs-bucket%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_datastream_connection_profile" "gcs_destination" {
+  display_name              = "GCS Destination Profile"
+  location                  = "us-central1"
+  connection_profile_id     = "tf-test-sf-gcs-dest%{random_suffix}"
+  create_without_validation = true
+
+  gcs_profile {
+    bucket    = google_storage_bucket.bucket.name
+    root_path = "/path"
+  }
+}
+
+resource "google_datastream_stream" "default" {
+  display_name              = "tf-salesforce-fields-stream"
+  location                  = "us-central1"
+  stream_id                 = "tf-test-sf-stream%{random_suffix}"
+  create_without_validation = true
+
+  source_config {
+    source_connection_profile = "%{source_connection_profile}"
+    salesforce_source_config {
+      polling_interval = "600s"
+      include_objects {
+        objects {
+          object_name = "Account"
+          fields {
+            name = "Id"
+          }
+          fields {
+            name = "Name"
+          }
+        }
+        objects {
+          object_name = "Contact"
+        }
+      }
+      exclude_objects {
+        objects {
+          object_name = "Contact"
+          fields {
+            name = "Email"
+          }
+        }
+      }
+    }
+  }
+
+  destination_config {
+    destination_connection_profile = google_datastream_connection_profile.gcs_destination.id
+    gcs_destination_config {
+      path                   = "/mydata"
+      file_rotation_mb       = 50
+      file_rotation_interval = "60s"
+      json_file_format {
+        schema_file_format = "NO_SCHEMA_FILE"
+        compression        = "GZIP"
+      }
+    }
+  }
+
+  backfill_none {}
+}
+`, context)
+}
+
+func TestAccDatastreamStream_salesforceMarketingCloudUpdate(t *testing.T) {
+	t.Parallel()
+
+	randomSuffix := acctest.RandString(t, 10)
+	sourceProfile := testAccDatastreamBootstrapConnectionProfile(
+		t,
+		"us-central1",
+		"tf-test-sfmc-profile"+randomSuffix,
+		"salesforceMarketingCloudProfile",
+		map[string]interface{}{
+			"subdomain": "example-subdomain",
+			"oauthClientCredentials": map[string]interface{}{
+				"clientId": "test-client-id",
+				"clientSecret": map[string]interface{}{
+					"rawValue": "test-client-secret",
+				},
+			},
+		},
+	)
+
+	context := map[string]interface{}{
+		"random_suffix":             randomSuffix,
+		"source_connection_profile": sourceProfile,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDatastreamStreamDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDatastreamStream_sfmcBasic(context),
+			},
+			{
+				ResourceName:            "google_datastream_stream.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"create_without_validation", "stream_id", "location", "desired_state"},
+			},
+			{
+				Config: testAccDatastreamStream_sfmcModify(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_datastream_stream.default", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_datastream_stream.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"create_without_validation", "stream_id", "location", "desired_state"},
+			},
+			{
+				Config: testAccDatastreamStream_sfmcUnsetPropertyOptionals(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_datastream_stream.default", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_datastream_stream.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"create_without_validation", "stream_id", "location", "desired_state"},
+			},
+			{
+				Config: testAccDatastreamStream_sfmcUnsetPropertiesBlock(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_datastream_stream.default", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_datastream_stream.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"create_without_validation", "stream_id", "location", "desired_state"},
+			},
+			{
+				Config: testAccDatastreamStream_sfmcUnsetObjectsBlocks(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_datastream_stream.default", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_datastream_stream.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"create_without_validation", "stream_id", "location", "desired_state"},
+			},
+		},
+	})
+}
+
+func testAccDatastreamStream_sfmcBasic(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-sfmc-gcs-bucket%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_datastream_connection_profile" "gcs_destination" {
+  display_name              = "GCS Destination Profile"
+  location                  = "us-central1"
+  connection_profile_id     = "tf-test-sfmc-gcs-dest%{random_suffix}"
+  create_without_validation = true
+
+  gcs_profile {
+    bucket    = google_storage_bucket.bucket.name
+    root_path = "/path"
+  }
+}
+
+resource "google_datastream_stream" "default" {
+  display_name              = "tf-sfmc-stream"
+  location                  = "us-central1"
+  stream_id                 = "tf-test-sfmc-stream%{random_suffix}"
+  create_without_validation = true
+
+  source_config {
+    source_connection_profile = "%{source_connection_profile}"
+    salesforce_marketing_cloud_source_config {
+      polling_interval              = "600s"
+      full_refresh_polling_interval = "7200s"
+      include_objects {
+        objects {
+          object_name = "campaigns"
+          properties {
+            property_name = "id"
+            primary_key   = true
+            properties = jsonencode([
+              {
+                propertyName = "nested_id"
+                primaryKey   = true
+              }
+            ])
+          }
+          properties {
+            property_name = "name"
+            primary_key   = false
+          }
+        }
+        objects {
+          object_name = "assets"
+        }
+      }
+      exclude_objects {
+        objects {
+          object_name = "assets"
+          properties {
+            property_name = "excluded_field"
+            primary_key   = true
+            properties = jsonencode([
+              {
+                propertyName = "excluded_nested"
+                primaryKey   = true
+              }
+            ])
+          }
+          properties {
+            property_name = "excluded_secondary"
+            primary_key   = false
+          }
+        }
+      }
+    }
+  }
+
+  destination_config {
+    destination_connection_profile = google_datastream_connection_profile.gcs_destination.id
+    gcs_destination_config {
+      path                   = "/mydata"
+      file_rotation_mb       = 50
+      file_rotation_interval = "60s"
+      json_file_format {
+        schema_file_format = "NO_SCHEMA_FILE"
+        compression        = "GZIP"
+      }
+    }
+  }
+
+  backfill_none {}
+}
+`, context)
+}
+
+func testAccDatastreamStream_sfmcModify(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-sfmc-gcs-bucket%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_datastream_connection_profile" "gcs_destination" {
+  display_name              = "GCS Destination Profile"
+  location                  = "us-central1"
+  connection_profile_id     = "tf-test-sfmc-gcs-dest%{random_suffix}"
+  create_without_validation = true
+
+  gcs_profile {
+    bucket    = google_storage_bucket.bucket.name
+    root_path = "/path"
+  }
+}
+
+resource "google_datastream_stream" "default" {
+  display_name              = "tf-sfmc-stream"
+  location                  = "us-central1"
+  stream_id                 = "tf-test-sfmc-stream%{random_suffix}"
+  create_without_validation = true
+
+  source_config {
+    source_connection_profile = "%{source_connection_profile}"
+    salesforce_marketing_cloud_source_config {
+      polling_interval              = "900s"
+      full_refresh_polling_interval = "10800s"
+      include_objects {
+        objects {
+          object_name = "campaigns_updated"
+          properties {
+            property_name = "id_updated"
+            primary_key   = false
+            properties = jsonencode([
+              {
+                propertyName = "nested_id_updated"
+              }
+            ])
+          }
+          properties {
+            property_name = "name_updated"
+            primary_key   = true
+          }
+        }
+        objects {
+          object_name = "assets_updated"
+        }
+      }
+      exclude_objects {
+        objects {
+          object_name = "assets_updated"
+          properties {
+            property_name = "excluded_field_updated"
+            primary_key   = false
+            properties = jsonencode([
+              {
+                propertyName = "excluded_nested_updated"
+              }
+            ])
+          }
+          properties {
+            property_name = "excluded_secondary_updated"
+            primary_key   = true
+          }
+        }
+      }
+    }
+  }
+
+  destination_config {
+    destination_connection_profile = google_datastream_connection_profile.gcs_destination.id
+    gcs_destination_config {
+      path                   = "/mydata"
+      file_rotation_mb       = 50
+      file_rotation_interval = "60s"
+      json_file_format {
+        schema_file_format = "NO_SCHEMA_FILE"
+        compression        = "GZIP"
+      }
+    }
+  }
+
+  backfill_none {}
+}
+`, context)
+}
+
+func testAccDatastreamStream_sfmcUnsetPropertyOptionals(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-sfmc-gcs-bucket%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_datastream_connection_profile" "gcs_destination" {
+  display_name              = "GCS Destination Profile"
+  location                  = "us-central1"
+  connection_profile_id     = "tf-test-sfmc-gcs-dest%{random_suffix}"
+  create_without_validation = true
+
+  gcs_profile {
+    bucket    = google_storage_bucket.bucket.name
+    root_path = "/path"
+  }
+}
+
+resource "google_datastream_stream" "default" {
+  display_name              = "tf-sfmc-stream"
+  location                  = "us-central1"
+  stream_id                 = "tf-test-sfmc-stream%{random_suffix}"
+  create_without_validation = true
+
+  source_config {
+    source_connection_profile = "%{source_connection_profile}"
+    salesforce_marketing_cloud_source_config {
+      polling_interval              = "900s"
+      full_refresh_polling_interval = "10800s"
+      include_objects {
+        objects {
+          object_name = "campaigns_updated"
+          properties {
+            property_name = "id_updated"
+          }
+          properties {
+            property_name = "name_updated"
+          }
+        }
+        objects {
+          object_name = "assets_updated"
+        }
+      }
+      exclude_objects {
+        objects {
+          object_name = "assets_updated"
+          properties {
+            property_name = "excluded_field_updated"
+          }
+          properties {
+            property_name = "excluded_secondary_updated"
+          }
+        }
+      }
+    }
+  }
+
+  destination_config {
+    destination_connection_profile = google_datastream_connection_profile.gcs_destination.id
+    gcs_destination_config {
+      path                   = "/mydata"
+      file_rotation_mb       = 50
+      file_rotation_interval = "60s"
+      json_file_format {
+        schema_file_format = "NO_SCHEMA_FILE"
+        compression        = "GZIP"
+      }
+    }
+  }
+
+  backfill_none {}
+}
+`, context)
+}
+
+func testAccDatastreamStream_sfmcUnsetPropertiesBlock(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-sfmc-gcs-bucket%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_datastream_connection_profile" "gcs_destination" {
+  display_name              = "GCS Destination Profile"
+  location                  = "us-central1"
+  connection_profile_id     = "tf-test-sfmc-gcs-dest%{random_suffix}"
+  create_without_validation = true
+
+  gcs_profile {
+    bucket    = google_storage_bucket.bucket.name
+    root_path = "/path"
+  }
+}
+
+resource "google_datastream_stream" "default" {
+  display_name              = "tf-sfmc-stream"
+  location                  = "us-central1"
+  stream_id                 = "tf-test-sfmc-stream%{random_suffix}"
+  create_without_validation = true
+
+  source_config {
+    source_connection_profile = "%{source_connection_profile}"
+    salesforce_marketing_cloud_source_config {
+      polling_interval              = "900s"
+      full_refresh_polling_interval = "10800s"
+      include_objects {
+        objects {
+          object_name = "campaigns_updated"
+        }
+        objects {
+          object_name = "assets_updated"
+        }
+      }
+      exclude_objects {
+        objects {
+          object_name = "assets_updated"
+        }
+      }
+    }
+  }
+
+  destination_config {
+    destination_connection_profile = google_datastream_connection_profile.gcs_destination.id
+    gcs_destination_config {
+      path                   = "/mydata"
+      file_rotation_mb       = 50
+      file_rotation_interval = "60s"
+      json_file_format {
+        schema_file_format = "NO_SCHEMA_FILE"
+        compression        = "GZIP"
+      }
+    }
+  }
+
+  backfill_none {}
+}
+`, context)
+}
+
+func testAccDatastreamStream_sfmcUnsetObjectsBlocks(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-sfmc-gcs-bucket%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_datastream_connection_profile" "gcs_destination" {
+  display_name              = "GCS Destination Profile"
+  location                  = "us-central1"
+  connection_profile_id     = "tf-test-sfmc-gcs-dest%{random_suffix}"
+  create_without_validation = true
+
+  gcs_profile {
+    bucket    = google_storage_bucket.bucket.name
+    root_path = "/path"
+  }
+}
+
+resource "google_datastream_stream" "default" {
+  display_name              = "tf-sfmc-stream"
+  location                  = "us-central1"
+  stream_id                 = "tf-test-sfmc-stream%{random_suffix}"
+  create_without_validation = true
+
+  source_config {
+    source_connection_profile = "%{source_connection_profile}"
+    salesforce_marketing_cloud_source_config {
+      polling_interval              = "900s"
+      full_refresh_polling_interval = "10800s"
+    }
+  }
+
+  destination_config {
+    destination_connection_profile = google_datastream_connection_profile.gcs_destination.id
+    gcs_destination_config {
+      path                   = "/mydata"
+      file_rotation_mb       = 50
+      file_rotation_interval = "60s"
+      json_file_format {
+        schema_file_format = "NO_SCHEMA_FILE"
+        compression        = "GZIP"
+      }
+    }
+  }
+
+  backfill_none {}
 }
 `, context)
 }
