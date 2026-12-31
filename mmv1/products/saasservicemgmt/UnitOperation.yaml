@@ -42,12 +42,6 @@ samples:
         role: roles/saasservicemgmt.serviceAgent
     steps:
       - name: saas_runtime_unit_operation_basic
-        ignore_read_extra:
-          - etag
-          - error_category
-          - state
-          - update_time
-          - conditions
         resource_id_vars:
           actuation_service_account: actuator
           deprovision_operation_name: deprovision-unit-operation
@@ -69,12 +63,6 @@ samples:
           project: PROJECT_NAME
           project_number: PROJECT_NUMBER
       - name: saas_runtime_unit_operation_update
-        ignore_read_extra:
-          - etag
-          - error_category
-          - state
-          - update_time
-          - conditions
         resource_id_vars:
           actuation_service_account: actuator
           deprovision_operation_name: deprovision-unit-operation
@@ -96,12 +84,6 @@ samples:
           project: PROJECT_NAME
           project_number: PROJECT_NUMBER
       - name: saas_runtime_unit_operation_unset
-        ignore_read_extra:
-          - etag
-          - error_category
-          - state
-          - update_time
-          - conditions
         resource_id_vars:
           actuation_service_account: actuator
           deprovision_operation_name: deprovision-unit-operation
@@ -164,6 +146,7 @@ properties:
       A set of conditions which indicate the various conditions this resource can
       have.
     output: true
+    volatile: true
     item_type:
       type: NestedObject
       properties:
@@ -242,6 +225,7 @@ properties:
       IGNORABLE
       STANDARD
     output: true
+    volatile: true
   - name: etag
     type: String
     description: |-
@@ -249,6 +233,7 @@ properties:
       generation of a resource. It can be used to confirm that the client
       and server agree on the ordering of a resource being written.
     output: true
+    volatile: true
   - name: labels
     type: KeyValueLabels
     description: |-
@@ -333,6 +318,7 @@ properties:
       UNIT_OPERATION_STATE_FAILED
       UNIT_OPERATION_STATE_CANCELLED
     output: true
+    volatile: true
   - name: uid
     type: String
     description: |-
@@ -354,6 +340,7 @@ properties:
       change to the resource made by users must refresh this value.
       Changes to a resource made by the service should refresh this value.
     output: true
+    volatile: true
   - name: upgrade
     type: NestedObject
     description: |-
