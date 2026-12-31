@@ -15,7 +15,7 @@ import (
 // Extended Reservations provisioned with dedicated SBOM hardware entitlements
 // that cannot be dynamically allocated in standard CI projects. These steps
 // verify live REST endpoint wiring and request payload validation against
-// /compute/v1/ and /compute/beta/ (returning 404 notFound for a non-existent
+// /compute/v1/ (returning 404 notFound for a non-existent
 // reservation sub-block), while unit tests in
 // data_source_google_compute_reservation_sub_block_version_internal_test.go
 // cover 200/LRO polling, component version flattening, and schema validation.

@@ -15,7 +15,7 @@ import (
 // provisioned with dedicated host/SBOM hardware entitlements that cannot be
 // dynamically allocated in standard CI projects. These acceptance steps verify
 // live REST endpoint wiring and request payload validation against /compute/v1/
-// and /compute/beta/ (returning 404 for a non-existent host), while unit tests in
+// (returning 404 for a non-existent host), while unit tests in
 // data_source_google_compute_host_version_internal_test.go cover 200/LRO polling,
 // inlineSbomInfo flattening, and client-side schema validation.
 func TestAccDataSourceComputeHostVersion_basic(t *testing.T) {

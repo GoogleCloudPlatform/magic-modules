@@ -18,7 +18,7 @@ func TestAccSecurityCenterFolderBigQueryExportConfig_update(t *testing.T) {
 	randomSuffix := acctest.RandString(t, 10)
 	dataset_id := "tf_test_" + randomSuffix
 	dataset_id2 := dataset_id + "2"
-	orgID := envvar.GetTestOrgFromEnv(t)
+	orgID := envvar.GetTestOrgTargetFromEnv(t)
 
 	context := map[string]interface{}{
 		"org_id":              orgID,

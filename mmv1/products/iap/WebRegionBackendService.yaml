@@ -36,7 +36,6 @@ iam_policy:
   parent_resource_attribute: 'web_region_backend_service'
   iam_conditions_request_type: 'REQUEST_BODY'
 custom_code:
-exclude_tgc: true
 samples:
   - name: 'region_backend_service_basic'
     primary_resource_id: 'default'

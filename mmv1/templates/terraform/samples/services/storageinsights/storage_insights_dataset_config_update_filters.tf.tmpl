@@ -1,4 +1,24 @@
+resource "google_project" "project" {
+  project_id      = "{{index $.ResourceIdVars "project_id"}}"
+  name            = "{{index $.ResourceIdVars "project_id"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_acct"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project_service" "storageinsights" {
+  project            = google_project.project.project_id
+  service            = "storageinsights.googleapis.com"
+  disable_on_destroy = false
+}
+
+resource "time_sleep" "wait_60_seconds" {
+  create_duration = "60s"
+  depends_on      = [google_project_service.storageinsights]
+}
+
 resource "google_storage_insights_dataset_config" "{{$.PrimaryResourceId}}" {
+  project               = google_project.project.project_id
   location              = "us-central1"
   dataset_config_id     = "{{index $.ResourceIdVars "dataset_config_id"}}"
   retention_period_days = 1
@@ -18,4 +38,5 @@ resource "google_storage_insights_dataset_config" "{{$.PrimaryResourceId}}" {
       bucket_prefix_regex = "gs://sample*/"
     }
   }
+  depends_on = [time_sleep.wait_60_seconds]
 }

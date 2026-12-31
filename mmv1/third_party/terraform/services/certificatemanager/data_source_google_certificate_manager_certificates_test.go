@@ -40,11 +40,12 @@ func TestAccDataSourceGoogleCertificateManagerCertificates_full(t *testing.T) {
 	t.Parallel()
 
 	// Resource identifier used for content testing
+	project := envvar.GetTestProjectFromEnv()
 	region := "global"
-	id := fmt.Sprintf("projects/%s/locations/%s/certificates", envvar.GetTestProjectFromEnv(), region)
+	id := fmt.Sprintf("projects/%s/locations/%s/certificates", project, region)
 	name := fmt.Sprintf("tf-test-certificate-%d", acctest.RandInt(t))
 	description := "My acceptance data source test certificates"
-	certificateName := fmt.Sprintf("projects/%s/locations/%s/certificates/%s", envvar.GetTestProjectFromEnv(), region, name)
+	certificateName := fmt.Sprintf("projects/%s/locations/%s/certificates/%s", project, region, name)
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -57,6 +58,8 @@ func TestAccDataSourceGoogleCertificateManagerCertificates_full(t *testing.T) {
 
 					resource.TestCheckResourceAttrSet("data.google_certificate_manager_certificates.certificates", "id"),
 					resource.TestCheckResourceAttr("data.google_certificate_manager_certificates.certificates", "id", id),
+
+					resource.TestCheckResourceAttr("data.google_certificate_manager_certificates.certificates", "project", project),
 
 					resource.TestCheckResourceAttrSet("data.google_certificate_manager_certificates.certificates", "region"),
 					resource.TestCheckResourceAttr("data.google_certificate_manager_certificates.certificates", "region", region),
@@ -248,6 +251,7 @@ resource "google_certificate_manager_certificate" "default" {
 }
 
 data "google_certificate_manager_certificates" "certificates" {
+  project    = google_certificate_manager_certificate.default.project
   filter     = "name:${google_certificate_manager_certificate.default.id}"
   depends_on = [google_certificate_manager_certificate.default]
 }

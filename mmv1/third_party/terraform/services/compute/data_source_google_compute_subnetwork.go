@@ -10,6 +10,12 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
+// ComputeSubnetworkApiVersion is currently only used by the
+// google_compute_subnetwork and google_compute_subnetworks data sources and
+// should be moved up to google_compute_subnetwork when that resource migrates
+// to IBV.
+const ComputeSubnetworkApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeSubnetwork() *schema.Resource {
 	return &schema.Resource{
 		Read: dataSourceGoogleComputeSubnetworkRead,
@@ -108,13 +114,14 @@ func dataSourceGoogleComputeSubnetworkRead(d *schema.ResourceData, meta interfac
 	}
 	id := fmt.Sprintf("projects/%s/regions/%s/subnetworks/%s", project, region, name)
 
-	url := fmt.Sprintf("%sprojects/%s/regions/%s/subnetworks/%s", transport_tpg.BaseUrl(Product, config), project, region, name)
+	url := fmt.Sprintf("%sprojects/%s/regions/%s/subnetworks/%s", transport_tpg.VersionedUrl(Product, config), project, region, name)
 	subnetwork, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: ComputeSubnetworkApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleDataSourceNotFoundError(err, d, fmt.Sprintf("Subnetwork Not Found : %s", name), id)

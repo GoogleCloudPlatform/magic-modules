@@ -2045,3 +2045,16 @@ properties:
     description: |
       Deployment metadata associated with the resource to be set by a GKE hub controller and read by the backend RCTH.
       This field is only allowed when `load_balancing_scheme` is set to `INTERNAL_SELF_MANAGED`.
+  - name: 'usedBy'
+    type: Array
+    description: |
+      List of resources referencing given backend service.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: 'reference'
+          type: String
+          description: |
+            Server-defined URL for resources referencing given BackendService like UrlMaps, TargetTcpProxies, TargetSslProxies and ForwardingRule.
+          output: true

@@ -17,7 +17,7 @@ func TestAccSecurityCenterV2OrganizationSourceIamBinding(t *testing.T) {
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
 		"role":          "roles/securitycenter.sourcesViewer",
-		"org_id":        envvar.GetTestOrgFromEnv(t),
+		"org_id":        envvar.GetTestOrgTargetFromEnv(t),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -65,7 +65,7 @@ func TestAccSecurityCenterV2OrganizationSourceIamMember(t *testing.T) {
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
 		"role":          "roles/securitycenter.sourcesViewer",
-		"org_id":        envvar.GetTestOrgFromEnv(t),
+		"org_id":        envvar.GetTestOrgTargetFromEnv(t),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -97,7 +97,7 @@ func TestAccSecurityCenterV2OrganizationSourceIamPolicy(t *testing.T) {
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
 		"role":          "roles/securitycenter.sourcesViewer",
-		"org_id":        envvar.GetTestOrgFromEnv(t),
+		"org_id":        envvar.GetTestOrgTargetFromEnv(t),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{

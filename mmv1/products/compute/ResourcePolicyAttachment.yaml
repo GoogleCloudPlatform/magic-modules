@@ -14,6 +14,8 @@
 ---
 name: ResourcePolicyAttachment
 api_resource_type_kind: Instance
+api_variant_patterns:
+  - projects/{project}/zones/{zone}/instances/{instance}
 description: |
   Adds existing resource policies to a compute instance. You can only add one policy
   which will be applied to this instance for scheduling start/stop operations.

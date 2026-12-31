@@ -17,7 +17,9 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
@@ -51,6 +53,84 @@ var sendEmptyValueOutputAllowlist = []string{
 var keyValueLabelsAnnotationsDefaultFromApiAllowlist = []string{
 	"colab/RuntimeTemplate.labels",
 	"gkeonprem/VmwareAdminCluster.annotations",
+}
+
+// Existing direct NestedObject fields with no non-excluded properties that omit
+// allow_empty_object and/or send_empty_value, grandfathered to avoid changing
+// existing request-expansion or state-flattening behavior.
+// Keys use "<product_folder>/<Resource>.<field_path>". Do not add new fields to this list.
+var emptyNestedObjectAllowlist = []string{
+	"agenticapplications/AnalystAgentPersona.external_data_sources.air_quality",
+	"agenticapplications/AnalystAgentPersona.external_data_sources.bureau_labor_statistics",
+	"agenticapplications/AnalystAgentPersona.external_data_sources.coindesk",
+	"agenticapplications/AnalystAgentPersona.external_data_sources.finnhub",
+	"agenticapplications/AnalystAgentPersona.external_data_sources.fred",
+	"agenticapplications/AnalystAgentPersona.external_data_sources.sec_edgar",
+	"agenticapplications/AnalystAgentPersona.external_data_sources.treasury_securities_auctions",
+	"agenticapplications/AnalystAgentPersona.external_data_sources.usda",
+	"ces/AppVersion.snapshot.agents.llm_agent",
+	"ces/AppVersion.snapshot.toolsets.open_api_toolset.api_authentication.service_agent_id_token_auth_config",
+	"ces/Tool.mcp_tool.api_authentication.service_agent_id_token_auth_config",
+	"chronicle/Feed.details.amazon_kinesis_firehose_settings",
+	"chronicle/Feed.details.webhook_settings",
+	"compute/Interconnect.application_aware_interconnect.strict_priority_policy",
+	"dataprocgdc/ServiceInstance.spark_service_instance_config",
+	"migrationcenter/AssetsExportJob.inventory",
+	"migrationcenter/AssetsExportJob.network_dependencies",
+	"workbench/Instance.health_info",
+}
+
+// Existing Array item_type or Map value_type NestedObject fields with no
+// non-excluded properties, grandfathered to avoid breaking existing schemas.
+// Keys use "<product_folder>/<Resource>.<field_path>". Do not add new fields to this list.
+var emptyContainerNestedObjectAllowlist = []string{
+	"migrationcenter/AssetsExportJob.recent_executions.result.error.details",
+	"migrationcenter/DiscoveryClient.errors.details",
+}
+
+// Existing fields using deprecated_bool_to_object.go.tmpl or object_to_bool.go.tmpl,
+// grandfathered to avoid breaking existing Boolean schemas.
+// Keys use "<product_folder>/<Resource>.<field_path>". Do not add new fields to this list.
+var boolToObjectTemplateAllowlist = []string{
+	"billingbudgets/Budget.amount.last_period_amount",
+	"dlp/DeidentifyTemplate.deidentify_config.info_type_transformations.transformations.primitive_transformation.replace_with_info_type_config",
+	"dns/ManagedZone.reverse_lookup",
+}
+
+// Reserved root-level Terraform resource field names.
+//
+// Sources:
+//   - Terraform Core internal/configs/resource.go (ResourceBlockSchema & commonResourceAttributes):
+//     connection, count, depends_on, for_each, lifecycle, locals, provider, provisioner, _
+//   - Terraform Plugin Framework internal/fwschema/attribute_name_validation.go (ReservedResourceAttributeNames):
+//     connection, count, depends_on, for_each, lifecycle, provider, provisioner
+//   - Terraform Plugin SDK v2 helper/schema/resource.go (ReservedResourceFields & ReservedDataSourceFields):
+//     connection, count, depends_on, lifecycle, provider, provisioner
+//   - Terraform SDK v2 / Plugin Framework & MMv1 implicitly managed resource fields:
+//     id (managed via d.SetId / ResourceData.State, hardcoded in resource_fw.go.tmpl and docs),
+//     timeouts (SDK v2 TimeoutsConfigKey, unconditionally generated on MMv1 resources)
+var reservedTerraformRootFieldNames = []string{
+	"_",
+	"connection",
+	"count",
+	"depends_on",
+	"for_each",
+	"id",
+	"lifecycle",
+	"locals",
+	"provider",
+	"provisioner",
+	"timeouts",
+}
+
+// Reserved Terraform/HCL field names disallowed at any nesting level.
+//
+// HCL's dynblock extension reserves "dynamic" for dynamic nested block
+// expansion at every block level (root and nested), breaking literal blocks
+// named "dynamic" and shadowing dynamic blocks in .tf.json when used as an
+// attribute.
+var reservedTerraformFieldNames = []string{
+	"dynamic",
 }
 
 // Represents a property type
@@ -95,6 +175,14 @@ type Type struct {
 	// child, etc.).
 	Output bool `yaml:"output,omitempty"`
 
+	// If true, indicates an output-only field whose value may change on the
+	// server between refreshes without any user activity on this resource
+	// (for example, async job status fields or dataset metadata updated by
+	// child resources or external catalogs). Volatile fields are still read
+	// normally from API responses and are automatically added to
+	// ImportStateVerifyIgnore (and generated data source state ignores).
+	Volatile bool `yaml:"volatile,omitempty"`
+
 	// If set to true, changes in the field's value require recreating the
 	// resource.
 	// For nested fields, this only applies at the current level. This means
@@ -135,6 +223,11 @@ type Type struct {
 	// set to true, and corresponds to both the "NullFields" and
 	// "ForceSendFields" concepts in the autogenerated API clients.
 	SendEmptyValue bool `yaml:"send_empty_value,omitempty"`
+
+	// Tracks whether SendEmptyValue was auto-populated when Merge promoted an
+	// EmptyObject to a NestedObject before ParentMetadata was wired, so
+	// SetDefault can clear it if the field sits under an output-only ancestor.
+	autoSendEmptyValue bool `yaml:"-"`
 
 	// [Optional] If true, empty nested objects are sent to / read from the
 	// API instead of flattened to null.
@@ -211,6 +304,10 @@ type Type struct {
 	// Does not set this value to the returned API value.  Useful for fields
 	// like secrets where the returned API value is not helpful.
 	IgnoreRead bool `yaml:"ignore_read,omitempty"`
+
+	// Excludes this output field, and any fields nested in it, from
+	// TF_ACC_CHECK_OUTPUT_FIELDS checks in acceptance tests.
+	IgnoreOutputCheck bool `yaml:"ignore_output_check,omitempty"`
 
 	// Adds a ValidateFunc to the schema
 	Validation resource.Validation `yaml:"validation,omitempty"`
@@ -389,7 +486,17 @@ func (t *Type) MarshalYAML() (interface{}, error) {
 	defaults.Type = t.Type
 	defaults.Resource = t.Resource
 	defaults.ParentName = t.ParentName
+	if t.IsA("EmptyObject") {
+		defaults.Output = t.Output
+		defaults.ParentMetadata = t.ParentMetadata
+	}
 	defaults.setShallowDefaults(resourceMetadata)
+	if t.IsA("EmptyObject") {
+		// Reset Output so OmitDefaultsForMarshaling preserves output: true on
+		// output-only EmptyObject fields (unlike Fingerprint, which defaults it).
+		defaults.Output = false
+		defaults.ParentMetadata = nil
+	}
 	defaults.Type = ""
 	defaults.Resource = ""
 	if defaults.ParentName != defaults.Name {
@@ -477,6 +584,18 @@ func (t *Type) setShallowDefaults(r *Resource) {
 		if t.Description == "" {
 			t.Description = "A nested object resource."
 		}
+		if t.autoSendEmptyValue && (t.Output || t.HasOutputAncestor()) {
+			t.SendEmptyValue = false
+			t.autoSendEmptyValue = false
+		}
+	case t.IsA("EmptyObject"):
+		if t.Description == "" {
+			t.Description = "A nested object resource."
+		}
+		t.AllowEmptyObject = true
+		if !t.Output && !t.HasOutputAncestor() {
+			t.SendEmptyValue = true
+		}
 	case t.IsA("ResourceRef"):
 		if t.Name == "" {
 			t.Name = t.Resource
@@ -533,8 +652,10 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("missing `name` for property with type %s in resource %s", t.Type, rName))
 	}
 
-	// Check type is valid. Also allow empty as it's currently used in unit tests.
-	if !slices.Contains([]string{"Boolean", "Double", "Integer", "String", "Time", "Enum", "ResourceRef", "NestedObject", "Array", "KeyValuePairs", "KeyValueLabels", "KeyValueTerraformLabels", "KeyValueEffectiveLabels", "KeyValueAnnotations", "Map", "Fingerprint", "JsonValue"}, t.Type) {
+	es = append(es, t.validateReservedFieldName(fullFieldPath, rName)...)
+
+	// Check type is valid.
+	if !slices.Contains([]string{"Boolean", "Double", "Integer", "String", "Time", "Duration", "Enum", "ResourceRef", "NestedObject", "EmptyObject", "Array", "KeyValuePairs", "KeyValueLabels", "KeyValueTerraformLabels", "KeyValueEffectiveLabels", "KeyValueAnnotations", "Map", "Fingerprint", "JsonValue"}, t.Type) {
 		es = append(es, fmt.Errorf("property %s unknown type %q in resource %s", fullFieldPath, t.Type, rName))
 	}
 
@@ -544,12 +665,22 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s cannot use json_schema.tmpl or json_value.tmpl in resource %s; use type JsonValue instead", fullFieldPath, rName))
 	}
 
+	if (t.CustomExpand == "templates/terraform/custom_expand/deprecated_bool_to_object.go.tmpl" ||
+		t.CustomFlatten == "templates/terraform/custom_flatten/object_to_bool.go.tmpl") &&
+		!slices.Contains(boolToObjectTemplateAllowlist, t.allowlistKey(rName, fullFieldPath)) {
+		es = append(es, fmt.Errorf("property %s cannot use deprecated_bool_to_object.go.tmpl or object_to_bool.go.tmpl in resource %s; use type EmptyObject instead", fullFieldPath, rName))
+	}
+
 	if t.Output && t.Required {
 		es = append(es, fmt.Errorf("property %s cannot be output and required at the same time in resource %s.", fullFieldPath, rName))
 	}
 
-	if t.Required && t.hasOutputAncestor() {
+	if t.Required && t.HasOutputAncestor() {
 		es = append(es, fmt.Errorf("property %s cannot be required because it has an output ancestor in resource %s", fullFieldPath, rName))
+	}
+
+	if t.IgnoreOutputCheck && !t.Output && !t.HasOutputAncestor() {
+		es = append(es, fmt.Errorf("property %s sets ignore_output_check without output: true or an output ancestor in resource %s", fullFieldPath, rName))
 	}
 
 	if t.MinVersion == "beta" {
@@ -621,8 +752,56 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s enum_values can only be set on Enum fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
 	}
 
-	if len(t.Properties) > 0 && !t.IsA("NestedObject") {
+	if t.IsA("EmptyObject") {
+		if t.Properties != nil {
+			es = append(es, fmt.Errorf("property %s of type EmptyObject cannot set properties in resource %s; remove properties or change type to NestedObject", fullFieldPath, rName))
+		}
+		if t.FlattenObject {
+			es = append(es, fmt.Errorf("property %s of type EmptyObject cannot set flatten_object in resource %s", fullFieldPath, rName))
+		}
+		if t.IsSet {
+			es = append(es, fmt.Errorf("property %s of type EmptyObject cannot set is_set in resource %s", fullFieldPath, rName))
+		}
+		if kind := t.containerElementKind(); kind != "" {
+			es = append(es, fmt.Errorf("property %s cannot use type EmptyObject as %s in resource %s; use type JsonValue for arbitrary JSON values such as google.protobuf.Any or google.protobuf.Struct", fullFieldPath, kind, rName))
+		}
+	} else if len(t.Properties) > 0 && !t.IsA("NestedObject") {
 		es = append(es, fmt.Errorf("property %s properties can only be set on NestedObject fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if t.AllowEmptyObject && !t.IsA("NestedObject") && !t.IsA("EmptyObject") {
+		es = append(es, fmt.Errorf("property %s allow_empty_object can only be set on NestedObject fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if !t.isExcluded() && t.IsA("NestedObject") {
+		if t.Properties == nil {
+			es = append(es, fmt.Errorf("property %s of type NestedObject must specify properties in resource %s", fullFieldPath, rName))
+		} else if !t.hasNonExcludedProperty() {
+			if kind := t.containerElementKind(); kind != "" {
+				if !slices.Contains(emptyContainerNestedObjectAllowlist, t.allowlistKey(rName, fullFieldPath)) {
+					if len(t.Properties) == 0 {
+						es = append(es, fmt.Errorf("property %s %s of type NestedObject cannot have zero non-excluded properties in resource %s; use type JsonValue for arbitrary JSON values such as google.protobuf.Any or google.protobuf.Struct", fullFieldPath, kind, rName))
+					} else {
+						es = append(es, fmt.Errorf("property %s %s of type NestedObject has no non-excluded properties in resource %s; set min_version on the parent field if it should be gated to a later version", fullFieldPath, kind, rName))
+					}
+				}
+			} else {
+				var missing []string
+				if !t.AllowEmptyObject {
+					missing = append(missing, "allow_empty_object: true")
+				}
+				if !t.Output && !t.HasOutputAncestor() && !t.SendEmptyValue {
+					missing = append(missing, "send_empty_value: true")
+				}
+				if len(missing) > 0 && !slices.Contains(emptyNestedObjectAllowlist, t.allowlistKey(rName, fullFieldPath)) {
+					if len(t.Properties) == 0 {
+						es = append(es, fmt.Errorf("property %s is an empty NestedObject missing %s in resource %s; use type EmptyObject instead", fullFieldPath, strings.Join(missing, " and "), rName))
+					} else {
+						es = append(es, fmt.Errorf("property %s is a NestedObject with no non-excluded properties in resource %s; set %s, or set min_version on this field if it should be gated to a later version", fullFieldPath, rName, strings.Join(missing, " and ")))
+					}
+				}
+			}
+		}
 	}
 
 	if (t.KeyName != "" || t.ValueType != nil) && !t.IsA("Map") {
@@ -633,8 +812,20 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s resource and imports can only be set on ResourceRef fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
 	}
 
-	if t.IsA("Map") && t.ValueType != nil && t.ValueType.IsA("String") {
-		es = append(es, fmt.Errorf("property %s must use KeyValuePairs instead of Map with value_type: String in resource %s", fullFieldPath, rName))
+	if t.IsA("Duration") {
+		if t.DiffSuppressFunc == "tpgresource.DurationDiffSuppress" {
+			es = append(es, fmt.Errorf("property %s of type Duration must not set redundant diff_suppress_func: tpgresource.DurationDiffSuppress in resource %s", fullFieldPath, rName))
+		}
+		if !t.isExcluded() && !t.Output && !t.HasOutputAncestor() && t.containerElementKind() != "value_type" {
+			if setAnc := t.unhashedSetAncestor(); setAnc != nil {
+				setPath := strings.Join(setAnc.Lineage(), ".")
+				es = append(es, fmt.Errorf("property %s is a writable Duration inside TypeSet %s without set_hash_func in resource %s; set set_hash_func on %s because SDKv2 hashes raw strings before running DiffSuppressFunc", fullFieldPath, setPath, rName, setPath))
+			}
+		}
+	}
+
+	if t.IsA("Map") && t.ValueType != nil && (t.ValueType.IsA("String") || t.ValueType.IsA("Duration")) {
+		es = append(es, fmt.Errorf("property %s must use KeyValuePairs instead of Map with value_type: %s in resource %s", fullFieldPath, t.ValueType.Type, rName))
 	}
 
 	if t.WriteOnly && (t.DefaultFromApi || t.Output) {
@@ -677,6 +868,7 @@ func (t *Type) Validate(rName string) (es []error) {
 	es = append(es, t.validateDefaultValue(fullFieldPath, rName)...)
 	es = append(es, t.validateEnumValues(fullFieldPath, rName)...)
 	es = append(es, t.validateRequiredConstraints(fullFieldPath, rName)...)
+	es = append(es, t.validateVolatile(fullFieldPath, rName)...)
 
 	t.validateLabelsField()
 
@@ -798,34 +990,179 @@ func (t *Type) allowlistKey(rName, fullFieldPath string) string {
 	return fmt.Sprintf("%s/%s.%s", productFolder, rName, fullFieldPath)
 }
 
-// hasOutputAncestor reports whether any ancestor of t has Output set to true.
-func (t *Type) hasOutputAncestor() bool {
-	if t == nil {
-		return false
-	}
-	seen := map[*Type]bool{t: true}
-	for p := t.ParentMetadata; p != nil && !seen[p]; p = p.ParentMetadata {
-		seen[p] = true
-		if p.Output {
+// hasNonExcludedProperty reports whether t.Properties contains at least one
+// property that is not excluded. Unlike UserProperties, it does not drop
+// output-only properties for the TGC compiler.
+func (t *Type) hasNonExcludedProperty() bool {
+	for _, p := range t.Properties {
+		if !p.Exclude {
 			return true
 		}
 	}
 	return false
 }
 
-// hasBetaAncestor reports whether any ancestor of t has MinVersion set to "beta".
-func (t *Type) hasBetaAncestor() bool {
+func (t *Type) validateReservedFieldName(fullFieldPath, rName string) (es []error) {
+	if t.isExcluded() {
+		return nil
+	}
+	if t.isEmittedSchemaField() && t.Name != "" {
+		tfName := google.Underscore(t.Name)
+		if slices.Contains(reservedTerraformFieldNames, tfName) {
+			es = append(es, fmt.Errorf("property %s uses Terraform reserved field name %q in resource %s; rename `name` (and set `api_name` to preserve the API field name)", fullFieldPath, tfName, rName))
+		} else if t.isRootSchemaField() && slices.Contains(reservedTerraformRootFieldNames, tfName) {
+			es = append(es, fmt.Errorf("property %s uses Terraform reserved root field name %q in resource %s; rename `name` (and set `api_name` to preserve the API field name)", fullFieldPath, tfName, rName))
+		}
+	}
+	if t.IsA("Map") && t.KeyName != "" {
+		keyName := google.Underscore(t.KeyName)
+		if slices.Contains(reservedTerraformFieldNames, keyName) {
+			es = append(es, fmt.Errorf("property %s key_name %q uses Terraform reserved field name %q in resource %s", fullFieldPath, t.KeyName, keyName, rName))
+		}
+	}
+	return es
+}
+
+// isEmittedSchemaField reports whether t produces its own named Terraform
+// schema entry (as opposed to being a flattened wrapper or a container
+// element such as Array.item_type or Map.value_type).
+func (t *Type) isEmittedSchemaField() bool {
+	return !t.FlattenObject && t.containerElementKind() == ""
+}
+
+// isRootSchemaField reports whether t is emitted as a top-level field in the
+// Terraform resource schema, accounting for flatten_object ancestors.
+func (t *Type) isRootSchemaField() bool {
+	if !t.isEmittedSchemaField() {
+		return false
+	}
+	seen := map[*Type]bool{t: true}
+	for p := t.ParentMetadata; p != nil && !seen[p]; p = p.ParentMetadata {
+		seen[p] = true
+		if !p.FlattenObject {
+			return false
+		}
+	}
+	return true
+}
+
+// containerElementKind returns "item_type" when t is an Array element,
+// "value_type" when t is a Map value, or "" for a direct property.
+func (t *Type) containerElementKind() string {
+	if t == nil || t.ParentMetadata == nil {
+		return ""
+	}
+	if t.ParentMetadata.IsA("Array") {
+		return "item_type"
+	}
+	if t.ParentMetadata.IsA("Map") {
+		return "value_type"
+	}
+	return ""
+}
+
+// hasAncestor reports whether any ancestor of t satisfies pred.
+func (t *Type) hasAncestor(pred func(*Type) bool) bool {
 	if t == nil {
 		return false
 	}
 	seen := map[*Type]bool{t: true}
 	for p := t.ParentMetadata; p != nil && !seen[p]; p = p.ParentMetadata {
 		seen[p] = true
-		if p.MinVersion == "beta" {
+		if pred(p) {
 			return true
 		}
 	}
 	return false
+}
+
+// HasOutputAncestor reports whether any ancestor of t has Output set to true.
+func (t *Type) HasOutputAncestor() bool {
+	return t.hasAncestor(func(p *Type) bool { return p.Output })
+}
+
+// unhashedSetAncestor returns the nearest enclosing TypeSet (Array with is_set
+// or Map) that does not define set_hash_func, or nil if none exists.
+func (t *Type) unhashedSetAncestor() *Type {
+	for p := t.ParentMetadata; p != nil; p = p.ParentMetadata {
+		if ((p.IsA("Array") && p.IsSet) || p.IsA("Map")) && p.SetHashFunc == "" {
+			return p
+		}
+	}
+	return nil
+}
+
+// hasBetaAncestor reports whether any ancestor of t has MinVersion set to "beta".
+func (t *Type) hasBetaAncestor() bool {
+	return t.hasAncestor(func(p *Type) bool { return p.MinVersion == "beta" })
+}
+
+// hasArrayOrMapAncestor reports whether any ancestor of t is an Array or Map.
+func (t *Type) hasArrayOrMapAncestor() bool {
+	return t.hasAncestor(func(p *Type) bool { return p.IsA("Array") || p.IsA("Map") })
+}
+
+// hasVolatileAncestor reports whether any ancestor of t has Volatile set to true.
+func (t *Type) hasVolatileAncestor() bool {
+	return t.hasAncestor(func(p *Type) bool { return p.Volatile })
+}
+
+// hasIgnoredOrNonResponseAncestor reports whether any ancestor of t sets
+// IgnoreRead, ClientSide, or UrlParamOnly.
+func (t *Type) hasIgnoredOrNonResponseAncestor() bool {
+	return t.hasAncestor(func(p *Type) bool { return p.IgnoreRead || p.ClientSide || p.UrlParamOnly })
+}
+
+func (t *Type) validateVolatile(fullFieldPath, rName string) (es []error) {
+	if !t.Volatile {
+		return nil
+	}
+
+	if !t.Output {
+		es = append(es, fmt.Errorf("property %s cannot set volatile without output: true in resource %s", fullFieldPath, rName))
+	}
+	if t.DefaultFromApi {
+		es = append(es, fmt.Errorf("property %s cannot set both volatile and default_from_api in resource %s", fullFieldPath, rName))
+	}
+	if t.IgnoreRead {
+		es = append(es, fmt.Errorf("property %s cannot set both volatile and ignore_read in resource %s", fullFieldPath, rName))
+	}
+	if t.ClientSide || t.UrlParamOnly {
+		es = append(es, fmt.Errorf("property %s cannot set volatile with client_side or url_param_only in resource %s", fullFieldPath, rName))
+	}
+	if t.FlattenObject {
+		es = append(es, fmt.Errorf("property %s cannot set volatile on a flatten_object NestedObject in resource %s; set volatile on its output child properties instead", fullFieldPath, rName))
+	}
+	if t.hasArrayOrMapAncestor() {
+		es = append(es, fmt.Errorf("property %s cannot set volatile inside an Array or Map in resource %s; set volatile on the enclosing Array or Map if the whole collection is volatile", fullFieldPath, rName))
+	}
+	if t.hasVolatileAncestor() {
+		es = append(es, fmt.Errorf("property %s has redundant volatile: true because an ancestor field already sets volatile: true in resource %s", fullFieldPath, rName))
+	}
+	if t.hasIgnoredOrNonResponseAncestor() {
+		es = append(es, fmt.Errorf("property %s cannot set volatile because an ancestor field sets ignore_read, client_side, or url_param_only in resource %s", fullFieldPath, rName))
+	}
+
+	return es
+}
+
+// volatileSchemaPath returns the Terraform flatmap attribute path for t
+// (e.g. "etag", "status.0.state", or "last_viewed_time" under flatten_object).
+func (t *Type) volatileSchemaPath() string {
+	var segments []string
+	seen := map[*Type]bool{}
+	for cur := t; cur != nil && !seen[cur]; cur = cur.ParentMetadata {
+		seen[cur] = true
+		if cur.FlattenObject {
+			continue
+		}
+		if cur.ParentMetadata != nil && (cur.ParentMetadata.IsA("Array") || cur.ParentMetadata.IsA("Map")) {
+			continue
+		}
+		segments = append(segments, google.Underscore(cur.Name))
+	}
+	slices.Reverse(segments)
+	return strings.Join(segments, ".0.")
 }
 
 // TODO rewrite: add validations
@@ -987,18 +1324,33 @@ func (t *Type) validateDefaultValue(fullFieldPath, rName string) (es []error) {
 		default:
 			es = append(es, fmt.Errorf("property %s has default_value %v of type %T, expected float64, int, or int64 for Double in resource %s", fullFieldPath, t.DefaultValue, t.DefaultValue, rName))
 		}
-	case t.IsA("String"), t.IsA("Enum"), t.IsA("ResourceRef"):
+	case t.IsA("String"), t.IsA("Duration"), t.IsA("Enum"), t.IsA("ResourceRef"):
 		val, ok := t.DefaultValue.(string)
 		if !ok {
 			es = append(es, fmt.Errorf("property %s has default_value %v of type %T, expected string for %s in resource %s", fullFieldPath, t.DefaultValue, t.DefaultValue, t.Type, rName))
 		} else if t.IsA("Enum") && len(t.EnumValues) > 0 && !slices.Contains(t.EnumValues, val) {
 			es = append(es, fmt.Errorf("property %s has default_value %q which is not in enum_values %v in resource %s", fullFieldPath, val, t.EnumValues, rName))
+		} else if t.IsA("Duration") && !isValidProtobufDuration(val) {
+			es = append(es, fmt.Errorf("property %s has invalid protobuf duration default_value %q in resource %s; expected seconds in [-315576000000, 315576000000] with no leading zeros, up to 9 fractional digits, and a trailing 's'", fullFieldPath, val, rName))
 		}
 	default:
 		es = append(es, fmt.Errorf("property %s cannot set default_value for type %s in resource %s", fullFieldPath, t.Type, rName))
 	}
 
 	return es
+}
+
+const maxProtobufDurationSeconds = 315576000000
+
+var protobufDurationRegexp = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]{1,9})?s$`)
+
+func isValidProtobufDuration(s string) bool {
+	m := protobufDurationRegexp.FindStringSubmatch(s)
+	if m == nil {
+		return false
+	}
+	secs, err := strconv.ParseInt(m[1], 10, 64)
+	return err == nil && secs <= maxProtobufDurationSeconds
 }
 
 func (t *Type) validateEnumValues(fullFieldPath, rName string) (es []error) {
@@ -1301,11 +1653,15 @@ func (t Type) TFType(s string) string {
 		return "schema.TypeString"
 	case "Time":
 		return "schema.TypeString"
+	case "Duration":
+		return "schema.TypeString"
 	case "Enum":
 		return "schema.TypeString"
 	case "ResourceRef":
 		return "schema.TypeString"
 	case "NestedObject":
+		return "schema.TypeList"
+	case "EmptyObject":
 		return "schema.TypeList"
 	case "Array":
 		return "schema.TypeList"
@@ -1342,11 +1698,15 @@ func (t Type) GetFWType() string {
 		return "String"
 	case "Time":
 		return "String"
+	case "Duration":
+		return "String"
 	case "Enum":
 		return "String"
 	case "ResourceRef":
 		return "String"
 	case "NestedObject":
+		return "Object"
+	case "EmptyObject":
 		return "Object"
 	case "Array":
 		return "List"

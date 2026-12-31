@@ -171,6 +171,11 @@ properties:
       and may be sent on update and delete requests to ensure the client has an up-to-date
       value before proceeding.
     output: true
+  - name: 'dataPathId'
+    type: String
+    description: |
+      Identifier used by the data path. Unique within `{container, location}`.
+    output: true
   - name: 'description'
     type: String
     description: |

@@ -35,7 +35,6 @@ iam_policy:
   allowed_iam_role: roles/iap.egressor
   parent_resource_attribute: mcp_server_id
   iam_conditions_request_type: REQUEST_BODY
-exclude_tgc: true
 samples:
   - name: agent_registry_mcp_server_basic
     primary_resource_id: default

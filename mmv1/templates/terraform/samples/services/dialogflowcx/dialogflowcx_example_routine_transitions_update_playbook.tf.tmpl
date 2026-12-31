@@ -1,0 +1,75 @@
+resource "google_dialogflow_cx_agent" "agent" {
+  display_name          = "{{index $.ResourceIdVars "agent_name"}}"
+  location              = "global"
+  default_language_code = "en"
+  time_zone             = "America/New_York"
+  description           = "Example description."
+}
+
+resource "google_dialogflow_cx_playbook" "target_routine_1" {
+  parent        = google_dialogflow_cx_agent.agent.id
+  display_name  = "Target Routine One"
+  goal          = "First target routine"
+  playbook_type = "ROUTINE"
+}
+
+resource "google_dialogflow_cx_playbook" "target_routine_2" {
+  parent        = google_dialogflow_cx_agent.agent.id
+  display_name  = "Target Routine Two"
+  goal          = "Second target routine"
+  playbook_type = "ROUTINE"
+}
+
+resource "google_dialogflow_cx_flow" "flow_1" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Transition Flow One"
+  nlu_settings {
+    classification_threshold = 0.3
+    model_type               = "MODEL_TYPE_ADVANCED"
+  }
+}
+
+resource "google_dialogflow_cx_flow" "flow_2" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Transition Flow Two"
+  nlu_settings {
+    classification_threshold = 0.3
+    model_type               = "MODEL_TYPE_ADVANCED"
+  }
+}
+
+resource "google_dialogflow_cx_playbook" "parent_routine" {
+  parent        = google_dialogflow_cx_agent.agent.id
+  display_name  = "Parent Routine Playbook"
+  goal          = "Route users to target routines or flows"
+  playbook_type = "ROUTINE"
+  instruction {
+    steps {
+      text = "Transition to $${PLAYBOOK:Target Routine One}, $${PLAYBOOK:Target Routine Two}, $${FLOW:Transition Flow One}, or $${FLOW:Transition Flow Two}."
+    }
+  }
+  depends_on = [
+    google_dialogflow_cx_playbook.target_routine_1,
+    google_dialogflow_cx_playbook.target_routine_2,
+    google_dialogflow_cx_flow.flow_1,
+    google_dialogflow_cx_flow.flow_2,
+  ]
+}
+
+resource "google_dialogflow_cx_example" "{{$.PrimaryResourceId}}" {
+  parent             = google_dialogflow_cx_playbook.parent_routine.id
+  display_name       = "Routine Transition Example"
+  conversation_state = "OUTPUT_STATE_OK"
+
+  actions {
+    user_utterance {
+      text = "Transfer me to routine two."
+    }
+  }
+
+  actions {
+    playbook_transition {
+      playbook = google_dialogflow_cx_playbook.target_routine_2.id
+    }
+  }
+}

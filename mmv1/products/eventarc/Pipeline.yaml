@@ -188,12 +188,8 @@ properties:
             type: String
             description: The entire schema definition is stored in this field.
       - name: json
-        type: NestedObject
+        type: EmptyObject
         description: The format of a JSON message payload.
-        # The following fields are required since this is an empty NestedObject.
-        send_empty_value: true
-        allow_empty_object: true
-        properties: []
   - name: retryPolicy
     type: NestedObject
     default_from_api: true
@@ -339,12 +335,8 @@ properties:
                   type: String
                   description: The entire schema definition is stored in this field.
             - name: json
-              type: NestedObject
+              type: EmptyObject
               description: The format of a JSON message payload.
-              # The following fields are required since this is an empty NestedObject.
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
         - name: networkConfig
           type: NestedObject
           description: |-

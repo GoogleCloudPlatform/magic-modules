@@ -10,6 +10,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
+// ComputeReservationApiVersion is currently only used by the
+// google_compute_reservation_block, google_compute_reservation_sub_block, and
+// google_compute_reservation_sub_block_version data sources and should be
+// moved up to google_compute_reservation when that resource migrates to IBV.
+const ComputeReservationApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeReservationBlock() *schema.Resource {
 	return &schema.Resource{
 		Read: dataSourceGoogleComputeReservationBlockRead,
@@ -205,14 +211,15 @@ func dataSourceGoogleComputeReservationBlockRead(d *schema.ResourceData, meta in
 	block_name := d.Get("name").(string)
 	reservation := d.Get("reservation").(string)
 
-	url := fmt.Sprintf("%sprojects/%s/zones/%s/reservations/%s/reservationBlocks/%s", transport_tpg.BaseUrl(Product, config), project, zone, reservation, block_name)
+	url := fmt.Sprintf("%sprojects/%s/zones/%s/reservations/%s/reservationBlocks/%s", transport_tpg.VersionedUrl(Product, config), project, zone, reservation, block_name)
 
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: ComputeReservationApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error reading ReservationBlock: %s", err)
@@ -315,14 +322,15 @@ func dataSourceGoogleComputeReservationBlockRead(d *schema.ResourceData, meta in
 		}
 	}
 
-	listUrl := fmt.Sprintf("%sprojects/%s/zones/%s/reservations%%2F%s%%2FreservationBlocks%%2F%s/reservationSubBlocks?alt=json&maxResults=500", transport_tpg.BaseUrl(Product, config), project, zone, reservation, block_name)
+	listUrl := fmt.Sprintf("%sprojects/%s/zones/%s/reservations%%2F%s%%2FreservationBlocks%%2F%s/reservationSubBlocks?alt=json&maxResults=500", transport_tpg.VersionedUrl(Product, config), project, zone, reservation, block_name)
 
 	listRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    listUrl,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    project,
+		RawURL:     listUrl,
+		UserAgent:  userAgent,
+		ApiVersion: ComputeReservationApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error listing ReservationSubBlocks: %s", err)

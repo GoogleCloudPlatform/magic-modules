@@ -183,6 +183,20 @@ func DatasourceMap() map[string]*schema.Resource {
 	return ret
 }
 
+// ResourceProductName returns the ProductName that the named SDKv2 or Plugin
+// Framework resource was registered with, or "" if it isn't registered.
+func ResourceProductName(name string) string {
+	schemas.RLock()
+	r, ok := schemas.r[name]
+	schemas.RUnlock()
+	if ok {
+		return r.ProductName
+	}
+	framework.RLock()
+	defer framework.RUnlock()
+	return framework.resource[name].ProductName
+}
+
 type frameworkRegistry struct {
 	sync.RWMutex
 	dataSource map[string]FrameworkDataSource

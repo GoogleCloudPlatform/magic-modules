@@ -377,12 +377,15 @@ func (t *Terraform) GenerateSingularDataSourceTests(object api.Resource, templat
 
 // GenerateProduct creates the product.go file for a given service directory.
 // This will be used to seed the directory and add a package-level comment
-// specific to the product.
+// specific to the product. It also creates the package's TestMain.
 func (t *Terraform) GenerateProduct(outputFolder string) {
 	targetFolder := t.makeFolder(outputFolder, t.FolderName(), "services", t.Product.ApiName)
 	targetFilePath := path.Join(targetFolder, "product.go")
 	templateData := NewTemplateData(outputFolder, t.TargetVersionName, t.templateFS)
 	templateData.GenerateProductFile(targetFilePath, *t.Product)
+
+	testMainPath := path.Join(targetFolder, "test_main_generated_test.go")
+	templateData.GenerateProductTestMainFile(testMainPath, *t.Product)
 }
 
 // GenerateProduct creates the product.go file for the bazel version of the MM compiler.

@@ -10,6 +10,11 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
+// ComputeNetworkApiVersion is currently only used by the
+// google_compute_network and google_compute_networks data sources and should
+// be moved up to google_compute_network when that resource migrates to IBV.
+const ComputeNetworkApiVersion = "2026-11-01"
+
 func DataSourceGoogleComputeNetwork() *schema.Resource {
 	return &schema.Resource{
 		Read: dataSourceGoogleComputeNetworkRead,
@@ -122,13 +127,14 @@ func dataSourceGoogleComputeNetworkRead(d *schema.ResourceData, meta interface{}
 
 	id := fmt.Sprintf("projects/%s/global/networks/%s", project, name)
 
-	url := fmt.Sprintf("%sprojects/%s/global/networks/%s", transport_tpg.BaseUrl(Product, config), project, name)
+	url := fmt.Sprintf("%sprojects/%s/global/networks/%s", transport_tpg.VersionedUrl(Product, config), project, name)
 	network, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: ComputeNetworkApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleDataSourceNotFoundError(err, d, fmt.Sprintf("Network Not Found : %s", name), id)

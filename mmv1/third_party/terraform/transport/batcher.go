@@ -128,9 +128,11 @@ func (b *RequestBatcher) stop() {
 	log.Printf("[DEBUG] Stopping batcher %q", b.debugId)
 	for batchKey, batch := range b.batches {
 		log.Printf("[DEBUG] Cancelling started batch for batchKey %q", batchKey)
-		batch.timer.Stop()
-		for _, l := range batch.subscribers {
-			close(l.respCh)
+		if batch.timer.Stop() {
+			delete(b.batches, batchKey)
+			for _, l := range batch.subscribers {
+				close(l.respCh)
+			}
 		}
 	}
 }
@@ -173,7 +175,10 @@ func (b *RequestBatcher) SendRequestWithTimeout(batchKey string, request *BatchR
 	defer cancel()
 
 	select {
-	case resp := <-respCh:
+	case resp, ok := <-respCh:
+		if !ok {
+			break
+		}
 		if resp.err != nil {
 			return nil, fmt.Errorf("Request `%s` returned error: %w", request.DebugId, resp.err)
 		}

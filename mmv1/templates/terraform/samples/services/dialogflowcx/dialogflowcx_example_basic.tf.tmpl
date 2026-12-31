@@ -1,0 +1,37 @@
+resource "google_dialogflow_cx_agent" "agent" {
+  display_name          = "{{index $.ResourceIdVars "agent_name"}}"
+  location              = "global"
+  default_language_code = "en"
+  time_zone             = "America/New_York"
+  description           = "Example description."
+}
+
+resource "google_dialogflow_cx_playbook" "my_playbook" {
+  parent        = google_dialogflow_cx_agent.agent.id
+  display_name  = "Example Playbook"
+  goal          = "Example Goal"
+  playbook_type = "ROUTINE"
+  instruction {
+    steps {
+      text = "Greet the user and answer their question."
+    }
+  }
+}
+
+resource "google_dialogflow_cx_example" "{{$.PrimaryResourceId}}" {
+  parent             = google_dialogflow_cx_playbook.my_playbook.id
+  display_name       = "Basic Example"
+  conversation_state = "OUTPUT_STATE_OK"
+
+  actions {
+    user_utterance {
+      text = "Hello"
+    }
+  }
+
+  actions {
+    agent_utterance {
+      text = "Hi! How can I help you today?"
+    }
+  }
+}

@@ -2473,3 +2473,284 @@ func TestResource_TestSampleSetUp_RedundantConfigPath(t *testing.T) {
 		}
 	})
 }
+
+func TestResourceIgnoreOutputCheckFields(t *testing.T) {
+	t.Parallel()
+
+	p := &api.Product{
+		Name: "Example",
+		Versions: []*product.Version{
+			{Name: "ga", BaseUrl: "https://example.googleapis.com/v1/"},
+			{Name: "beta", BaseUrl: "https://example.googleapis.com/v1beta1/"},
+		},
+	}
+	newResource := func(ver string) api.Resource {
+		r := api.Resource{
+			Name:              "Widget",
+			TargetVersionName: ver,
+			Properties: []*api.Type{
+				{Name: "createTime", Type: "String", Output: true},
+				{Name: "destroyTime", Type: "String", Output: true, IgnoreOutputCheck: true},
+				{Name: "betaOnly", Type: "String", Output: true, MinVersion: "beta", IgnoreOutputCheck: true},
+				{Name: "removedField", Type: "String", Output: true, RemovedMessage: "gone", IgnoreOutputCheck: true},
+				{Name: "status", Type: "Array", Output: true, IgnoreOutputCheck: true, ItemType: &api.Type{
+					Type:       "NestedObject",
+					Properties: []*api.Type{{Name: "message", Type: "String", Output: true}},
+				}},
+				{Name: "config", Type: "NestedObject", Properties: []*api.Type{
+					{Name: "state", Type: "String", Output: true, IgnoreOutputCheck: true},
+				}},
+				{Name: "flattened", Type: "NestedObject", Output: true, FlattenObject: true, IgnoreOutputCheck: true, Properties: []*api.Type{
+					{Name: "innerLeaf", Type: "String", Output: true},
+				}},
+			},
+		}
+		r.SetDefault(p)
+		r.ExcludeIfNotInVersion(p.VersionObjOrClosest(ver))
+		return r
+	}
+
+	ga := newResource("ga")
+	wantGA := []string{"destroy_time", "status.*", "config.state", "inner_leaf"}
+	if got := ga.IgnoreOutputCheckFields(); !reflect.DeepEqual(got, wantGA) {
+		t.Errorf("GA IgnoreOutputCheckFields() = %v, want %v", got, wantGA)
+	}
+	beta := newResource("beta")
+	wantBeta := []string{"destroy_time", "beta_only", "status.*", "config.state", "inner_leaf"}
+	if got := beta.IgnoreOutputCheckFields(); !reflect.DeepEqual(got, wantBeta) {
+		t.Errorf("Beta IgnoreOutputCheckFields() = %v, want %v", got, wantBeta)
+	}
+
+	notOutput := api.Type{Name: "description", Type: "String", IgnoreOutputCheck: true, ResourceMetadata: &ga}
+	if errs := notOutput.Validate("Widget"); len(errs) != 1 || !strings.Contains(errs[0].Error(), "ignore_output_check") {
+		t.Errorf("Validate() = %v, want an ignore_output_check error", errs)
+	}
+}
+
+func TestResourceIgnoreReadPropertiesVolatile(t *testing.T) {
+	t.Parallel()
+
+	versionedProps := func() []*api.Type {
+		return []*api.Type{
+			{Name: "gaVolatile", Type: "String", Output: true, Volatile: true},
+			{Name: "betaVolatile", Type: "String", Output: true, Volatile: true, MinVersion: "beta"},
+			{Name: "excludedVolatile", Type: "String", Output: true, Volatile: true, Exclude: true},
+			{Name: "status", Type: "NestedObject", Output: true, Properties: []*api.Type{
+				{Name: "betaState", Type: "String", Output: true, Volatile: true, MinVersion: "beta"},
+			}},
+		}
+	}
+
+	cases := []struct {
+		name            string
+		version         string
+		params          []*api.Type
+		props           []*api.Type
+		ignoreReadExtra []string
+		want            []string
+	}{
+		{
+			name:   "top-level, nested, flattened, container, and parameter paths",
+			params: []*api.Type{{Name: "serverRevision", Type: "String", Output: true, Volatile: true}},
+			props: []*api.Type{
+				{Name: "etag", Type: "Fingerprint", Volatile: true},
+				{Name: "createTime", Type: "String", Output: true},
+				{Name: "conditions", Type: "Array", Output: true, Volatile: true, ItemType: &api.Type{Type: "String", Output: true}},
+				{Name: "status", Type: "NestedObject", Output: true, Properties: []*api.Type{
+					{Name: "state", Type: "String", Output: true, Volatile: true},
+					{Name: "errorResult", Type: "NestedObject", Output: true, Volatile: true, Properties: []*api.Type{{Name: "message", Type: "String", Output: true}}},
+				}},
+				{Name: "dashboardUserData", Type: "NestedObject", FlattenObject: true, Properties: []*api.Type{
+					{Name: "lastViewedTime", Type: "String", Output: true, Volatile: true},
+				}},
+			},
+			ignoreReadExtra: []string{"manual_extra"},
+			want:            []string{"conditions", "etag", "last_viewed_time", "manual_extra", "server_revision", "status.0.error_result", "status.0.state"},
+		},
+		{
+			name:    "GA excludes beta and excluded volatile fields",
+			version: "ga",
+			props:   versionedProps(),
+			want:    []string{"ga_volatile"},
+		},
+		{
+			name:    "beta includes beta volatile fields and skips excluded",
+			version: "beta",
+			props:   versionedProps(),
+			want:    []string{"beta_volatile", "ga_volatile", "status.0.beta_state"},
+		},
+		{
+			name:            "deduplicates volatile overlap with ignore_read_extra",
+			props:           []*api.Type{{Name: "etag", Type: "String", Output: true, Volatile: true}, {Name: "secret", Type: "String", IgnoreRead: true}},
+			ignoreReadExtra: []string{"etag", "custom_field"},
+			want:            []string{"custom_field", "etag", "secret"},
+		},
+		{
+			name:            "preserves pre-existing duplicates when no fields are volatile",
+			props:           []*api.Type{{Name: "password", Type: "String", IgnoreRead: true}},
+			ignoreReadExtra: []string{"password", "other"},
+			want:            []string{"other", "password", "password"},
+		},
+		{
+			name:  "handles nil NestedObject properties safely",
+			props: []*api.Type{{Name: "etag", Type: "String", Output: true, Volatile: true}, {Name: "emptyObj", Type: "NestedObject"}},
+			want:  []string{"etag"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &api.Product{
+				Name:     "TestProduct",
+				Versions: []*product.Version{{Name: "ga", BaseUrl: "ga_url"}, {Name: "beta", BaseUrl: "beta_url"}},
+			}
+			r := &api.Resource{Name: "Widget", ProductMetadata: p, Parameters: tc.params, Properties: tc.props}
+			r.SetDefault(p)
+			if tc.version != "" {
+				r.ExcludeIfNotInVersion(p.VersionObjOrClosest(tc.version))
+			}
+			if diff := cmp.Diff(tc.want, r.IgnoreReadProperties(&resource.Step{IgnoreReadExtra: tc.ignoreReadExtra})); diff != "" {
+				t.Errorf("IgnoreReadProperties() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestResourceValidateVolatileIgnoreReadExtra(t *testing.T) {
+	t.Parallel()
+
+	volatileStatus := func() []*api.Type {
+		return []*api.Type{
+			{Name: "status", Type: "NestedObject", Output: true, Volatile: true, Properties: []*api.Type{{Name: "state", Type: "String", Output: true}}},
+			{Name: "statusDetail", Type: "String"},
+		}
+	}
+	stepSample := func(extra ...string) []*resource.Sample {
+		return []*resource.Sample{{
+			Name: "widget_basic", PrimaryResourceId: "default",
+			Steps: []*resource.Step{{Name: "widget_basic", IgnoreReadExtra: extra}},
+		}}
+	}
+	betaCase := func() ([]*api.Type, []*resource.Sample) {
+		return []*api.Type{{Name: "name", Type: "String"}, {Name: "reconciling", Type: "Boolean", Output: true, Volatile: true, MinVersion: "beta"}},
+			[]*resource.Sample{{Name: "widget_beta", PrimaryResourceId: "default", MinVersion: "beta", Steps: []*resource.Step{{Name: "widget_beta", IgnoreReadExtra: []string{"reconciling"}}}}}
+	}
+	betaPropsGA, betaSamplesGA := betaCase()
+	betaPropsBeta, betaSamplesBeta := betaCase()
+
+	cases := []struct {
+		name          string
+		version       string
+		props         []*api.Type
+		virtualFields []*api.Type
+		samples       []*resource.Sample
+		wantErr       string
+	}{
+		{
+			name:    "step-level exact match rejected",
+			version: "ga",
+			props:   []*api.Type{{Name: "etag", Type: "String", Output: true, Volatile: true}},
+			samples: stepSample("etag", "custom_field"),
+			wantErr: `ignore_read_extra entry "etag" on step "widget_basic"`,
+		},
+		{
+			name:    "sample-level exact match rejected once after step inheritance",
+			version: "ga",
+			props:   []*api.Type{{Name: "etag", Type: "String", Output: true, Volatile: true}},
+			samples: []*resource.Sample{{
+				Name: "widget_shared", PrimaryResourceId: "default", IgnoreReadExtra: []string{"etag"},
+				Steps: []*resource.Step{{Name: "step_one"}, {Name: "step_two"}},
+			}},
+			wantErr: `ignore_read_extra entry "etag" on sample "widget_shared"`,
+		},
+		{
+			name:    "descendant under volatile NestedObject rejected",
+			version: "ga",
+			props:   volatileStatus(),
+			samples: stepSample("status.0.state"),
+			wantErr: `ignore_read_extra entry "status.0.state"`,
+		},
+		{
+			name:    "descendant under nested volatile Array rejected",
+			version: "ga",
+			props: []*api.Type{{
+				Name: "status", Type: "NestedObject", Output: true,
+				Properties: []*api.Type{{
+					Name: "errors", Type: "Array", Output: true, Volatile: true,
+					ItemType: &api.Type{Type: "NestedObject", Output: true, Properties: []*api.Type{{Name: "message", Type: "String", Output: true}}},
+				}},
+			}},
+			samples: stepSample("status.0.errors.0.message"),
+			wantErr: `field "status.0.errors" is already marked volatile: true`,
+		},
+		{
+			name:    "bare-prefix sibling allowed",
+			version: "ga",
+			props:   volatileStatus(),
+			samples: stepSample("status_detail"),
+		},
+		{
+			name:    "beta volatile and beta sample allowed in GA",
+			version: "ga",
+			props:   betaPropsGA,
+			samples: betaSamplesGA,
+		},
+		{
+			name:    "beta volatile and beta sample rejected in beta",
+			version: "beta",
+			props:   betaPropsBeta,
+			samples: betaSamplesBeta,
+			wantErr: `ignore_read_extra entry "reconciling"`,
+		},
+		{
+			name:    "different PrimaryResourceType allowed",
+			version: "ga",
+			props:   []*api.Type{{Name: "etag", Type: "String", Output: true, Volatile: true}},
+			samples: []*resource.Sample{{
+				Name: "other_sample", PrimaryResourceId: "default", PrimaryResourceType: "google_other_resource",
+				Steps: []*resource.Step{{Name: "other_sample", IgnoreReadExtra: []string{"etag"}}},
+			}},
+		},
+		{
+			name:          "volatile on virtual_fields rejected",
+			version:       "ga",
+			props:         []*api.Type{{Name: "name", Type: "String"}},
+			virtualFields: []*api.Type{{Name: "secret", Type: "String", Output: true, Volatile: true}},
+			wantErr:       "cannot set volatile with client_side or url_param_only",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &api.Product{
+				Name:     "TestProduct",
+				Versions: []*product.Version{{Name: "ga", BaseUrl: "ga_url"}, {Name: "beta", BaseUrl: "beta_url"}},
+			}
+			for _, s := range tc.samples {
+				for _, st := range s.Steps {
+					st.InheritFromSample(s)
+				}
+			}
+			r := &api.Resource{
+				Name: "Widget", Description: "A widget.", BaseUrl: "projects/{{project}}/widgets",
+				ProductMetadata: p, TargetVersionName: tc.version,
+				Properties: tc.props, VirtualFields: tc.virtualFields, Samples: tc.samples,
+			}
+			r.SetDefault(p)
+			r.ExcludeIfNotInVersion(p.VersionObjOrClosest(tc.version))
+
+			errs := r.Validate()
+			if tc.wantErr == "" {
+				if len(errs) != 0 {
+					t.Fatalf("Validate() = %v, want no errors", errs)
+				}
+				return
+			}
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), tc.wantErr) {
+				t.Fatalf("Validate() = %v, want 1 error containing %q", errs, tc.wantErr)
+			}
+		})
+	}
+}

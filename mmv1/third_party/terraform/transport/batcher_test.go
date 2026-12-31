@@ -292,3 +292,122 @@ func testBasicCountBatches(t *testing.T, testName string, numBatches int) {
 		}(i)
 	}
 }
+
+func TestRequestBatcher_parentContextCancel(t *testing.T) {
+	t.Parallel()
+
+	testCombine := func(currV interface{}, toAddV interface{}) (interface{}, error) {
+		return currV.(int) + toAddV.(int), nil
+	}
+	testSendBatch := func(_ string, _ interface{}) (interface{}, error) {
+		t.Errorf("SendF should not be called when parent context is canceled before timer fires")
+		return "unexpected", nil
+	}
+
+	// Loop many times so both closed respCh and ctx.Done() are ready in select,
+	// proving a closed respCh never produces a silent (nil, nil) success.
+	for i := 0; i < 50; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		batcher := NewRequestBatcher("testCancel", ctx, &BatchingConfig{
+			SendAfter:      5 * time.Second,
+			EnableBatching: true,
+		})
+
+		type result struct {
+			resp interface{}
+			err  error
+		}
+		resCh := make(chan result, 1)
+		go func() {
+			resp, err := batcher.SendRequestWithTimeout("cancelKey", &BatchRequest{
+				DebugId:      fmt.Sprintf("cancel-%d", i),
+				ResourceName: "test-resource",
+				Body:         1,
+				CombineF:     testCombine,
+				SendF:        testSendBatch,
+			}, 10*time.Second)
+			resCh <- result{resp, err}
+		}()
+
+		// Wait until the batch is registered so stop() cancels the active timer and closes respCh.
+		for {
+			batcher.Lock()
+			_, exists := batcher.batches["cancelKey"]
+			batcher.Unlock()
+			if exists {
+				break
+			}
+			time.Sleep(time.Millisecond)
+		}
+
+		cancel()
+		res := <-resCh
+		if res.err == nil {
+			t.Fatalf("iteration %d: expected cancellation error, got (resp=%v, err=nil)", i, res.resp)
+		}
+		if !strings.Contains(res.err.Error(), "canceled") {
+			t.Fatalf("iteration %d: expected canceled error, got: %v", i, res.err)
+		}
+		if res.resp != nil {
+			t.Fatalf("iteration %d: expected nil response on cancel, got: %v", i, res.resp)
+		}
+
+		deadline := time.Now().Add(time.Second)
+		for {
+			batcher.Lock()
+			remaining := len(batcher.batches)
+			batcher.Unlock()
+			if remaining == 0 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("iteration %d: expected 0 remaining batches after stop(), got %d", i, remaining)
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+}
+
+func TestRequestBatcher_cancelRaceWithTimerFire(t *testing.T) {
+	t.Parallel()
+
+	testCombine := func(currV interface{}, toAddV interface{}) (interface{}, error) {
+		return currV.(int) + toAddV.(int), nil
+	}
+	testSendBatch := func(_ string, _ interface{}) (interface{}, error) {
+		return "sent-ok", nil
+	}
+
+	// Stress concurrent timer expiration vs parent context cancellation to ensure
+	// stop() never panics with "send on closed channel" and never returns (nil, nil).
+	for i := 0; i < 100; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		batcher := NewRequestBatcher("testCancelRace", ctx, &BatchingConfig{
+			SendAfter:      500 * time.Microsecond,
+			EnableBatching: true,
+		})
+
+		const workers = 3
+		var wg sync.WaitGroup
+		wg.Add(workers)
+		for w := 0; w < workers; w++ {
+			go func(workerID int) {
+				defer wg.Done()
+				resp, err := batcher.SendRequestWithTimeout("raceKey", &BatchRequest{
+					DebugId:      fmt.Sprintf("race-%d-%d", i, workerID),
+					ResourceName: "test-resource",
+					Body:         1,
+					CombineF:     testCombine,
+					SendF:        testSendBatch,
+				}, 2*time.Second)
+				if err == nil && resp != "sent-ok" {
+					t.Errorf("iteration %d worker %d: unexpected (resp=%v, err=nil)", i, workerID, resp)
+				}
+			}(w)
+		}
+
+		time.Sleep(time.Duration(i%5) * 200 * time.Microsecond)
+		cancel()
+		wg.Wait()
+	}
+}

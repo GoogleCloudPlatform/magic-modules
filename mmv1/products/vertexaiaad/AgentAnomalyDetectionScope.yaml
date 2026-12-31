@@ -13,7 +13,6 @@
 
 ---
 name: 'AgentAnomalyDetectionScope'
-exclude_tgc: true
 description: |-
   An Agent Anomaly Detection (AAD) scope defines the Cloud Logging and
   Observability buckets that AAD monitors for anomalous agent behavior within

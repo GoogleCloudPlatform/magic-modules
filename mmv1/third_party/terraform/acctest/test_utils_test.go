@@ -1,8 +1,10 @@
 package acctest
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 )
 
@@ -124,5 +126,134 @@ func TestGetAccessTokenFromTestCredsFromEnv_accessToken(t *testing.T) {
 	got := GetAccessTokenFromTestCredsFromEnv(t)
 	if got != "test-access-token" {
 		t.Fatalf("GetAccessTokenFromTestCredsFromEnv() = %q, want %q", got, "test-access-token")
+	}
+}
+
+func TestCheckDataSourceStateMatchesResourceStateWithIgnores(t *testing.T) {
+	buildState := func(rsAttrs, dsAttrs map[string]string) *terraform.State {
+		s := terraform.NewState()
+		s.RootModule().Resources = map[string]*terraform.ResourceState{
+			"google_example.default": {
+				Primary: &terraform.InstanceState{
+					ID:         "example-id",
+					Attributes: rsAttrs,
+				},
+			},
+			"data.google_example.default": {
+				Primary: &terraform.InstanceState{
+					ID:         "example-id",
+					Attributes: dsAttrs,
+				},
+			},
+		}
+		return s
+	}
+
+	cases := []struct {
+		name           string
+		rsAttrs        map[string]string
+		dsAttrs        map[string]string
+		fieldsToIgnore []string
+		wantErrContain []string
+	}{
+		{
+			name: "ignores exact scalars and dot-prefixed container children",
+			rsAttrs: map[string]string{
+				"name":                         "my-res",
+				"etag":                         "etag-1",
+				"status.0.state":               "RUNNING",
+				"status.0.error_result.#":      "1",
+				"status.0.error_result.0.code": "INTERNAL",
+				"conditions.#":                 "2",
+				"conditions.0.type":            "Ready",
+				"conditions.1.type":            "Synced",
+				"effective_metadata.%":         "1",
+				"effective_metadata.k1":        "v1",
+			},
+			dsAttrs: map[string]string{
+				"name":                    "my-res",
+				"etag":                    "etag-2",
+				"status.0.state":          "DONE",
+				"status.0.error_result.#": "0",
+				"conditions.#":            "1",
+				"conditions.0.type":       "Failed",
+				"effective_metadata.%":    "1",
+				"effective_metadata.k1":   "v2",
+			},
+			fieldsToIgnore: []string{
+				"etag",
+				"status.0.state",
+				"status.0.error_result",
+				"conditions",
+				"effective_metadata",
+			},
+		},
+		{
+			name: "supports explicit trailing-dot prefix without double-dot",
+			rsAttrs: map[string]string{
+				"status.#":       "1",
+				"status.0.state": "RUNNING",
+			},
+			dsAttrs: map[string]string{
+				"status.#":       "1",
+				"status.0.state": "DONE",
+			},
+			fieldsToIgnore: []string{"status."},
+		},
+		{
+			name: "does not ignore sibling sharing bare string prefix",
+			rsAttrs: map[string]string{
+				"status.#":       "1",
+				"status.0.state": "RUNNING",
+				"status_detail":  "before",
+				"etag":           "etag-1",
+				"etag_extra":     "extra-1",
+			},
+			dsAttrs: map[string]string{
+				"status.#":       "1",
+				"status.0.state": "DONE",
+				"status_detail":  "after",
+				"etag":           "etag-2",
+				"etag_extra":     "extra-2",
+			},
+			fieldsToIgnore: []string{"status", "etag"},
+			wantErrContain: []string{"status_detail", "etag_extra"},
+		},
+		{
+			name: "empty ignore entry does not suppress mismatches",
+			rsAttrs: map[string]string{
+				"name": "a",
+			},
+			dsAttrs: map[string]string{
+				"name": "b",
+			},
+			fieldsToIgnore: []string{""},
+			wantErrContain: []string{"name is b; want a"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			check := CheckDataSourceStateMatchesResourceStateWithIgnores(
+				"data.google_example.default",
+				"google_example.default",
+				tc.fieldsToIgnore,
+			)
+			err := check(buildState(tc.rsAttrs, tc.dsAttrs))
+			if len(tc.wantErrContain) == 0 {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("expected error containing %v, got nil", tc.wantErrContain)
+			}
+			for _, want := range tc.wantErrContain {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q missing expected substring %q", err.Error(), want)
+				}
+			}
+		})
 	}
 }

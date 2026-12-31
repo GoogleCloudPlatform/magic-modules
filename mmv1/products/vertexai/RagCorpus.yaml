@@ -148,14 +148,11 @@ properties:
           - vector_db_config.0.vertex_vector_search
         properties:
           - name: 'knn'
-            type: NestedObject
+            type: EmptyObject
             description: Performs a KNN search on RagCorpus. This is the default choice if not specified.
             exactly_one_of:
               - vector_db_config.0.rag_managed_db.0.knn
               - vector_db_config.0.rag_managed_db.0.ann
-            allow_empty_object: true
-            send_empty_value: true
-            properties: []
           - name: 'ann'
             type: NestedObject
             description: Performs an ANN search on RagCorpus.

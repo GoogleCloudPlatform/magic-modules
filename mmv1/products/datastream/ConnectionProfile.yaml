@@ -491,7 +491,6 @@ properties:
               PEM-encoded certificate of the CA that signed the source database
               server's certificate.
             sensitive: true
-            is_missing_in_cai: true
             # The Datastream API does not return caCertificate on read (input-only).
             ignore_read: true
           - name: caCertificateSet
@@ -533,7 +532,6 @@ properties:
               Password for the Oracle ASM connection. Mutually exclusive with the
               `secret_manager_stored_password` field.
             sensitive: true
-            is_missing_in_cai: true
             # The Datastream API does not return password on read.
             ignore_read: true
             conflicts:
@@ -565,7 +563,6 @@ properties:
                   PEM-encoded certificate of the CA that signed the source database
                   server's certificate.
                 sensitive: true
-                is_missing_in_cai: true
                 # The Datastream API does not return caCertificate on read (input-only).
                 ignore_read: true
               - name: caCertificateSet
@@ -702,11 +699,9 @@ properties:
               Indicates whether the clientKey field is set.
             output: true
   - name: bigqueryProfile
-    type: NestedObject
+    type: EmptyObject
     description: |
       BigQuery warehouse profile.
-    send_empty_value: true
-    allow_empty_object: true
     exactly_one_of:
       - oracle_profile
       - gcs_profile
@@ -719,7 +714,6 @@ properties:
       - mongodb_profile
       - workday_profile
       - service_now_profile
-    properties: []
   - name: postgresqlProfile
     type: NestedObject
     description: |
@@ -1026,7 +1020,6 @@ properties:
           Password for the MongoDB connection. Mutually exclusive with
           secretManagerStoredPassword.
         sensitive: true
-        is_missing_in_cai: true
         # The Datastream API does not return password on read.
         ignore_read: true
       - name: secretManagerStoredPassword
@@ -1099,16 +1092,13 @@ properties:
           Keys are case-sensitive and should match the official
           MongoDB connection string options: https://www.mongodb.com/docs/manual/reference/connection-string-options/
       - name: srvConnectionFormat
-        type: NestedObject
+        type: EmptyObject
         description: |
           Srv connection format. Mutually exclusive with
           standard_connection_Format.
-        send_empty_value: true
-        allow_empty_object: true
         at_least_one_of:
           - mongodb_profile.0.srv_connection_format
           - mongodb_profile.0.standard_connection_format
-        properties: []
       - name: standardConnectionFormat
         type: NestedObject
         description: |

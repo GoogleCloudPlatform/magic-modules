@@ -27,6 +27,6 @@ resource "google_filestore_backup" "{{$.PrimaryResourceId}}" {
     "other-label" : "label2"
   }
   tags = {
-    "{{index $.TestEnvVars "org"}}/{{index $.ResourceIdVars "tag_key"}}" = "{{index $.ResourceIdVars "tag_value"}}"
+    "{{index $.TestEnvVars "project"}}/{{index $.ResourceIdVars "tag_key"}}" = "{{index $.ResourceIdVars "tag_value"}}"
   }
 }

@@ -259,8 +259,5 @@ properties:
                 type: String
                 description: Contains uri path fragment where HTTP request is sent.
   - name: logging
-    type: NestedObject
-    send_empty_value: true
-    allow_empty_object: true
+    type: EmptyObject
     description: Settings related to Cloud Logging.
-    properties: [] # Meant to be an empty object with no properties for now.

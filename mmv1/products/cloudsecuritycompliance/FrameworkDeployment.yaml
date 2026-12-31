@@ -35,14 +35,14 @@ samples:
           framework_name: "example-framework"
           cloudcontrol_name: "example-cloudcontrol"
         test_env_vars:
-          org_id: "ORG_ID"
+          org_id: "ORG_TARGET"
       - name: "cloudsecuritycompliance_framework_deployment_org_update"
         resource_id_vars:
           deployment_name: "example-deployment"
           framework_name: "example-framework"
           cloudcontrol_name: "example-cloudcontrol"
         test_env_vars:
-          org_id: "ORG_ID"
+          org_id: "ORG_TARGET"
   - name: "cloudsecuritycompliance_framework_deployment_project_basic"
     primary_resource_id: "example"
     steps:
@@ -65,7 +65,7 @@ samples:
           framework_name: "example-framework-folder"
           folder_display_name: "cm-folder"
         test_env_vars:
-          org_id: "ORG_ID"
+          org_id: "ORG_TARGET"
         ignore_read_extra:
           - "cloud_control_metadata"
   - name: "cloudsecuritycompliance_framework_deployment_project_creation"
@@ -77,7 +77,7 @@ samples:
           framework_name: "example-framework-project"
           project_display_name: "cm-project"
         test_env_vars:
-          org_id: "ORG_ID"
+          org_id: "ORG_TARGET"
           billing_account: "BILLING_ACCT"
         ignore_read_extra:
           - "cloud_control_metadata"
@@ -88,8 +88,10 @@ samples:
         resource_id_vars:
           deployment_name: "example-deployment"
           framework_name: "example-framework"
+          project_id: "cm-proj-"
         test_env_vars:
-          org_id: "ORG_ID"
+          org_id: "ORG_TARGET"
+          billing_account: "BILLING_ACCT"
         ignore_read_extra:
           - "cloud_control_metadata"
   - name: "cloudsecuritycompliance_framework_deployment_project_application_basic"
@@ -108,7 +110,7 @@ samples:
           deployment_name: "example-deployment"
           framework_name: "example-framework"
         test_env_vars:
-          org_id: "ORG_ID"
+          org_id: "ORG_TARGET"
         ignore_read_extra:
           - "cloud_control_metadata"
 autogen_async: true

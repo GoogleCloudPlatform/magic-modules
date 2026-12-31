@@ -415,6 +415,11 @@ forces recreation of the instance, which deletes its data.
     This follows the gcloud pattern where the flag is an irreversible opt-in.
     See [official documentation](https://docs.cloud.google.com/sql/docs/mysql/upgrade-cloud-sql-instance-new-network-architecture#new-arch) for more details.
 
+* `tags` - (Optional) A map of resource manager tags. Resource manager tag keys and values have the same definition as resource manager tags.
+    Keys must be the namespaced name of the tag key, in the format `{parent_id}/{tag_key_short_name}`, and values must be the short name of the
+    tag value. For example: `"123456789012/environment" = "production"`. The field is ignored when empty. This field is only set at create time and
+    modifying this field after creation will trigger recreation. Conflicts with `clone` and `point_in_time_restore_context`. To apply tags to an existing resource, see the `google_tags_location_tag_binding` resource.
+
 * `final_backup_description` - (Optional) The description of final backup. Only set this field when `final_backup_config.enabled` is true.
 
 * `restore_backup_context` - (optional) The context needed to restore the database to a backup run. This field will
@@ -580,6 +585,8 @@ The optional `settings.backup_configuration` subblock supports:
 * `enabled` - (Optional) True if backup configuration is enabled.
 
 * `backup_tier` - (Computed) The backup tier that manages the backups for the instance.
+
+* `transactional_log_storage_state` - (Computed) The storage location of transactional logs used for point-in-time recovery (PITR) for the instance.
 
 * `start_time` - (Optional) `HH:MM` format time indicating when backup
     configuration starts.
@@ -867,6 +874,8 @@ The optional `settings.connection_pool_config` subblock supports:
 
 * `connection_pooling_enabled`: (Optional) True if the manager connection pooling configuration is enabled.
 
+* `pooler_count` - (Computed) The number of running poolers per instance.
+
 The optional `settings.connection_pool_config.flags` sublist supports:
 
 * `name` - (Required) Name of the flag.
@@ -979,6 +988,10 @@ performing filtering in a Terraform config.
 
 * `settings.version` - Used to make sure changes to the `settings` block are
     atomic.
+
+* `settings.backup_configuration.transactional_log_storage_state` - (Output) The storage location of transactional logs used for point-in-time recovery (PITR) for the instance.
+
+* `settings.connection_pool_config.pooler_count` - (Output) The number of running poolers per instance.
 
 * `settings.0.effective_availability_type` - (Computed) The availability type of
   the Cloud SQL instance, high availability (REGIONAL) or single zone

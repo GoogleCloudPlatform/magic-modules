@@ -91,16 +91,13 @@ properties:
       You can set this to a value up to 14 weeks.
     required: true
   - name: dailyRecurrence
-    type: NestedObject
+    type: EmptyObject
     description: |
       For a schedule that runs daily.
     immutable: true
-    send_empty_value: true
-    allow_empty_object: true
     exactly_one_of:
       - daily_recurrence
       - weekly_recurrence
-    properties: []
   - name: weeklyRecurrence
     type: NestedObject
     description: |

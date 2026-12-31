@@ -1,4 +1,3 @@
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 	// Preserve explicit `0` for `variable_declarations.schema.{minimum, maximum}`
 	// without emitting `0` when the attribute is omitted or null.
 	if rawDecls, ok := obj["variableDeclarations"].([]interface{}); ok {
@@ -23,5 +22,4 @@
 			}
 		}
 	}
-{{- end }}
 	return obj, nil

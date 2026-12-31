@@ -109,10 +109,10 @@ samples:
           tag_key: tag-key
           tag_value: tag-value
         test_env_vars:
-          org: ORG_ID
+          project: PROJECT_NAME
         test_vars_overrides:
-          tag_key: tags.BootstrapSharedTestOrganizationTagKey(t, "filestore-instances-tagkey", nil)
-          tag_value: tags.BootstrapSharedTestOrganizationTagValue(t, "filestore-instances-tagvalue", tags.BootstrapSharedTestOrganizationTagKey(t, "filestore-instances-tagkey", nil))
+          tag_key: tags.BootstrapSharedTestProjectTagKey(t, "filestore-instances-tagkey", nil)
+          tag_value: tags.BootstrapSharedTestProjectTagValue(t, "filestore-instances-tagvalue", tags.BootstrapSharedTestProjectTagKey(t, "filestore-instances-tagkey", nil))
         ignore_read_extra:
           # reserved_ip_range is not populated in state on import (observed empty after
           # ImportStateVerify), matching the original handwritten test's ignore list.

@@ -13,6 +13,8 @@
 
 ---
 name: CatalogTemplateRevision
+api_variant_patterns:
+  - projects/{project}/locations/{location}/spaces/{space}/catalogs/{catalog}/templates/{catalogTemplate}/revisions/{catalogTemplateRevision}
 description: |
   A revision of a CatalogTemplate.
 references:

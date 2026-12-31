@@ -1,0 +1,33 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+// Preserve empty allow_by_default {} / allowlist_only {} blocks inside sms_region_config,
+// which MMv1's default expander drops as empty maps.
+if l, ok := d.Get("sms_region_config").([]interface{}); ok && len(l) > 0 && l[0] != nil {
+	raw := l[0].(map[string]interface{})
+	smsMap, _ := obj["smsRegionConfig"].(map[string]interface{})
+	if smsMap == nil {
+		smsMap = make(map[string]interface{})
+	}
+	if abd, ok := raw["allow_by_default"].([]interface{}); ok && len(abd) > 0 {
+		if _, exists := smsMap["allowByDefault"]; !exists {
+			smsMap["allowByDefault"] = map[string]interface{}{}
+		}
+		obj["smsRegionConfig"] = smsMap
+	} else if alo, ok := raw["allowlist_only"].([]interface{}); ok && len(alo) > 0 {
+		if _, exists := smsMap["allowlistOnly"]; !exists {
+			smsMap["allowlistOnly"] = map[string]interface{}{}
+		}
+		obj["smsRegionConfig"] = smsMap
+	}
+}
+return obj, nil

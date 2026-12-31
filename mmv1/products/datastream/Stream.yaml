@@ -532,20 +532,14 @@ properties:
             validation:
               function: validation.IntAtLeast(0)
           - name: binaryLogPosition
-            type: NestedObject
-            allow_empty_object: true
-            send_empty_value: true
+            type: EmptyObject
             default_from_api: true
             description: |
               CDC reader reads from binary logs replication cdc method.
-            properties: []
           - name: gtid
-            type: NestedObject
-            allow_empty_object: true
-            send_empty_value: true
+            type: EmptyObject
             description: |
               CDC reader reads from gtid based replication.
-            properties: []
       - name: oracleSourceConfig
         type: NestedObject
         description: |
@@ -760,19 +754,13 @@ properties:
             validation:
               function: validation.IntAtLeast(0)
           - name: dropLargeObjects
-            type: NestedObject
+            type: EmptyObject
             description: |
               Configuration to drop large object values.
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []
           - name: streamLargeObjects
-            type: NestedObject
+            type: EmptyObject
             description: |
               Configuration to drop large object values.
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []
       - name: postgresqlSourceConfig
         type: NestedObject
         description: |
@@ -1175,19 +1163,13 @@ properties:
             validation:
               function: validation.IntAtLeast(0)
           - name: transactionLogs
-            type: NestedObject
+            type: EmptyObject
             description: |
               CDC reader reads from transaction logs.
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []
           - name: changeTables
-            type: NestedObject
+            type: EmptyObject
             description: |
               CDC reader reads from change tables.
-            send_empty_value: true
-            allow_empty_object: true
-            properties: []
       - name: salesforceSourceConfig
         type: NestedObject
         description: |
@@ -1594,15 +1576,12 @@ properties:
               A duration in seconds with up to nine fractional digits, terminated by 's'. Example: "3.5s".
             default_from_api: true
           - name: avroFileFormat
-            type: NestedObject
+            type: EmptyObject
             description: |
               AVRO file format configuration.
-            send_empty_value: true
-            allow_empty_object: true
             exactly_one_of:
               - destination_config.0.gcs_destination_config.0.avro_file_format
               - destination_config.0.gcs_destination_config.0.json_file_format
-            properties: []
           - name: jsonFileFormat
             type: NestedObject
             description: |
@@ -1722,29 +1701,23 @@ properties:
                 description: |
                   The root path inside the Cloud Storage bucket.
           - name: merge
-            type: NestedObject
+            type: EmptyObject
             description: |
               Merge mode defines that all changes to a table will be merged at the destination Google BigQuery
               table. This is the default write mode. When selected, BigQuery reflects the way the data is stored
               in the source database. With Merge mode, no historical record of the change events is kept.
             immutable: true
-            send_empty_value: true
-            allow_empty_object: true
             conflicts:
               - destination_config.0.bigquery_destination_config.0.append_only
-            properties: []
           - name: appendOnly
-            type: NestedObject
+            type: EmptyObject
             description: |
               AppendOnly mode defines that the stream of changes (INSERT, UPDATE-INSERT, UPDATE-DELETE and DELETE
               events) to a source table will be written to the destination Google BigQuery table, retaining the
               historical state of the data.
             immutable: true
-            send_empty_value: true
-            allow_empty_object: true
             conflicts:
               - destination_config.0.bigquery_destination_config.0.merge
-            properties: []
   - name: state
     type: String
     description: The state of the stream.
@@ -2241,15 +2214,12 @@ properties:
                               description: |
                                 Field name.
   - name: backfillNone
-    type: NestedObject
+    type: EmptyObject
     description: |
       Backfill strategy to disable automatic backfill for the Stream's objects.
-    send_empty_value: true
-    allow_empty_object: true
     exactly_one_of:
       - backfill_all
       - backfill_none
-    properties: []
   - name: customerManagedEncryptionKey
     type: String
     description: |
