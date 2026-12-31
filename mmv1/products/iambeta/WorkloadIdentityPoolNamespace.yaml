@@ -120,6 +120,12 @@ properties:
       Whether the namespace is disabled. If disabled, credentials may no longer be issued for
       identities within this namespace, however existing credentials will still be accepted until
       they expire.
+  - name: expireTime
+    type: String
+    description: |
+      Time after which the namespace will be permanently purged and cannot be recovered.
+    output: true
+    ignore_output_check: true
   - name: ownerService
     type: NestedObject
     description: |
