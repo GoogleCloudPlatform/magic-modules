@@ -3,6 +3,7 @@ package bigquery
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -472,6 +473,192 @@ func TestBigQueryTableSchemaDiffSuppress(t *testing.T) {
 			]`,
 			ExpectDiffSuppress: false,
 		},
+		"dataPolicies in config vs dataPolicies + dataPolicyList in state": {
+			Old: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicies": [{"name": "p1"}],
+					"dataPolicyList": {"dataPolicies": [{"name": "p1"}]}
+				}
+			]`,
+			New: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicies": [{"name": "p1"}]
+				}
+			]`,
+			ExpectDiffSuppress: true,
+		},
+		"dataPolicyList in config vs dataPolicies + dataPolicyList in state": {
+			Old: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicies": [{"name": "p1"}],
+					"dataPolicyList": {"dataPolicies": [{"name": "p1"}]}
+				}
+			]`,
+			New: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicyList": {"dataPolicies": [{"name": "p1"}]}
+				}
+			]`,
+			ExpectDiffSuppress: true,
+		},
+		"dataPolicies in config vs dataPolicyList only in state": {
+			Old: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicyList": {"dataPolicies": [{"name": "p1"}]}
+				}
+			]`,
+			New: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicies": [{"name": "p1"}]
+				}
+			]`,
+			ExpectDiffSuppress: true,
+		},
+		"nested dataPolicies in config vs dataPolicies + dataPolicyList in state": {
+			Old: `[
+				{
+					"name": "nested_col",
+					"type": "RECORD",
+					"fields": [
+						{
+							"name": "sub1",
+							"type": "STRING",
+							"dataPolicies": [{"name": "p1"}],
+							"dataPolicyList": {"dataPolicies": [{"name": "p1"}]}
+						}
+					]
+				}
+			]`,
+			New: `[
+				{
+					"name": "nested_col",
+					"type": "RECORD",
+					"fields": [
+						{
+							"name": "sub1",
+							"type": "STRING",
+							"dataPolicies": [{"name": "p1"}]
+						}
+					]
+				}
+			]`,
+			ExpectDiffSuppress: true,
+		},
+		"dataPolicies changed with dataPolicyList in state": {
+			Old: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicies": [{"name": "p1"}],
+					"dataPolicyList": {"dataPolicies": [{"name": "p1"}]}
+				}
+			]`,
+			New: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicies": [{"name": "p2"}]
+				}
+			]`,
+			ExpectDiffSuppress: false,
+		},
+		"dataPolicyList changed with dataPolicies + dataPolicyList in state": {
+			Old: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicies": [{"name": "p1"}],
+					"dataPolicyList": {"dataPolicies": [{"name": "p1"}]}
+				}
+			]`,
+			New: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicyList": {"dataPolicies": [{"name": "p2"}]}
+				}
+			]`,
+			ExpectDiffSuppress: false,
+		},
+		"dataPolicies removed with dataPolicies + dataPolicyList in state": {
+			Old: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicies": [{"name": "p1"}],
+					"dataPolicyList": {"dataPolicies": [{"name": "p1"}]}
+				}
+			]`,
+			New: `[
+				{
+					"name": "col1",
+					"type": "STRING"
+				}
+			]`,
+			ExpectDiffSuppress: false,
+		},
+		"dataPolicyList: nil vs empty map": {
+			Old: `[
+				{
+					"name": "col1",
+					"type": "STRING"
+				}
+			]`,
+			New: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicyList": {}
+				}
+			]`,
+			ExpectDiffSuppress: true,
+		},
+		"dataPolicyList: nil vs empty dataPolicies": {
+			Old: `[
+				{
+					"name": "col1",
+					"type": "STRING"
+				}
+			]`,
+			New: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicyList": {"dataPolicies": []}
+				}
+			]`,
+			ExpectDiffSuppress: true,
+		},
+		"dataPolicyList: cleared to empty map": {
+			Old: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicies": [{"name": "p1"}],
+					"dataPolicyList": {"dataPolicies": [{"name": "p1"}]}
+				}
+			]`,
+			New: `[
+				{
+					"name": "col1",
+					"type": "STRING",
+					"dataPolicyList": {}
+				}
+			]`,
+			ExpectDiffSuppress: false,
+		},
 		{{- if ne $.TargetVersionName "ga" }}
 		"foreignTypeDefinition from generated schema -> original schema": {
 			Old:                "[{\"name\": \"someValue\", \"type\": \"RECORD\", \"foreignTypeDefinition\" : \"STRUCT<id:STRING, name:STRING>\", \"fields\": [{\"name\": \"id\", \"type\": \"STRING\"}, {\"name\": \"name\", \"type\": \"STRING\"}]}]",
@@ -552,22 +739,79 @@ func TestBigQueryTableSchemaDiffSuppress_WithIgnore(t *testing.T) {
 			New:                `[{"name": "col1", "description": "new"}]`,
 			ExpectDiffSuppress: false, // Should be false because description changed
 		},
+		"ignore top level policy removal with dataPolicies and dataPolicyList in state": {
+			Old:                `[{"name": "col1", "dataPolicies": [{"name": "p1"}], "dataPolicyList": {"dataPolicies": [{"name": "p1"}]}}]`,
+			New:                `[{"name": "col1"}]`,
+			ExpectDiffSuppress: true,
+		},
+		"ignore top level policy removal with only dataPolicyList in state": {
+			Old:                `[{"name": "col1", "dataPolicyList": {"dataPolicies": [{"name": "p1"}]}}]`,
+			New:                `[{"name": "col1"}]`,
+			ExpectDiffSuppress: true,
+		},
+		"ignore nested policy removal with dataPolicies and dataPolicyList in state": {
+			Old: `[{
+				"name": "parent",
+				"type": "RECORD",
+				"fields": [{
+					"name": "child",
+					"dataPolicies": [{"name": "p1"}],
+					"dataPolicyList": {"dataPolicies": [{"name": "p1"}]}
+				}]
+			}]`,
+			New: `[{
+				"name": "parent",
+				"type": "RECORD",
+				"fields": [{
+					"name": "child"
+				}]
+			}]`,
+			ExpectDiffSuppress: true,
+		},
+		"ignore empty dataPolicyList in config": {
+			Old:                `[{"name": "col1", "dataPolicies": [{"name": "p1"}], "dataPolicyList": {"dataPolicies": [{"name": "p1"}]}}]`,
+			New:                `[{"name": "col1", "dataPolicyList": {}}]`,
+			ExpectDiffSuppress: true,
+		},
+		"suppress if explicit dataPolicies matches state dataPolicies and dataPolicyList": {
+			Old:                `[{"name": "col1", "dataPolicies": [{"name": "same_policy"}], "dataPolicyList": {"dataPolicies": [{"name": "same_policy"}]}}]`,
+			New:                `[{"name": "col1", "dataPolicies": [{"name": "same_policy"}]}]`,
+			ExpectDiffSuppress: true,
+		},
+		"suppress if explicit dataPolicyList matches state dataPolicies and dataPolicyList": {
+			Old:                `[{"name": "col1", "dataPolicies": [{"name": "same_policy"}], "dataPolicyList": {"dataPolicies": [{"name": "same_policy"}]}}]`,
+			New:                `[{"name": "col1", "dataPolicyList": {"dataPolicies": [{"name": "same_policy"}]}}]`,
+			ExpectDiffSuppress: true,
+		},
+		"do NOT ignore explicit policy change with dataPolicies and dataPolicyList in state": {
+			Old:                `[{"name": "col1", "dataPolicies": [{"name": "old_policy"}], "dataPolicyList": {"dataPolicies": [{"name": "old_policy"}]}}]`,
+			New:                `[{"name": "col1", "dataPolicies": [{"name": "new_policy"}]}]`,
+			ExpectDiffSuppress: false,
+		},
+		"do NOT ignore explicit dataPolicyList change": {
+			Old:                `[{"name": "col1", "dataPolicies": [{"name": "old_policy"}], "dataPolicyList": {"dataPolicies": [{"name": "old_policy"}]}}]`,
+			New:                `[{"name": "col1", "dataPolicyList": {"dataPolicies": [{"name": "new_policy"}]}}]`,
+			ExpectDiffSuppress: false,
+		},
 	}
 
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			// Create a real ResourceData object with the ignore flag set.
-			// This simulates `ignore_schema_changes = ["dataPolicies"]` in HCL.
-			d := schema.TestResourceDataRaw(t, ResourceBigQueryTable().Schema, map[string]interface{}{
-				"ignore_schema_changes": []interface{}{"dataPolicies"},
+	for _, ignoreField := range []string{"dataPolicies", "dataPolicyList"} {
+		ignoreField := ignoreField
+		for name, tc := range cases {
+			t.Run(fmt.Sprintf("%s/%s", ignoreField, name), func(t *testing.T) {
+				// Create a real ResourceData object with the ignore flag set.
+				// This simulates `ignore_schema_changes = ["dataPolicies"]` or `["dataPolicyList"]` in HCL.
+				d := schema.TestResourceDataRaw(t, ResourceBigQueryTable().Schema, map[string]interface{}{
+					"ignore_schema_changes": []interface{}{ignoreField},
+				})
+
+				suppressed := bigQueryTableSchemaDiffSuppress("schema", tc.Old, tc.New, d)
+
+				if suppressed != tc.ExpectDiffSuppress {
+					t.Errorf("Expected DiffSuppress to be %v, got %v", tc.ExpectDiffSuppress, suppressed)
+				}
 			})
-
-			suppressed := bigQueryTableSchemaDiffSuppress("schema", tc.Old, tc.New, d)
-
-			if suppressed != tc.ExpectDiffSuppress {
-				t.Errorf("Expected DiffSuppress to be %v, got %v", tc.ExpectDiffSuppress, suppressed)
-			}
-		})
+		}
 	}
 }
 
@@ -780,6 +1024,13 @@ var testUnitBigQueryDataTableIsChangeableTestCases = []testUnitBigQueryDataTable
 		changeable:          true, // Should not trigger ForceNew
 	},
 	{
+		name:                "ignoreDataPolicyRemovalWithDataPolicyList",
+		jsonOld:             "[{\"name\": \"col1\", \"type\" : \"STRING\", \"dataPolicies\": [{\"name\": \"p1\"}], \"dataPolicyList\": {\"dataPolicies\": [{\"name\": \"p1\"}]}}]",
+		jsonNew:             "[{\"name\": \"col1\", \"type\" : \"STRING\"}]",
+		ignoreSchemaChanges: []interface{}{"dataPolicies"},
+		changeable:          true, // Should not trigger ForceNew
+	},
+	{
 		name:       "dataGovernanceTagsInfoAdded",
 		jsonOld:    "[{\"name\": \"someValue\", \"type\" : \"INTEGER\", \"mode\" : \"NULLABLE\"}]",
 		jsonNew:    "[{\"name\": \"someValue\", \"type\" : \"INTEGER\", \"mode\" : \"NULLABLE\", \"dataGovernanceTagsInfo\": {\"dataGovernanceTags\": {\"123/env\": \"prod\"}}}]",
@@ -839,20 +1090,283 @@ func TestUnitBigQueryDataTable_schemaIsChangeableNested(t *testing.T) {
 func TestMergeDataPoliciesIntoMap(t *testing.T) {
 	t.Parallel()
 
-	old := []interface{}{
-		map[string]interface{}{
-			"name":         "col1",
-			"dataPolicies": []interface{}{map[string]interface{}{"name": "p1"}},
-		},
-	}
-	new := []interface{}{
-		map[string]interface{}{"name": "col1"}, // Policy missing here
+	t.Run("merges legacy dataPolicies when missing from new", func(t *testing.T) {
+		old := []interface{}{
+			map[string]interface{}{
+				"name":         "col1",
+				"dataPolicies": []interface{}{map[string]interface{}{"name": "p1"}},
+			},
+		}
+		new := []interface{}{
+			map[string]interface{}{"name": "col1"},
+		}
+
+		mergeDataPoliciesIntoMap(old, new)
+
+		updatedField := new[0].(map[string]interface{})
+		if _, ok := updatedField["dataPolicies"]; !ok {
+			t.Errorf("dataPolicies were not merged into the map")
+		}
+		if _, ok := updatedField["dataPolicyList"]; ok {
+			t.Errorf("unexpected dataPolicyList merged when not present in old")
+		}
+	})
+
+	t.Run("merges both dataPolicies and dataPolicyList including nested fields", func(t *testing.T) {
+		dp1 := []interface{}{map[string]interface{}{"name": "p1"}}
+		dpl1 := map[string]interface{}{"dataPolicies": dp1}
+		old := []interface{}{
+			map[string]interface{}{
+				"name":           "col1",
+				"dataPolicies":   dp1,
+				"dataPolicyList": dpl1,
+			},
+			map[string]interface{}{
+				"name": "nested",
+				"type": "RECORD",
+				"fields": []interface{}{
+					map[string]interface{}{
+						"name":           "sub1",
+						"dataPolicies":   dp1,
+						"dataPolicyList": dpl1,
+					},
+				},
+			},
+		}
+		new := []interface{}{
+			map[string]interface{}{"name": "col1"},
+			map[string]interface{}{
+				"name": "nested",
+				"type": "RECORD",
+				"fields": []interface{}{
+					map[string]interface{}{"name": "sub1"},
+				},
+			},
+		}
+
+		mergeDataPoliciesIntoMap(old, new)
+
+		col1 := new[0].(map[string]interface{})
+		if !reflect.DeepEqual(col1["dataPolicies"], dp1) {
+			t.Errorf("col1 dataPolicies = %v, want %v", col1["dataPolicies"], dp1)
+		}
+		if !reflect.DeepEqual(col1["dataPolicyList"], dpl1) {
+			t.Errorf("col1 dataPolicyList = %v, want %v", col1["dataPolicyList"], dpl1)
+		}
+
+		sub1 := new[1].(map[string]interface{})["fields"].([]interface{})[0].(map[string]interface{})
+		if !reflect.DeepEqual(sub1["dataPolicies"], dp1) {
+			t.Errorf("sub1 dataPolicies = %v, want %v", sub1["dataPolicies"], dp1)
+		}
+		if !reflect.DeepEqual(sub1["dataPolicyList"], dpl1) {
+			t.Errorf("sub1 dataPolicyList = %v, want %v", sub1["dataPolicyList"], dpl1)
+		}
+	})
+
+	t.Run("merges dataPolicyList only when backend only returns dataPolicyList", func(t *testing.T) {
+		dpl1 := map[string]interface{}{"dataPolicies": []interface{}{map[string]interface{}{"name": "p1"}}}
+		old := []interface{}{
+			map[string]interface{}{
+				"name":           "col1",
+				"dataPolicyList": dpl1,
+			},
+		}
+		new := []interface{}{
+			map[string]interface{}{"name": "col1"},
+		}
+
+		mergeDataPoliciesIntoMap(old, new)
+
+		col1 := new[0].(map[string]interface{})
+		if !reflect.DeepEqual(col1["dataPolicyList"], dpl1) {
+			t.Errorf("col1 dataPolicyList = %v, want %v", col1["dataPolicyList"], dpl1)
+		}
+		if _, ok := col1["dataPolicies"]; ok {
+			t.Errorf("unexpected dataPolicies key when absent from old")
+		}
+	})
+
+	t.Run("does not copy old dataPolicyList when config explicitly updates dataPolicies", func(t *testing.T) {
+		oldDP := []interface{}{map[string]interface{}{"name": "p1"}}
+		newDP := []interface{}{map[string]interface{}{"name": "p2"}}
+		old := []interface{}{
+			map[string]interface{}{
+				"name":           "col1",
+				"dataPolicies":   oldDP,
+				"dataPolicyList": map[string]interface{}{"dataPolicies": oldDP},
+			},
+		}
+		new := []interface{}{
+			map[string]interface{}{
+				"name":         "col1",
+				"dataPolicies": newDP,
+			},
+		}
+
+		mergeDataPoliciesIntoMap(old, new)
+
+		col1 := new[0].(map[string]interface{})
+		if !reflect.DeepEqual(col1["dataPolicies"], newDP) {
+			t.Errorf("col1 dataPolicies = %v, want %v", col1["dataPolicies"], newDP)
+		}
+		if _, ok := col1["dataPolicyList"]; ok {
+			t.Errorf("old dataPolicyList should not be copied when config explicitly sets dataPolicies")
+		}
+	})
+
+	t.Run("does not copy old dataPolicies when config explicitly updates dataPolicyList", func(t *testing.T) {
+		oldDP := []interface{}{map[string]interface{}{"name": "p1"}}
+		newDPL := map[string]interface{}{"dataPolicies": []interface{}{map[string]interface{}{"name": "p2"}}}
+		old := []interface{}{
+			map[string]interface{}{
+				"name":           "col1",
+				"dataPolicies":   oldDP,
+				"dataPolicyList": map[string]interface{}{"dataPolicies": oldDP},
+			},
+		}
+		new := []interface{}{
+			map[string]interface{}{
+				"name":           "col1",
+				"dataPolicyList": newDPL,
+			},
+		}
+
+		mergeDataPoliciesIntoMap(old, new)
+
+		col1 := new[0].(map[string]interface{})
+		if !reflect.DeepEqual(col1["dataPolicyList"], newDPL) {
+			t.Errorf("col1 dataPolicyList = %v, want %v", col1["dataPolicyList"], newDPL)
+		}
+		if _, ok := col1["dataPolicies"]; ok {
+			t.Errorf("old dataPolicies should not be copied when config explicitly sets dataPolicyList")
+		}
+	})
+
+	t.Run("replaces empty dataPolicyList in config with old dataPolicies", func(t *testing.T) {
+		oldDP := []interface{}{map[string]interface{}{"name": "p1"}}
+		old := []interface{}{
+			map[string]interface{}{
+				"name":         "col1",
+				"dataPolicies": oldDP,
+			},
+		}
+		new := []interface{}{
+			map[string]interface{}{
+				"name":           "col1",
+				"dataPolicyList": map[string]interface{}{},
+			},
+		}
+
+		mergeDataPoliciesIntoMap(old, new)
+
+		col1 := new[0].(map[string]interface{})
+		if !reflect.DeepEqual(col1["dataPolicies"], oldDP) {
+			t.Errorf("col1 dataPolicies = %v, want %v", col1["dataPolicies"], oldDP)
+		}
+		if _, ok := col1["dataPolicyList"]; ok {
+			t.Errorf("empty dataPolicyList should be removed when merging old dataPolicies")
+		}
+	})
+}
+
+type trackingResourceDiffMock struct {
+	*tpgresource.ResourceDiffMock
+	setNewKeys []string
+}
+
+func (d *trackingResourceDiffMock) SetNew(key string, value interface{}) error {
+	d.setNewKeys = append(d.setNewKeys, key)
+	return d.ResourceDiffMock.SetNew(key, value)
+}
+
+func TestBigQueryTableSchemaCustomizeDiff_IgnoreDataPolicies(t *testing.T) {
+	t.Parallel()
+
+	hasRowAccessPolicyFunc := func() (bool, error) {
+		return false, nil
 	}
 
-	mergeDataPoliciesIntoMap(old, new)
+	t.Run("does not call SetNew when schemas are already diff-suppressed", func(t *testing.T) {
+		oldSchema := `[
+			{"name":"col1","type":"STRING","dataPolicies":[{"name":"p1"}],"dataPolicyList":{"dataPolicies":[{"name":"p1"}]}},
+			{"name":"col2","type":"STRING","description":"new description","dataPolicies":[{"name":"p2"}],"dataPolicyList":{"dataPolicies":[{"name":"p2"}]}},
+			{"name":"col3","type":"STRING","dataPolicies":[{"name":"p1"}],"dataPolicyList":{"dataPolicies":[{"name":"p1"}]}}
+		]`
+		newSchema := `[
+			{"name":"col1","type":"STRING"},
+			{"name":"col2","type":"STRING","description":"new description","dataPolicies":[{"name":"p2"}]},
+			{"name":"col3","type":"STRING","dataPolicies":[{"name":"p1"}]}
+		]`
 
-	updatedField := new[0].(map[string]interface{})
-	if _, ok := updatedField["dataPolicies"]; !ok {
-		t.Errorf("dataPolicies were not merged into the map")
-	}
+		d := &trackingResourceDiffMock{
+			ResourceDiffMock: &tpgresource.ResourceDiffMock{
+				Before: map[string]interface{}{
+					"schema":                oldSchema,
+					"ignore_schema_changes": []interface{}{"dataPolicies"},
+				},
+				After: map[string]interface{}{
+					"schema":                newSchema,
+					"ignore_schema_changes": []interface{}{"dataPolicies"},
+				},
+			},
+		}
+
+		if err := resourceBigQueryTableSchemaCustomizeDiffFunc(d, hasRowAccessPolicyFunc); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(d.setNewKeys) != 0 {
+			t.Errorf("expected SetNew not to be called for already-suppressed schema diff, got calls: %v", d.setNewKeys)
+		}
+		if d.IsForceNew {
+			t.Errorf("expected IsForceNew to be false")
+		}
+	})
+
+	t.Run("merges omitted policies via SetNew when there is a real schema change", func(t *testing.T) {
+		oldSchema := `[
+			{"name":"col1","type":"STRING","dataPolicies":[{"name":"p1"}],"dataPolicyList":{"dataPolicies":[{"name":"p1"}]}},
+			{"name":"col2","type":"STRING","description":"old description","dataPolicies":[{"name":"p2"}],"dataPolicyList":{"dataPolicies":[{"name":"p2"}]}}
+		]`
+		newSchema := `[
+			{"name":"col1","type":"STRING"},
+			{"name":"col2","type":"STRING","description":"new description","dataPolicies":[{"name":"p2"}]}
+		]`
+
+		d := &trackingResourceDiffMock{
+			ResourceDiffMock: &tpgresource.ResourceDiffMock{
+				Before: map[string]interface{}{
+					"schema":                oldSchema,
+					"ignore_schema_changes": []interface{}{"dataPolicies"},
+				},
+				After: map[string]interface{}{
+					"schema":                newSchema,
+					"ignore_schema_changes": []interface{}{"dataPolicies"},
+				},
+			},
+		}
+
+		if err := resourceBigQueryTableSchemaCustomizeDiffFunc(d, hasRowAccessPolicyFunc); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(d.setNewKeys) != 1 || d.setNewKeys[0] != "schema" {
+			t.Fatalf("expected SetNew(\"schema\") to be called once, got: %v", d.setNewKeys)
+		}
+
+		var updated []map[string]interface{}
+		if err := json.Unmarshal([]byte(d.After["schema"].(string)), &updated); err != nil {
+			t.Fatalf("failed to unmarshal updated schema: %v", err)
+		}
+		if _, ok := updated[0]["dataPolicies"]; !ok {
+			t.Errorf("expected col1 to inherit dataPolicies")
+		}
+		if _, ok := updated[0]["dataPolicyList"]; !ok {
+			t.Errorf("expected col1 to inherit dataPolicyList")
+		}
+		if _, ok := updated[1]["dataPolicyList"]; ok {
+			t.Errorf("expected col2 not to copy old dataPolicyList when dataPolicies is explicitly configured")
+		}
+		if d.IsForceNew {
+			t.Errorf("expected IsForceNew to be false")
+		}
+	})
 }
