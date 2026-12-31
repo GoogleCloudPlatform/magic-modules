@@ -27,6 +27,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import projects.googleCloudRootProject
 
+private data class ExpectedGlobalSweeper(
+    val name: String,
+    val sweepRun: String,
+    val packagePath: String,
+    val org2: String
+)
+
 class SweeperTests {
     @Test
     fun globalSweepersConfig() {
@@ -36,13 +43,28 @@ class SweeperTests {
         val globalSweepersProject = getSubProject(root, globalSweepersProjectName)
 
         // The composite gate has no sweeper steps or environment parameters.
-        listOf("Project Sweeper", "Folder Sweeper").forEach { name ->
-            val bt = getBuildFromProject(globalSweepersProject, name)
+        val expectedSweepers = listOf(
+            ExpectedGlobalSweeper("Project Sweeper", "GoogleProject", "./google/sweeper", "org2Ga"),
+            ExpectedGlobalSweeper("Folder Sweeper", "GoogleFolder", "./google/sweeper", "org2Ga"),
+            ExpectedGlobalSweeper("GA Target Org Project Sweeper", "GoogleTargetOrgProject", "./google/sweeper", "org2Ga"),
+            ExpectedGlobalSweeper("GA Target Org Folder Sweeper", "GoogleTargetOrgFolder", "./google/sweeper", "org2Ga"),
+            ExpectedGlobalSweeper("Beta Target Org Project Sweeper", "GoogleTargetOrgProject", "./google-beta/sweeper", "org2Beta"),
+            ExpectedGlobalSweeper("Beta Target Org Folder Sweeper", "GoogleTargetOrgFolder", "./google-beta/sweeper", "org2Beta"),
+            ExpectedGlobalSweeper("VCR Target Org Project Sweeper", "GoogleTargetOrgProject", "./google-beta/sweeper", "org2Vcr"),
+            ExpectedGlobalSweeper("VCR Target Org Folder Sweeper", "GoogleTargetOrgFolder", "./google-beta/sweeper", "org2Vcr")
+        )
+
+        expectedSweepers.forEach { expected ->
+            val bt = getBuildFromProject(globalSweepersProject, expected.name)
             val skipProjectSweeper = bt.params.findRawParam("env.SKIP_PROJECT_SWEEPER")!!.value
-            assertTrue("env.SKIP_PROJECT_SWEEPER should be set to an empty value in the ${globalSweepersProject.name} project. Value = `${skipProjectSweeper}` ", skipProjectSweeper == "")
+            assertTrue("env.SKIP_PROJECT_SWEEPER should be set to an empty value in the ${globalSweepersProject.name} project (${bt.name}). Value = `${skipProjectSweeper}` ", skipProjectSweeper == "")
 
             val skipFolderSweeper = bt.params.findRawParam("env.SKIP_FOLDER_SWEEPER")!!.value
-            assertTrue("env.SKIP_FOLDER_SWEEPER should be set to an empty value in the ${globalSweepersProject.name} project. Value = `${skipFolderSweeper}` ", skipFolderSweeper == "")
+            assertTrue("env.SKIP_FOLDER_SWEEPER should be set to an empty value in the ${globalSweepersProject.name} project (${bt.name}). Value = `${skipFolderSweeper}` ", skipFolderSweeper == "")
+
+            assertEquals(expected.sweepRun, bt.params.findRawParam("SWEEP_RUN")!!.value)
+            assertEquals(expected.packagePath, bt.params.findRawParam("PACKAGE_PATH")!!.value)
+            assertEquals(expected.org2, bt.params.findRawParam("env.GOOGLE_ORG_2")!!.value)
         }
     }
 
@@ -159,14 +181,22 @@ class SweeperTests {
             gate.dependencies.items.forEach { dependency ->
                 assertEquals("Gate service sweeper dependencies should always run a new build", ReuseBuilds.NO, dependency.snapshot!!.reuseBuilds)
             }
-            listOf("Project Sweeper", "Folder Sweeper").forEach { name ->
+            val expectedLocks = listOf(
+                "Project Sweeper" to listOf(SharedResourceNameGa, SharedResourceNameBeta, SharedResourceNameVcr),
+                "Folder Sweeper" to listOf(SharedResourceNameGa, SharedResourceNameBeta, SharedResourceNameVcr),
+                "GA Target Org Project Sweeper" to listOf(SharedResourceNameGa),
+                "GA Target Org Folder Sweeper" to listOf(SharedResourceNameGa),
+                "Beta Target Org Project Sweeper" to listOf(SharedResourceNameBeta),
+                "Beta Target Org Folder Sweeper" to listOf(SharedResourceNameBeta),
+                "VCR Target Org Project Sweeper" to listOf(SharedResourceNameVcr),
+                "VCR Target Org Folder Sweeper" to listOf(SharedResourceNameVcr)
+            )
+            expectedLocks.forEach { (name, locks) ->
                 val sweeper = getBuildFromProject(globalSweepers, name)
                 assertFinishTriggerWithoutBranchFilter(sweeper, gate)
                 assertTrue("Global sweeper should not have snapshot dependencies", sweeper.dependencies.items.isEmpty())
                 assertSharedResourceLocks(sweeper, SharedResources {
-                    lockAllValues(SharedResourceNameGa)
-                    lockAllValues(SharedResourceNameBeta)
-                    lockAllValues(SharedResourceNameVcr)
+                    locks.forEach { lockAllValues(it) }
                 })
             }
 

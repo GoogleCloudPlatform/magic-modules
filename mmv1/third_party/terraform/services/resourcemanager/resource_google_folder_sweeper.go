@@ -29,9 +29,30 @@ func init() {
 	}
 
 	sweeper.AddTestSweepersLegacy("GoogleFolder", testSweepFolder)
+	sweeper.AddTestSweepersLegacy("GoogleTargetOrgFolder", testSweepTargetOrgFolder)
 }
 
 func testSweepFolder(region string) error {
+	org := envvar.UnsafeGetTestOrgFromEnv()
+	if org == "" {
+		log.Printf("[INFO][SWEEPER_LOG] no organization set, failing folder sweeper")
+		return fmt.Errorf("no organization set")
+	}
+
+	return sweepFoldersInOrg(region, org)
+}
+
+func testSweepTargetOrgFolder(region string) error {
+	org := envvar.MultiEnvSearch(envvar.OrgTargetEnvVars)
+	if org == "" {
+		log.Printf("[INFO][SWEEPER_LOG] no target test org configured, skipping GoogleTargetOrgFolder sweeper")
+		return nil
+	}
+
+	return sweepFoldersInOrg(region, org)
+}
+
+func sweepFoldersInOrg(region, org string) error {
 	config, err := sweeper.SharedConfigForRegion(region)
 	if err != nil {
 		log.Printf("[INFO][SWEEPER_LOG] error getting shared config for region: %s", err)
@@ -44,14 +65,8 @@ func testSweepFolder(region string) error {
 		return err
 	}
 
-	org := envvar.UnsafeGetTestOrgFromEnv()
-
-	if org == "" {
-		log.Printf("[INFO][SWEEPER_LOG] no organization set, failing folder sweeper")
-		return fmt.Errorf("no organization set")
-	}
-
 	parent := "organizations/" + org
+	log.Printf("[INFO][SWEEPER_LOG] Starting folder sweeper for %s", parent)
 
 	token := ""
 	svc := resourcemanagerv3.NewClient(config, config.UserAgent)

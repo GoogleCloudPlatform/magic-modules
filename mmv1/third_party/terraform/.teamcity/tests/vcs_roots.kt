@@ -37,9 +37,18 @@ class VcsTests {
         assertEquals(HashiCorpVCSRootGaNightly.id, composite.vcs.entries.single().root.id)
         val globalSweepers = getSubProject(root, globalSweepersProjectName)
         assertTrue("Gate should be branchless", getBuildFromProject(globalSweepers, "Nightly Sweeper Gate").vcs.entries.isEmpty())
-        listOf("Project Sweeper", "Folder Sweeper").forEach { name ->
+        listOf(
+            "Project Sweeper" to HashiCorpVCSRootGaNightly,
+            "Folder Sweeper" to HashiCorpVCSRootGaNightly,
+            "GA Target Org Project Sweeper" to HashiCorpVCSRootGaNightly,
+            "GA Target Org Folder Sweeper" to HashiCorpVCSRootGaNightly,
+            "Beta Target Org Project Sweeper" to HashiCorpVCSRootBetaNightly,
+            "Beta Target Org Folder Sweeper" to HashiCorpVCSRootBetaNightly,
+            "VCR Target Org Project Sweeper" to HashiCorpVCSRootBetaNightly,
+            "VCR Target Org Folder Sweeper" to HashiCorpVCSRootBetaNightly
+        ).forEach { (name, expectedVcsRoot) ->
             val sweeper = getBuildFromProject(globalSweepers, name)
-            assertEquals(HashiCorpVCSRootGaNightly.id, sweeper.vcs.entries.single().root.id)
+            assertEquals(expectedVcsRoot.id, sweeper.vcs.entries.single().root.id)
         }
         assertEquals("refs/heads/main", HashiCorpVCSRootGa.branch)
         assertEquals("refs/heads/main", HashiCorpVCSRootBeta.branch)

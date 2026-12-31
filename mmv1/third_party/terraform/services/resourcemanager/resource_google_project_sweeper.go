@@ -28,9 +28,30 @@ func init() {
 	}
 
 	sweeper.AddTestSweepersLegacy("GoogleProject", testSweepProject)
+	sweeper.AddTestSweepersLegacy("GoogleTargetOrgProject", testSweepTargetOrgProject)
 }
 
 func testSweepProject(region string) error {
+	org := envvar.UnsafeGetTestOrgFromEnv()
+	if org == "" {
+		log.Printf("[INFO][SWEEPER_LOG] no organization set, failing project sweeper")
+		return fmt.Errorf("no organization set")
+	}
+
+	return sweepProjectsInOrg(region, org)
+}
+
+func testSweepTargetOrgProject(region string) error {
+	org := envvar.MultiEnvSearch(envvar.OrgTargetEnvVars)
+	if org == "" {
+		log.Printf("[INFO][SWEEPER_LOG] no target test org configured, skipping GoogleTargetOrgProject sweeper")
+		return nil
+	}
+
+	return sweepProjectsInOrg(region, org)
+}
+
+func sweepProjectsInOrg(region, org string) error {
 	config, err := sweeper.SharedConfigForRegion(region)
 	if err != nil {
 		log.Printf("[INFO][SWEEPER_LOG] error getting shared config for region: %s", err)
@@ -43,11 +64,7 @@ func testSweepProject(region string) error {
 		return err
 	}
 
-	org := envvar.UnsafeGetTestOrgFromEnv()
-	if org == "" {
-		log.Printf("[INFO][SWEEPER_LOG] no organization set, failing project sweeper")
-		return fmt.Errorf("no organization set")
-	}
+	log.Printf("[INFO][SWEEPER_LOG] Starting project sweeper for organizations/%s", org)
 
 	token := ""
 	for paginate := true; paginate; {

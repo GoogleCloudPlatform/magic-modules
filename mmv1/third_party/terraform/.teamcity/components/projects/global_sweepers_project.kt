@@ -11,11 +11,14 @@ import GlobalSweepersProjectName
 import AllProvidersNightlyTestsName
 import DefaultBranchName
 import NightlyTestsProjectId
+import ProviderNameBeta
+import ProviderNameGa
 import ServiceSweeperName
 import SharedResourceNameBeta
 import SharedResourceNameGa
 import SharedResourceNameVcr
 import builds.*
+import generated.SweepersListBeta
 import generated.SweepersListGa
 import jetbrains.buildServer.configs.kotlin.AbsoluteId
 import jetbrains.buildServer.configs.kotlin.BuildType
@@ -26,6 +29,7 @@ import jetbrains.buildServer.configs.kotlin.Project
 import jetbrains.buildServer.configs.kotlin.ReuseBuilds
 import jetbrains.buildServer.configs.kotlin.triggers.finishBuildTrigger
 import replaceCharsId
+import vcs_roots.HashiCorpVCSRootBetaNightly
 import vcs_roots.HashiCorpVCSRootGaNightly
 
 // globalSweepersSubProject returns a subproject that contains sweepers for global resources (projects, folders)
@@ -34,10 +38,13 @@ fun globalSweepersSubProject(allConfig: AllContextParameters): Project {
 
     val sweeperId = replaceCharsId("GLOBAL_SWEEPER")
 
-    // Get config for using the GA identity (arbitrary choice as sweeper isn't confined by GA/Beta etc.)
+    // Shared primary org (GOOGLE_ORG) sweepers use the GA identity (arbitrary choice as sweeper isn't confined by GA/Beta etc.).
+    // Per-environment target org (GOOGLE_ORG_2) sweepers use each environment's own identity and target org.
     val gaConfig = getGaAcceptanceTestConfig(allConfig)
+    val betaConfig = getBetaAcceptanceTestConfig(allConfig)
+    val vcrConfig = getVcrAcceptanceTestConfig(allConfig)
 
-    // List of ALL shared resources; avoid clashing with any other running build
+    // List of ALL shared resources; avoid clashing with any other running build on shared GOOGLE_ORG
     val sharedResources: List<String> = listOf(SharedResourceNameGa, SharedResourceNameBeta, SharedResourceNameVcr)
 
     // Match the service sweeper IDs created by the provider subprojects and nightlyTests().
@@ -73,12 +80,29 @@ fun globalSweepersSubProject(allConfig: AllContextParameters): Project {
         }
     }
 
-    // Create build config for sweeping project resources
+    // Create build configs for sweeping shared primary org (GOOGLE_ORG) project and folder resources.
     // Default to the nightly branch even for manual runs and branchless gate triggers.
     val projectSweeperConfig = BuildConfigurationForGlobalSweeper("N/A", "Project Sweeper", "GoogleProject", SweepersListGa, sweeperId, HashiCorpVCSRootGaNightly, sharedResources, gaConfig)
-    // Create build config for sweeping folder resources
     val folderSweeperConfig = BuildConfigurationForGlobalSweeper("N/A", "Folder Sweeper", "GoogleFolder", SweepersListGa, sweeperId, HashiCorpVCSRootGaNightly, sharedResources, gaConfig)
-    val sweepers = listOf(projectSweeperConfig, folderSweeperConfig)
+
+    // Create per-environment build configs for sweeping each environment's dedicated target org (GOOGLE_ORG_2).
+    val gaTargetOrgProjectSweeperConfig = BuildConfigurationForGlobalSweeper(ProviderNameGa, "GA Target Org Project Sweeper", "GoogleTargetOrgProject", SweepersListGa, sweeperId, HashiCorpVCSRootGaNightly, listOf(SharedResourceNameGa), gaConfig)
+    val gaTargetOrgFolderSweeperConfig = BuildConfigurationForGlobalSweeper(ProviderNameGa, "GA Target Org Folder Sweeper", "GoogleTargetOrgFolder", SweepersListGa, sweeperId, HashiCorpVCSRootGaNightly, listOf(SharedResourceNameGa), gaConfig)
+    val betaTargetOrgProjectSweeperConfig = BuildConfigurationForGlobalSweeper(ProviderNameBeta, "Beta Target Org Project Sweeper", "GoogleTargetOrgProject", SweepersListBeta, sweeperId, HashiCorpVCSRootBetaNightly, listOf(SharedResourceNameBeta), betaConfig)
+    val betaTargetOrgFolderSweeperConfig = BuildConfigurationForGlobalSweeper(ProviderNameBeta, "Beta Target Org Folder Sweeper", "GoogleTargetOrgFolder", SweepersListBeta, sweeperId, HashiCorpVCSRootBetaNightly, listOf(SharedResourceNameBeta), betaConfig)
+    val vcrTargetOrgProjectSweeperConfig = BuildConfigurationForGlobalSweeper(ProviderNameBeta, "VCR Target Org Project Sweeper", "GoogleTargetOrgProject", SweepersListBeta, sweeperId, HashiCorpVCSRootBetaNightly, listOf(SharedResourceNameVcr), vcrConfig)
+    val vcrTargetOrgFolderSweeperConfig = BuildConfigurationForGlobalSweeper(ProviderNameBeta, "VCR Target Org Folder Sweeper", "GoogleTargetOrgFolder", SweepersListBeta, sweeperId, HashiCorpVCSRootBetaNightly, listOf(SharedResourceNameVcr), vcrConfig)
+
+    val sweepers = listOf(
+        projectSweeperConfig,
+        folderSweeperConfig,
+        gaTargetOrgProjectSweeperConfig,
+        gaTargetOrgFolderSweeperConfig,
+        betaTargetOrgProjectSweeperConfig,
+        betaTargetOrgFolderSweeperConfig,
+        vcrTargetOrgProjectSweeperConfig,
+        vcrTargetOrgFolderSweeperConfig
+    )
     sweepers.forEach { sweeper ->
         sweeper.triggers {
             finishBuildTrigger {
