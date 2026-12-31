@@ -84,9 +84,6 @@ samples:
     test_env_vars:
       org_id: ORG_TARGET
       zone: ZONE
-    ignore_read_extra:
-      # orchestration_state contains dynamic status fields (e.g. performed_actions, progress) that advance asynchronously in the background as the orchestrator runs.
-      - orchestration_state
 parameters:
   - name: organizationId
     type: String
@@ -117,6 +114,7 @@ properties:
     type: NestedObject
     description: Describes the state of the orchestration process.
     output: true
+    volatile: true
     properties:
       - name: currentIterationState
         type: NestedObject
