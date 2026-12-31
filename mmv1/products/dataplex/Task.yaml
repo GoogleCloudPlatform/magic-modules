@@ -82,9 +82,6 @@ samples:
       task_id: task
     test_env_vars:
       project_name: PROJECT_NAME
-    # execution_status is populated asynchronously by the API and may differ on import.
-    ignore_read_extra:
-      - execution_status
     steps:
       - name: dataplex_task_update
         vars:
@@ -212,6 +209,7 @@ properties:
     description: |
       Configuration for the cluster
     output: true
+    volatile: true
     properties:
       - name: updateTime
         type: String
