@@ -237,11 +237,73 @@ properties:
               type: KeyValuePairs
               description: |
                 Additional structured details about this error.
+        - name: selectedSubnetwork
+          type: String
+          output: true
+          ignore_output_check: true
+          description: |
+            The URI of the subnetwork selected to allocate IP address for this connection.
+        - name: producerInstanceMetadata
+          type: KeyValuePairs
+          output: true
+          ignore_output_check: true
+          description: |
+            An immutable map for the producer instance metadata.
+        - name: serviceClass
+          type: String
+          output: true
+          ignore_output_check: true
+          description: |
+            The service class associated with this PSC Connection. The value is derived from the SCPolicy and matches the service class name provided by the customer.
+        - name: ipVersion
+          type: String
+          output: true
+          ignore_output_check: true
+          description: |
+            The requested IP version for the PSC connection. Possible values are `IP_VERSION_UNSPECIFIED`, `IPV4`, and `IPV6`.
+            See [IPVersion](https://cloud.google.com/network-connectivity/docs/reference/networkconnectivity/rest/v1/projects.locations.serviceConnectionPolicies#ipversion).
   - name: infrastructure
     type: String
     description: |
       The type of underlying resources used to create the connection.
     output: true
+  - name: autoCreatedSubnetInfo
+    type: NestedObject
+    description: |
+      Information for the automatically created subnetwork and its associated IR.
+    output: true
+    ignore_output_check: true
+    properties:
+      - name: internalRange
+        type: String
+        output: true
+        description: |
+          URI of the automatically created Internal Range.
+          Only set if the subnetwork mode is AUTO_CREATED during creation.
+      - name: internalRangeRef
+        type: String
+        output: true
+        description: |
+          URI of the automatically created Internal Range reference.
+          Only set if the subnetwork mode is AUTO_CREATED during creation.
+      - name: subnetwork
+        type: String
+        output: true
+        description: |
+          URI of the automatically created subnetwork.
+          Only set if the subnetwork mode is AUTO_CREATED during creation.
+      - name: subnetworkRef
+        type: String
+        output: true
+        description: |
+          URI of the automatically created subnetwork reference.
+          Only set if the subnetwork mode is AUTO_CREATED during creation.
+      - name: delinked
+        type: Boolean
+        output: true
+        description: |
+          Indicates whether the subnetwork is delinked from the Service Connection Policy.
+          Only set if the subnetwork mode is AUTO_CREATED during creation.
   - name: labels
     type: KeyValueLabels
     description: |
