@@ -29,11 +29,13 @@ func initialModifyStatus(fieldPath string, field *schema.Schema, fullSchema map[
 	if !hasUpdate {
 		return TransitionResult{Status: StatusExempt, ExemptCode: "resource_not_updatable"}
 	}
-	// Check only field.ForceNew (never inherit ForceNew from a parent TypeList/TypeSet
-	// block): in Terraform Plugin SDKv2, ForceNew on a parent *schema.Resource block only
-	// forces replacement on count changes, not leaf edits, so omitting leaf ForceNew is a
-	// schema bug that MODIFY testing must catch rather than mask.
-	if field.ForceNew {
+	// Check only field.ForceNew (and root `labels`'s `effective_labels.ForceNew`
+	// counterpart — never inherit ForceNew from a parent TypeList/TypeSet
+	// block): in Terraform Plugin SDKv2, ForceNew on a parent *schema.Resource
+	// block only forces replacement on count changes, not leaf edits, so
+	// omitting leaf ForceNew is a schema bug that MODIFY testing must catch
+	// rather than mask.
+	if isEffectivelyForceNew(fieldPath, field, fullSchema) {
 		return TransitionResult{Status: StatusExempt, ExemptCode: "force_new"}
 	}
 	// Exempt 1-value enums only when Required or backed by a non-empty schema
@@ -70,23 +72,45 @@ func initialUnsetStatus(fieldPath string, field *schema.Schema) TransitionResult
 	return TransitionResult{Status: StatusMissing}
 }
 
-// usesOmissionUnset returns true when a field or block cannot be unset via an in-place
-// update step (e.g. non-updatable resource or ForceNew field) and therefore satisfies
-// UNSET by being omitted in at least one valid apply step where its parent is present.
-func usesOmissionUnset(field *schema.Schema, hasUpdate bool) bool {
-	if !hasUpdate {
-		return true
-	}
+// isEffectivelyForceNew reports whether fieldPath forces resource replacement:
+// either directly via field.ForceNew, or indirectly for root `labels` whose
+// MMv1-generated `effective_labels` sibling has ForceNew: true.
+//
+// MMv1 intentionally omits ForceNew on root `labels` (mmv1/api/type.go and
+// mmv1/api/resource.go) so CustomizeDiff (`SetLabelsDiff*`) can diff
+// `effective_labels` against provider `default_labels` and force replacement
+// only when the effective label map changes. Checking `effective_labels`
+// directly ensures immutable resources with a stub Update callback are
+// classified as non-updatable (`hasUpdate == false`), and immutable root
+// `labels` on updatable resources are exempt from in-place MODIFY and
+// satisfied by omission UNSET.
+func isEffectivelyForceNew(fieldPath string, field *schema.Schema, fullSchema map[string]*schema.Schema) bool {
 	if field != nil && field.ForceNew {
 		return true
 	}
+	if fieldPath == "labels" {
+		if eff, ok := fullSchema["effective_labels"]; ok && eff != nil && eff.ForceNew {
+			return true
+		}
+	}
 	return false
+}
+
+// usesOmissionUnset returns true when a field or block cannot be unset via an in-place
+// update step (e.g. non-updatable resource or ForceNew field) and therefore satisfies
+// UNSET by being omitted in at least one valid apply step where its parent is present.
+func usesOmissionUnset(fieldPath string, field *schema.Schema, fullSchema map[string]*schema.Schema, hasUpdate bool) bool {
+	if !hasUpdate {
+		return true
+	}
+	return isEffectivelyForceNew(fieldPath, field, fullSchema)
 }
 
 // hasUpdate reports whether a resource supports in-place updates—requiring both
 // an Update/UpdateContext callback and at least one mutable configurable field
 // (MMv1 generates a stub Update function on otherwise immutable resources solely
-// to persist client-side `deletion_policy` changes in Terraform state).
+// to persist client-side `deletion_policy`, `labels`, and `terraform_labels`
+// changes in Terraform state).
 //
 // Synthetic unit-test fixtures that pass a nil resource or omit CRUD
 // callbacks altogether are treated as supporting updates.
@@ -120,7 +144,7 @@ func hasMutableConfigurableField(fullSchema map[string]*schema.Schema) bool {
 			continue
 		}
 		hasAnyConfigurable = true
-		if !sch.ForceNew && !hasForceNewAncestor(path, fullSchema) {
+		if !isEffectivelyForceNew(path, sch, fullSchema) && !hasForceNewAncestor(path, fullSchema) {
 			return true
 		}
 	}
