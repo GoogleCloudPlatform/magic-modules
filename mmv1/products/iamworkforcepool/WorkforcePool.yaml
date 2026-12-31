@@ -163,6 +163,12 @@ properties:
       If `sessionDuration` is not configured, minted credentials have a default duration of one hour (3600s).
       A duration in seconds with up to nine fractional digits, ending with '`s`'. Example: "`3.5s`".
     default_value: 3600s
+  - name: expireTime
+    type: String
+    description: |
+      Time after which the workforce pool will be permanently purged and cannot be recovered.
+    output: true
+    ignore_output_check: true
   - name: accessRestrictions
     type: NestedObject
     description: |
