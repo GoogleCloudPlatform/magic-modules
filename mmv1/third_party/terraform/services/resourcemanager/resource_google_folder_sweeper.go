@@ -20,18 +20,16 @@ import (
 
 func init() {
 	// SKIP_FOLDER_SWEEPER can be set for a sweeper run to prevent it from
-	// sweeping folders in the shared primary organization (GOOGLE_ORG). This
-	// is used by per-environment Service Sweepers where acceptance tests in
-	// another environment may already be in-progress under GOOGLE_ORG.
+	// sweeping folders. This can be useful when running sweepers in
+	// organizations where acceptance tests intiated by another folder may
+	// already be in-progress.
 	// Example: SKIP_FOLDER_SWEEPER=1 go test ./google -v -sweep=us-central1 -sweep-run=
-	if os.Getenv("SKIP_FOLDER_SWEEPER") == "" {
-		sweeper.AddTestSweepersLegacy("GoogleFolder", testSweepFolder)
+	if os.Getenv("SKIP_FOLDER_SWEEPER") != "" {
+		return
 	}
 
-	// Always register the target-org folder sweeper: GOOGLE_ORG_2 is dedicated
-	// per test environment, so per-env Service Sweepers can safely sweep it
-	// without racing against live tests running under shared GOOGLE_ORG.
-	sweeper.AddTestSweepersLegacy("GoogleFolderTargetOrg", testSweepFolderTargetOrg)
+	sweeper.AddTestSweepersLegacy("GoogleFolder", testSweepFolder)
+	sweeper.AddTestSweepersLegacy("GoogleTargetOrgFolder", testSweepTargetOrgFolder)
 }
 
 func testSweepFolder(region string) error {
@@ -44,10 +42,10 @@ func testSweepFolder(region string) error {
 	return sweepFoldersInOrg(region, org)
 }
 
-func testSweepFolderTargetOrg(region string) error {
+func testSweepTargetOrgFolder(region string) error {
 	org := envvar.MultiEnvSearch(envvar.OrgTargetEnvVars)
 	if org == "" {
-		log.Printf("[INFO][SWEEPER_LOG] no target test org configured, skipping GoogleFolderTargetOrg sweeper")
+		log.Printf("[INFO][SWEEPER_LOG] no target test org configured, skipping GoogleTargetOrgFolder sweeper")
 		return nil
 	}
 

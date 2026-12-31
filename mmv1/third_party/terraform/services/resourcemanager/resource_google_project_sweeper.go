@@ -18,19 +18,17 @@ var (
 
 func init() {
 	// SKIP_PROJECT_SWEEPER can be set for a sweeper run to prevent it from
-	// sweeping projects in the shared primary organization (GOOGLE_ORG). This
-	// is used by per-environment Service Sweepers where acceptance tests in
-	// another environment may already be in-progress under GOOGLE_ORG.
+	// sweeping projects. This can be useful when running sweepers in
+	// organizations where acceptance tests intiated by another project may
+	// already be in-progress.
 	// Example: SKIP_PROJECT_SWEEPER=1 go test ./google -v -sweep=us-central1 -sweep-run=
-	if os.Getenv("SKIP_PROJECT_SWEEPER") == "" {
+	if os.Getenv("SKIP_PROJECT_SWEEPER") != "" {
 		// No logging here - see https://github.com/GoogleCloudPlatform/magic-modules/pull/7439
-		sweeper.AddTestSweepersLegacy("GoogleProject", testSweepProject)
+		return
 	}
 
-	// Always register the target-org project sweeper: GOOGLE_ORG_2 is dedicated
-	// per test environment, so per-env Service Sweepers can safely sweep it
-	// without racing against live tests running under shared GOOGLE_ORG.
-	sweeper.AddTestSweepersLegacy("GoogleProjectTargetOrg", testSweepProjectTargetOrg)
+	sweeper.AddTestSweepersLegacy("GoogleProject", testSweepProject)
+	sweeper.AddTestSweepersLegacy("GoogleTargetOrgProject", testSweepTargetOrgProject)
 }
 
 func testSweepProject(region string) error {
@@ -43,10 +41,10 @@ func testSweepProject(region string) error {
 	return sweepProjectsInOrg(region, org)
 }
 
-func testSweepProjectTargetOrg(region string) error {
+func testSweepTargetOrgProject(region string) error {
 	org := envvar.MultiEnvSearch(envvar.OrgTargetEnvVars)
 	if org == "" {
-		log.Printf("[INFO][SWEEPER_LOG] no target test org configured, skipping GoogleProjectTargetOrg sweeper")
+		log.Printf("[INFO][SWEEPER_LOG] no target test org configured, skipping GoogleTargetOrgProject sweeper")
 		return nil
 	}
 
