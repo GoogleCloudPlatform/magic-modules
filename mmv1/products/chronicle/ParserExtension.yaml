@@ -35,33 +35,18 @@ samples:
       - name: 'chronicle_parserextension_basic'
         test_env_vars:
           chronicle_id: 'CHRONICLE_ID'
-        ignore_read_extra:
-          - 'state'
-          - 'state_last_changed_time'
-          - 'validation_report'
-          - 'extension_validation_report'
   - name: 'chronicle_parserextension_full'
     primary_resource_id: 'example'
     steps:
       - name: 'chronicle_parserextension_full'
         test_env_vars:
           chronicle_id: 'CHRONICLE_ID'
-        ignore_read_extra:
-          - 'state'
-          - 'state_last_changed_time'
-          - 'validation_report'
-          - 'extension_validation_report'
   - name: 'chronicle_parserextension_dynamic'
     primary_resource_id: 'example'
     steps:
       - name: 'chronicle_parserextension_dynamic'
         test_env_vars:
           chronicle_id: 'CHRONICLE_ID'
-        ignore_read_extra:
-          - 'state'
-          - 'state_last_changed_time'
-          - 'validation_report'
-          - 'extension_validation_report'
 parameters:
   - name: location
     type: String
@@ -119,6 +104,7 @@ properties:
   - name: extensionValidationReport
     type: String
     output: true
+    volatile: true
     description: |-
       The latest extension
       validation report for this extension.
@@ -223,14 +209,17 @@ properties:
       ARCHIVED
       VALIDATION_SKIPPED
     output: true
+    volatile: true
   - name: stateLastChangedTime
     type: String
     output: true
+    volatile: true
     description: The time the config state was last changed.
   - name: validationReport
     type: String
     description: The validation report generated during extension validation.
     output: true
+    volatile: true
   - name: validationSkipped
     type: Boolean
     ignore_read: true
