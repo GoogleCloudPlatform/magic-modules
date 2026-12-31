@@ -324,11 +324,13 @@ properties:
     description: |
       The health status of the TPU node.
     output: true
+    volatile: true
   - name: healthDescription
     type: String
     description: |
       If this field is populated, it contains a description of why the TPU Node is unhealthy.
     output: true
+    volatile: true
   - name: apiVersion
     type: String
     description: |
