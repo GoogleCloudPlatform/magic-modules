@@ -36,10 +36,6 @@ samples:
           saas_name: example-saas
           unitkind_name: example-unitkind
           unit_name: example-unit
-        ignore_read_extra:
-          - conditions
-          - state
-          - update_time
 parameters:
   - name: location
     type: String
@@ -77,6 +73,7 @@ properties:
       A set of conditions which indicate the various conditions this resource can
       have.
     output: true
+    volatile: true
     item_type:
       type: NestedObject
       properties:
@@ -281,6 +278,7 @@ properties:
       UNIT_STATE_READY
       UNIT_STATE_ERROR
     output: true
+    volatile: true
   - name: systemCleanupAt
     type: String
     description: If set, indicates the time when the system will start removing the unit.
@@ -319,3 +317,4 @@ properties:
       change to the resource made by users must refresh this value.
       Changes to a resource made by the service should refresh this value.
     output: true
+    volatile: true
