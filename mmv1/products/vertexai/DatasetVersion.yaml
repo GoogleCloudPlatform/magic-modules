@@ -48,10 +48,6 @@ samples:
   - name: 'vertex_ai_dataset_version_basic'
     primary_resource_id: 'dataset_version'
     config_path: 'templates/terraform/samples/services/vertexai/vertex_ai_dataset_version_basic.tf.tmpl'
-    # etag rotates on every GET and metadata contains a time-limited signed GCS URI for prompt datasets.
-    ignore_read_extra:
-      - 'etag'
-      - 'metadata'
     resource_id_vars:
       dataset_display_name: 'my-prompt-dataset'
     steps:
@@ -64,10 +60,6 @@ samples:
   - name: 'vertex_ai_dataset_version_minimal'
     primary_resource_id: 'dataset_version'
     exclude_basic_doc: true
-    # etag rotates on every GET and metadata contains a time-limited signed GCS URI for prompt datasets.
-    ignore_read_extra:
-      - 'etag'
-      - 'metadata'
     steps:
       - name: 'vertex_ai_dataset_version_minimal'
         resource_id_vars:
@@ -116,6 +108,7 @@ properties:
     description: |-
       Used to perform consistent read-modify-write updates.
     output: true
+    volatile: true
   - name: 'bigQueryDatasetName'
     type: String
     description: |-
@@ -126,6 +119,7 @@ properties:
     description: |-
       Additional information about the DatasetVersion, encoded as a JSON string.
     output: true
+    volatile: true
   - name: 'modelReference'
     type: String
     description: |-
