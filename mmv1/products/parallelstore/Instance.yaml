@@ -51,8 +51,6 @@ samples:
           name: instance
           network_name: network
           address_name: address
-        ignore_read_extra:
-          - update_time
   - name: parallelstore_instance_basic
     primary_resource_id: instance
     exclude_test: true
@@ -62,8 +60,6 @@ samples:
           name: instance
           network_name: network
           address_name: address
-        ignore_read_extra:
-          - update_time
 parameters:
   - name: location
     type: String
@@ -117,6 +113,7 @@ properties:
     description: |
       The time when the instance was updated.
     output: true
+    volatile: true
   - name: labels
     type: KeyValueLabels
     description: |
