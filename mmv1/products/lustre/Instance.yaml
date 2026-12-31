@@ -112,10 +112,9 @@ samples:
     test_vars_overrides:
       network_name: compute.BootstrapSharedTestNetwork(t, "default-vpc")
       kms_key: kms.BootstrapKMSKeyInLocation(t, "us-east4").CryptoKey.Name
-    # API omits default false gke_support_enabled and updates update_time asynchronously on read.
+    # API omits default false gke_support_enabled on read.
     ignore_read_extra:
       - gke_support_enabled
-      - update_time
   - name: lustre_instance_placement_policy
     primary_resource_id: instance
     exclude_basic_doc: true
@@ -560,3 +559,4 @@ properties:
     type: String
     description: Timestamp when the instance was last updated.
     output: true
+    volatile: true
