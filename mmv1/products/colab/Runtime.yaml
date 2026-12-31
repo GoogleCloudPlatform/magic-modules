@@ -70,7 +70,6 @@ samples:
         ignore_read_extra:
           - 'desired_state'
           - 'auto_upgrade'
-          - 'expiration_time'
   - name: 'colab_runtime_update'
     primary_resource_id: 'runtime'
     exclude_basic_doc: true
@@ -152,6 +151,7 @@ properties:
     description: |
       Output only. Timestamp when this NotebookRuntime will be expired.
     output: true
+    volatile: true
   - name: notebookRuntimeType
     type: String
     description: |
