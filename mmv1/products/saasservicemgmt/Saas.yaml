@@ -49,18 +49,6 @@ samples:
         role: "roles/saasservicemgmt.serviceAgent"
     steps:
       - name: saas_runtime_saas_basic
-        # The service reconciles a new Saas asynchronously after Create returns
-        # (provisions its blueprint repository and sets status), which refreshes
-        # the output-only etag and update_time fields.
-        ignore_read_extra:
-          - etag
-          - update_time
-          # Set asynchronously by the service after Create.
-          - blueprint_repo
-          # Set asynchronously by the service after Create.
-          - state
-          # Set asynchronously by the service after Create.
-          - conditions
         resource_id_vars:
           saas_name: test-saas
   - name: saas_runtime_saas_application_template
@@ -82,14 +70,6 @@ samples:
         role: "roles/saasservicemgmt.serviceAgent"
     resource_id_vars:
       saas_name: "test-saas"
-    # The service reconciles a Saas asynchronously after Create/Update returns
-    # (provisions its blueprint repository and sets status), refreshing these output-only fields.
-    ignore_read_extra:
-      - blueprint_repo
-      - conditions
-      - etag
-      - state
-      - update_time
     steps:
       - name: saas_runtime_saas_basic
       - name: saas_runtime_saas_update
@@ -178,12 +158,14 @@ properties:
       Name of the repository in Artifact Registry for system-generated
       Blueprints, for example the Blueprints of imported ApplicationTemplates.
     output: true
+    volatile: true
   - name: conditions
     type: Array
     description: |-
       A set of conditions which indicate the various conditions this resource can
       have.
     output: true
+    volatile: true
     item_type:
       type: NestedObject
       properties:
@@ -247,6 +229,7 @@ properties:
       generation of a resource. It can be used to confirm that the client
       and server agree on the ordering of a resource being written.
     output: true
+    volatile: true
   - name: labels
     type: KeyValueLabels
     description: |-
@@ -283,6 +266,7 @@ properties:
       STATE_RUNNING
       STATE_FAILED
     output: true
+    volatile: true
   - name: uid
     type: String
     description: |-
@@ -299,3 +283,4 @@ properties:
       change to the resource made by users must refresh this value.
       Changes to a resource made by the service should refresh this value.
     output: true
+    volatile: true
