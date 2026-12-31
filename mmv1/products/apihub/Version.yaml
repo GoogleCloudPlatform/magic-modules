@@ -84,7 +84,6 @@ samples:
       project: BootstrapApihubInstanceProject(t)
     ignore_read_extra:
       - deletion_policy
-      - specs
     steps:
       - name: apihub_version_force_delete
         vars:
@@ -162,6 +161,7 @@ properties:
       Format is
       `projects/{project}/locations/{location}/apis/{api}/versions/{version}/specs/{spec}`
     output: true
+    volatile: true
     item_type:
       type: String
   - name: apiOperations
