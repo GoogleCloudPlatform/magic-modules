@@ -58,12 +58,6 @@ samples:
           udp4500_forwarding_rule_name: 'fr-udp4500'
           vpn_tunnel_name: 'tunnel1'
           route_name: 'route1'
-        # Sibling forwarding rules and VPN tunnel created in the same step
-        # attach after the gateway is read, populating these output-only fields
-        # before ImportStateVerify runs.
-        ignore_read_extra:
-          - 'forwarding_rules'
-          - 'tunnels'
   - name: 'target_vpn_gateway_tags'
     primary_resource_id: 'target_gateway_tags'
     steps:
@@ -82,12 +76,6 @@ samples:
         test_vars_overrides:
           'tag_key': '"tf-test-key-" + acctest.RandString(t, 10)'
           'tag_value': '"tf-test-value-" + acctest.RandString(t, 10)'
-        # Sibling forwarding rules and VPN tunnel created in the same step
-        # attach after the gateway is read, populating these output-only fields
-        # before ImportStateVerify runs.
-        ignore_read_extra:
-          - 'forwarding_rules'
-          - 'tunnels'
   - name: 'target_vpn_gateway_labels'
     primary_resource_id: 'target_gateway'
     resource_id_vars:
@@ -164,6 +152,7 @@ properties:
       created using compute.forwardingRules.insert and associated with a VPN
       gateway.
     output: true
+    volatile: true
     item_type:
       type: String
   - name: 'tunnels'
@@ -172,6 +161,7 @@ properties:
       A list of URLs to VpnTunnel resources. VpnTunnels are created using the
       compute.vpntunnels.insert method and associated with a VPN gateway.
     output: true
+    volatile: true
     item_type:
       type: String
   - name: 'status'
