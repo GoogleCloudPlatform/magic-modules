@@ -341,25 +341,6 @@ samples:
     steps:
       - name: dlp_discovery_config_aws_s3_start
       - name: dlp_discovery_config_aws_s3_single_update
-  - name: processing_location_update
-    primary_resource_id: basic
-    sequential_test_group: DiscoveryConfig
-    exclude_basic_doc: true
-    test_env_vars:
-      project: PROJECT_NAME
-      location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
-    steps:
-      - name: dlp_discovery_config_processing_location_multi_region
-      - name: dlp_discovery_config_processing_location_global
-      - name: dlp_discovery_config_processing_location_multi_region
-      - name: dlp_discovery_config_processing_location_image_only
-      - name: dlp_discovery_config_processing_location_document_only
-      - name: dlp_discovery_config_processing_location_unset
   - name: vertex_dataset_update
     primary_resource_id: basic
     sequential_test_group: DiscoveryConfig
@@ -368,6 +349,13 @@ samples:
       project: PROJECT_NAME
       organization: ORG_ID
       location: REGION
+    vars:
+      project_id_regex: updated-project-.*
+      created_after: "2024-06-01T00:00:00Z"
+      min_age: 7200s
+      refresh_frequency: UPDATE_FREQUENCY_MONTHLY
+      inspect_template_modified_frequency: UPDATE_FREQUENCY_MONTHLY
+      dataset_id: "654321"
     ignore_read_extra:
       # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
       - errors
@@ -375,18 +363,28 @@ samples:
       - update_time
     steps:
       - name: dlp_discovery_config_vertex_dataset_basic
-      - name: dlp_discovery_config_vertex_dataset_update
-      - name: dlp_discovery_config_vertex_dataset_unset_min_age
-      - name: dlp_discovery_config_vertex_dataset_unset_created_after
-      - name: dlp_discovery_config_vertex_dataset_unset_collection
+        vars:
+          project_id_regex: test-project-.*
+          created_after: "2024-01-01T00:00:00Z"
+          min_age: 3600s
+          refresh_frequency: UPDATE_FREQUENCY_DAILY
+          inspect_template_modified_frequency: UPDATE_FREQUENCY_DAILY
+      - name: dlp_discovery_config_vertex_dataset_basic
+      - name: dlp_discovery_config_vertex_dataset_basic
+        vars:
+          created_after: null
+          refresh_frequency: null
+      - name: dlp_discovery_config_vertex_dataset_basic
+        vars:
+          min_age: null
       - name: dlp_discovery_config_vertex_dataset_resource_reference
         vars:
           dataset_id: "123456"
       - name: dlp_discovery_config_vertex_dataset_resource_reference
-        vars:
-          dataset_id: "654321"
-      - name: dlp_discovery_config_vertex_dataset_unset_disabled
-      - name: dlp_discovery_config_vertex_dataset_unset_target
+      - name: dlp_discovery_config_vertex_dataset_disabled
+      - name: dlp_discovery_config_vertex_dataset_resource_reference
+      - name: dlp_discovery_config_vertex_dataset_basic
+      - name: dlp_discovery_config_org_running_test
 parameters:
   - name: parent
     type: String

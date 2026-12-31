@@ -33,5 +33,13 @@ resource "google_data_loss_prevention_discovery_config" "{{$.PrimaryResourceId}}
       }
     }
   }
+  processing_location {
+    image_fallback_location {
+      global_processing {}
+    }
+    document_fallback_location {
+      multi_region_processing {}
+    }
+  }
   inspect_templates = ["projects/{{index $.TestEnvVars "project"}}/inspectTemplates/${google_data_loss_prevention_inspect_template.basic.name}"]
 }

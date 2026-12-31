@@ -24,28 +24,14 @@ resource "google_data_loss_prevention_discovery_config" "{{$.PrimaryResourceId}}
   targets {
     vertex_dataset_target {
       filter {
-        collection {
-          vertex_dataset_regexes {
-            patterns {
-              project_id_regex = "updated-project-.*"
-            }
-          }
-        }
-      }
-      conditions {
-        created_after = "2024-06-01T00:00:00Z"
-      }
-      generation_cadence {
-        refresh_frequency = "UPDATE_FREQUENCY_MONTHLY"
-      }
-    }
-  }
-  targets {
-    vertex_dataset_target {
-      filter {
         others {}
       }
       disabled {}
+    }
+  }
+  processing_location {
+    document_fallback_location {
+      global_processing {}
     }
   }
   inspect_templates = ["projects/{{index $.TestEnvVars "project"}}/inspectTemplates/${google_data_loss_prevention_inspect_template.basic.name}"]
