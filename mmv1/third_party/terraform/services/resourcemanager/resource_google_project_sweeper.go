@@ -18,19 +18,42 @@ var (
 
 func init() {
 	// SKIP_PROJECT_SWEEPER can be set for a sweeper run to prevent it from
-	// sweeping projects. This can be useful when running sweepers in
-	// organizations where acceptance tests intiated by another project may
-	// already be in-progress.
+	// sweeping projects in the shared primary organization (GOOGLE_ORG). This
+	// is used by per-environment Service Sweepers where acceptance tests in
+	// another environment may already be in-progress under GOOGLE_ORG.
 	// Example: SKIP_PROJECT_SWEEPER=1 go test ./google -v -sweep=us-central1 -sweep-run=
-	if os.Getenv("SKIP_PROJECT_SWEEPER") != "" {
+	if os.Getenv("SKIP_PROJECT_SWEEPER") == "" {
 		// No logging here - see https://github.com/GoogleCloudPlatform/magic-modules/pull/7439
-		return
+		sweeper.AddTestSweepersLegacy("GoogleProject", testSweepProject)
 	}
 
-	sweeper.AddTestSweepersLegacy("GoogleProject", testSweepProject)
+	// Always register the target-org project sweeper: GOOGLE_ORG_2 is dedicated
+	// per test environment, so per-env Service Sweepers can safely sweep it
+	// without racing against live tests running under shared GOOGLE_ORG.
+	sweeper.AddTestSweepersLegacy("GoogleProjectTargetOrg", testSweepProjectTargetOrg)
 }
 
 func testSweepProject(region string) error {
+	org := envvar.UnsafeGetTestOrgFromEnv()
+	if org == "" {
+		log.Printf("[INFO][SWEEPER_LOG] no organization set, failing project sweeper")
+		return fmt.Errorf("no organization set")
+	}
+
+	return sweepProjectsInOrg(region, org)
+}
+
+func testSweepProjectTargetOrg(region string) error {
+	org := envvar.MultiEnvSearch(envvar.OrgTargetEnvVars)
+	if org == "" {
+		log.Printf("[INFO][SWEEPER_LOG] no target test org configured, skipping GoogleProjectTargetOrg sweeper")
+		return nil
+	}
+
+	return sweepProjectsInOrg(region, org)
+}
+
+func sweepProjectsInOrg(region, org string) error {
 	config, err := sweeper.SharedConfigForRegion(region)
 	if err != nil {
 		log.Printf("[INFO][SWEEPER_LOG] error getting shared config for region: %s", err)
@@ -43,11 +66,7 @@ func testSweepProject(region string) error {
 		return err
 	}
 
-	org := envvar.UnsafeGetTestOrgFromEnv()
-	if org == "" {
-		log.Printf("[INFO][SWEEPER_LOG] no organization set, failing project sweeper")
-		return fmt.Errorf("no organization set")
-	}
+	log.Printf("[INFO][SWEEPER_LOG] Starting project sweeper for organizations/%s", org)
 
 	token := ""
 	for paginate := true; paginate; {

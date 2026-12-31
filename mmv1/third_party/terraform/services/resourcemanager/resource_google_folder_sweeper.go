@@ -20,18 +20,41 @@ import (
 
 func init() {
 	// SKIP_FOLDER_SWEEPER can be set for a sweeper run to prevent it from
-	// sweeping folders. This can be useful when running sweepers in
-	// organizations where acceptance tests intiated by another folder may
-	// already be in-progress.
+	// sweeping folders in the shared primary organization (GOOGLE_ORG). This
+	// is used by per-environment Service Sweepers where acceptance tests in
+	// another environment may already be in-progress under GOOGLE_ORG.
 	// Example: SKIP_FOLDER_SWEEPER=1 go test ./google -v -sweep=us-central1 -sweep-run=
-	if os.Getenv("SKIP_FOLDER_SWEEPER") != "" {
-		return
+	if os.Getenv("SKIP_FOLDER_SWEEPER") == "" {
+		sweeper.AddTestSweepersLegacy("GoogleFolder", testSweepFolder)
 	}
 
-	sweeper.AddTestSweepersLegacy("GoogleFolder", testSweepFolder)
+	// Always register the target-org folder sweeper: GOOGLE_ORG_2 is dedicated
+	// per test environment, so per-env Service Sweepers can safely sweep it
+	// without racing against live tests running under shared GOOGLE_ORG.
+	sweeper.AddTestSweepersLegacy("GoogleFolderTargetOrg", testSweepFolderTargetOrg)
 }
 
 func testSweepFolder(region string) error {
+	org := envvar.UnsafeGetTestOrgFromEnv()
+	if org == "" {
+		log.Printf("[INFO][SWEEPER_LOG] no organization set, failing folder sweeper")
+		return fmt.Errorf("no organization set")
+	}
+
+	return sweepFoldersInOrg(region, org)
+}
+
+func testSweepFolderTargetOrg(region string) error {
+	org := envvar.MultiEnvSearch(envvar.OrgTargetEnvVars)
+	if org == "" {
+		log.Printf("[INFO][SWEEPER_LOG] no target test org configured, skipping GoogleFolderTargetOrg sweeper")
+		return nil
+	}
+
+	return sweepFoldersInOrg(region, org)
+}
+
+func sweepFoldersInOrg(region, org string) error {
 	config, err := sweeper.SharedConfigForRegion(region)
 	if err != nil {
 		log.Printf("[INFO][SWEEPER_LOG] error getting shared config for region: %s", err)
@@ -44,14 +67,8 @@ func testSweepFolder(region string) error {
 		return err
 	}
 
-	org := envvar.UnsafeGetTestOrgFromEnv()
-
-	if org == "" {
-		log.Printf("[INFO][SWEEPER_LOG] no organization set, failing folder sweeper")
-		return fmt.Errorf("no organization set")
-	}
-
 	parent := "organizations/" + org
+	log.Printf("[INFO][SWEEPER_LOG] Starting folder sweeper for %s", parent)
 
 	token := ""
 	svc := resourcemanagerv3.NewClient(config, config.UserAgent)
