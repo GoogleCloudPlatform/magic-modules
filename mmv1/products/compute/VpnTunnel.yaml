@@ -220,6 +220,7 @@ properties:
     type: String
     description: Detailed status message for the VPN tunnel.
     output: true
+    volatile: true
   - name: params
     type: NestedObject
     description: |
