@@ -49,9 +49,6 @@ samples:
     sequential_test_group: Connection
     steps:
       - name: integration_connectors_connection_basic
-        # status.0.description is a volatile API-managed status message that may change between create/update and import.
-        ignore_read_extra:
-          - status.0.description
         resource_id_vars:
           connection_name: test-pubsub
   - name: integration_connectors_connection_advanced
@@ -59,9 +56,6 @@ samples:
     sequential_test_group: Connection
     steps:
       - name: integration_connectors_connection_advanced
-        # status.0.description is a volatile API-managed status message that may change between create/update and import.
-        ignore_read_extra:
-          - status.0.description
         resource_id_vars:
           connection_name: test-zendesk
           secret_id: test-secret
@@ -71,9 +65,6 @@ samples:
     exclude_basic_doc: true
     steps:
       - name: integration_connectors_connection_sa
-        # status.0.description is a volatile API-managed status message that may change between create/update and import.
-        ignore_read_extra:
-          - status.0.description
         resource_id_vars:
           connection_name: test-zendesk
           secret_id: test-secret
@@ -83,9 +74,6 @@ samples:
     exclude_basic_doc: true
     steps:
       - name: integration_connectors_connection_oauth
-        # status.0.description is a volatile API-managed status message that may change between create/update and import.
-        ignore_read_extra:
-          - status.0.description
         resource_id_vars:
           connection_name: test-box
           secret_id: test-secret
@@ -95,9 +83,6 @@ samples:
     exclude_basic_doc: true
     steps:
       - name: integration_connectors_connection_oauth_ssh
-        # status.0.description is a volatile API-managed status message that may change between create/update and import.
-        ignore_read_extra:
-          - status.0.description
         resource_id_vars:
           connection_name: test-box
           secret_id: test-secret
@@ -107,9 +92,6 @@ samples:
     exclude_basic_doc: true
     steps:
       - name: integration_connectors_connection_oauth_cc
-        # status.0.description is a volatile API-managed status message that may change between create/update and import.
-        ignore_read_extra:
-          - status.0.description
         resource_id_vars:
           connection_name: test-box
           secret_id: test-secret
@@ -119,9 +101,6 @@ samples:
     exclude_basic_doc: true
     steps:
       - name: integration_connectors_connection_oauth_jwt
-        # status.0.description is a volatile API-managed status message that may change between create/update and import.
-        ignore_read_extra:
-          - status.0.description
         resource_id_vars:
           connection_name: test-box
           secret_id: test-secret
@@ -129,9 +108,6 @@ samples:
     primary_resource_id: zendeskconnection
     sequential_test_group: Connection
     exclude_basic_doc: true
-    # status.0.description is a volatile API-managed status message that may change between create/update and import.
-    ignore_read_extra:
-      - status.0.description
     resource_id_vars:
       connection_name: test-zendesk
       secret_id: test-secret
@@ -142,9 +118,6 @@ samples:
     primary_resource_id: xeroconnection
     sequential_test_group: Connection
     exclude_basic_doc: true
-    # status.0.description is a volatile API-managed status message that may change between create/update and import.
-    ignore_read_extra:
-      - status.0.description
     resource_id_vars:
       connection_name: test-xero
       secret_id: test-secret
@@ -156,9 +129,6 @@ samples:
     primary_resource_id: pubsubconnection
     sequential_test_group: Connection
     exclude_basic_doc: true
-    # status.0.description is a volatile API-managed status message that may change between create/update and import.
-    ignore_read_extra:
-      - status.0.description
     resource_id_vars:
       connection_name: test-pubsub
       secret_id: test-secret
@@ -226,9 +196,6 @@ samples:
     primary_resource_id: pubsubconnection
     sequential_test_group: Connection
     exclude_basic_doc: true
-    # status.0.description is a volatile API-managed status message that may change between create/update and import.
-    ignore_read_extra:
-      - status.0.description
     resource_id_vars:
       connection_name: test-pubsub
       secret_id: test-secret
@@ -338,9 +305,6 @@ samples:
     sequential_test_group: Connection
     # Multi-step test sample for eventing connectivity and proxy fields; excluded from basic docs to avoid duplicating the primary eventing example.
     exclude_basic_doc: true
-    # status.0.description is a volatile API-managed status message that may change between create/update and import.
-    ignore_read_extra:
-      - status.0.description
     resource_id_vars:
       connection_name: test-pubsub
     steps:
@@ -435,6 +399,7 @@ properties:
         description: |
           Description of Status of Connection.
         output: true
+        volatile: true
       - name: status
         type: String
         description: |
