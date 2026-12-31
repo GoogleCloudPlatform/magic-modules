@@ -68,8 +68,6 @@ samples:
         role: 'roles/pubsub.subscriber'
     steps:
       - name: 'bigquerydatatransfer_config_schedule_options_v2'
-        ignore_read_extra:
-          - 'state'
         resource_id_vars:
           display_name: 'my-event-driven-config'
           dataset_id: 'my_dataset'
@@ -77,8 +75,6 @@ samples:
           topic_name: 'my-topic'
           subscription_name: 'my-subscription'
       - name: 'bigquerydatatransfer_config_schedule_options_v2_update'
-        ignore_read_extra:
-          - 'state'
         resource_id_vars:
           display_name: 'my-event-driven-config'
           dataset_id: 'my_dataset'
@@ -116,9 +112,6 @@ samples:
       # Preserve legacy non-tf-test prefixes to match recorded VCR cassette.
       table_id: '"event_table_" + randomSuffix'
       bucket_name: '"bq-bucket-" + randomSuffix'
-    ignore_read_extra:
-      # Transfer config state is server-managed and can transition between apply and import.
-      - 'state'
     steps:
       - name: 'bigquerydatatransfer_config_event_driven_schedule'
         vars:
@@ -443,6 +436,7 @@ properties:
     description: |
       State of the most recently updated transfer run.
     output: true
+    volatile: true
   - name: 'datasetRegion'
     type: String
     description: |
