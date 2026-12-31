@@ -75,12 +75,14 @@ samples:
       - name: billing_budget_filter
         resource_id_vars:
           display_name: Example Billing Budget
+          project_id: budget
         test_vars_overrides:
           # for backward compatible
           display_name: '"Example Billing Budget" + randomSuffix'
         test_env_vars:
           billing_acct: MASTER_BILLING_ACCT
-          org_id: ORG_ID
+          project_billing_acct: BILLING_ACCT
+          org_id: ORG_TARGET
   - name: billing_budget_notify
     primary_resource_id: budget
     steps:
@@ -126,7 +128,7 @@ samples:
           project_id: spend-cap
         test_env_vars:
           billing_acct: BILLING_ACCT
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: billing_budget_optional
     primary_resource_id: budget
     exclude_basic_doc: true
