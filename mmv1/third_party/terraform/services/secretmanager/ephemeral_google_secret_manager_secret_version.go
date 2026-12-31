@@ -40,6 +40,7 @@ type ephemeralSecretManagerSecretVersionModel struct {
 	Secret             types.String `tfsdk:"secret"`
 	Version            types.String `tfsdk:"version"`
 	IsSecretDataBase64 types.Bool   `tfsdk:"is_secret_data_base64"`
+	FetchSecretData    types.Bool   `tfsdk:"fetch_secret_data"`
 	SecretData         types.String `tfsdk:"secret_data"`
 	Name               types.String `tfsdk:"name"`
 	CreateTime         types.String `tfsdk:"create_time"`
@@ -69,6 +70,10 @@ func (p *googleEphemeralSecretManagerSecretVersion) Schema(ctx context.Context, 
 			},
 			"is_secret_data_base64": schema.BoolAttribute{
 				Description: "If true, the secret data returned will not get base64 decoded. Defaults to false.",
+				Optional:    true,
+			},
+			"fetch_secret_data": schema.BoolAttribute{
+				Description: "If false, the secret data is not accessed and `secret_data` is null. The version's metadata is still read. Defaults to true.",
 				Optional:    true,
 			},
 			// Attributes
@@ -162,37 +167,42 @@ func (p *googleEphemeralSecretManagerSecretVersion) Open(ctx context.Context, re
 		return
 	}
 
-	accessURL := fmt.Sprintf("%s%s:access", transport_tpg.BaseUrl(Product, config), versionResp["name"])
-	accessResp, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    accessURL,
-		UserAgent: userAgent,
-	})
-	if err != nil {
-		resp.Diagnostics.AddError("Error accessing secret data", err.Error())
-		return
-	}
-
-	// This check seems counterintuitive, but read docs on the `google_secret_manager_secret_version` resource.
-	// It states: "If set to 'true', the secret data is expected to be base64-encoded string and would be sent as is."
-	payload := accessResp["payload"].(map[string]interface{})
-	payloadData := payload["data"].(string)
-	if !data.IsSecretDataBase64.ValueBool() {
-		decoded, err := base64.StdEncoding.DecodeString(payload["data"].(string))
+	// fetch_secret_data defaults to true when unset.
+	if data.FetchSecretData.IsNull() || data.FetchSecretData.ValueBool() {
+		accessURL := fmt.Sprintf("%s%s:access", transport_tpg.BaseUrl(Product, config), versionResp["name"])
+		accessResp, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "GET",
+			Project:   project,
+			RawURL:    accessURL,
+			UserAgent: userAgent,
+		})
 		if err != nil {
-			resp.Diagnostics.AddError("Error decoding secret data", err.Error())
+			resp.Diagnostics.AddError("Error accessing secret data", err.Error())
 			return
 		}
-		payloadData = string(decoded)
+
+		// This check seems counterintuitive, but read docs on the `google_secret_manager_secret_version` resource.
+		// It states: "If set to 'true', the secret data is expected to be base64-encoded string and would be sent as is."
+		payload := accessResp["payload"].(map[string]interface{})
+		payloadData := payload["data"].(string)
+		if !data.IsSecretDataBase64.ValueBool() {
+			decoded, err := base64.StdEncoding.DecodeString(payload["data"].(string))
+			if err != nil {
+				resp.Diagnostics.AddError("Error decoding secret data", err.Error())
+				return
+			}
+			payloadData = string(decoded)
+		}
+
+		data.SecretData = types.StringValue(payloadData)
 	}
 
-	data.SecretData = types.StringValue(payloadData)
 	data.Name = types.StringValue(versionResp["name"].(string))
 	data.CreateTime = types.StringValue(versionResp["createTime"].(string))
 	data.Project = types.StringValue(project)
-	data.Enabled = types.BoolValue(true)
+	// Taken from the version's state, because the access call (which fails for a disabled version) may be skipped.
+	data.Enabled = types.BoolValue(versionResp["state"] == "ENABLED")
 
 	if destroyTime, ok := versionResp["destroyTime"]; ok {
 		data.DestroyTime = types.StringValue(destroyTime.(string))
