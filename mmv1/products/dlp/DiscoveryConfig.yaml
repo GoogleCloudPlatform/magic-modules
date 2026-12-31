@@ -108,11 +108,6 @@ samples:
     test_env_vars:
       project: PROJECT_NAME
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_start
       - name: dlp_discovery_config_update
@@ -124,11 +119,6 @@ samples:
       organization: ORG_ID
       project: PROJECT_NAME
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_org_running_test
       - name: dlp_discovery_config_org_folder_paused_update
@@ -143,11 +133,6 @@ samples:
     test_env_vars:
       project: PROJECT_NAME
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_start
       - name: dlp_discovery_config_actions_update
@@ -162,11 +147,6 @@ samples:
     test_env_vars:
       project: PROJECT_NAME
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_start
       - name: dlp_discovery_config_conditions_cadence_update
@@ -177,11 +157,6 @@ samples:
     test_env_vars:
       project: PROJECT_NAME
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_start
       - name: dlp_discovery_config_filter_regexes_and_conditions_update
@@ -192,11 +167,6 @@ samples:
     test_env_vars:
       project: PROJECT_NAME
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_cloud_sql_start
       - name: dlp_discovery_config_cloud_sql_update
@@ -207,11 +177,6 @@ samples:
     test_env_vars:
       project: PROJECT_NAME
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_start
       - name: dlp_discovery_config_bq_single_update
@@ -225,11 +190,6 @@ samples:
     test_env_vars:
       project: PROJECT_NAME
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_cloud_sql_start
       - name: dlp_discovery_config_cloud_sql_single_update
@@ -242,11 +202,6 @@ samples:
     test_env_vars:
       project: PROJECT_NAME
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_secrets
         vars:
@@ -261,11 +216,6 @@ samples:
     test_env_vars:
       project: PROJECT_NAME
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_cloud_storage_start
       - name: dlp_discovery_config_cloud_storage_update
@@ -279,11 +229,6 @@ samples:
     test_env_vars:
       project: PROJECT_NAME
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_cloud_storage_start
       - name: dlp_discovery_config_cloud_storage_single_update
@@ -297,11 +242,6 @@ samples:
       project: PROJECT_NAME
       organization: ORG_ID
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_aws_s3_start
       - name: dlp_discovery_config_aws_s3_update
@@ -323,11 +263,6 @@ samples:
       project: PROJECT_NAME
       organization: ORG_ID
       location: REGION
-    ignore_read_extra:
-      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
-      - errors
-      - last_run_time
-      - update_time
     steps:
       - name: dlp_discovery_config_aws_s3_start
       - name: dlp_discovery_config_aws_s3_single_update
@@ -1110,6 +1045,7 @@ properties:
     type: Array
     description: Output only. A stream of errors encountered when the config was activated. Repeated errors may result in the config automatically being paused. Output only field. Will return the last 100 errors. Whenever the config is modified this list will be cleared.
     output: true
+    volatile: true
     item_type:
       type: NestedObject
       properties:
@@ -1140,10 +1076,12 @@ properties:
     type: String
     description: Output only. The last update timestamp of a DiscoveryConfig.
     output: true
+    volatile: true
   - name: lastRunTime
     type: String
     description: Output only. The timestamp of the last time this config was executed
     output: true
+    volatile: true
   - name: status
     type: Enum
     description: Required. A status for this configuration
