@@ -72,12 +72,8 @@ samples:
         ignore_read_extra:
           - action_config.0.action_params
           - action_config.0.json_action_params
-          - action_state
-          - errors
           - json_params
           - params
-          - state
-          - update_time
   - name: 'discoveryengine_dataconnector_jira_with_json_action_params'
     primary_resource_id: 'jira-with-json-action-params'
     steps:
@@ -91,12 +87,8 @@ samples:
         ignore_read_extra:
           - action_config.0.action_params
           - action_config.0.json_action_params
-          - action_state
-          - errors
           - json_params
           - params
-          - state
-          - update_time
       - name: 'discoveryengine_dataconnector_jira_with_json_action_params'
         resource_id_vars:
           collection_id: 'collection-id'
@@ -107,12 +99,8 @@ samples:
         ignore_read_extra:
           - action_config.0.action_params
           - action_config.0.json_action_params
-          - action_state
-          - errors
           - json_params
           - params
-          - state
-          - update_time
   - name: 'discoveryengine_dataconnector_msft_google_managed'
     primary_resource_id: 'msft_google_managed'
     steps:
@@ -126,11 +114,7 @@ samples:
         ignore_read_extra:
           - action_config.0.action_params
           - action_config.0.json_action_params
-          - action_state
-          - errors
           - json_params
-          - state
-          - update_time
 parameters:
   - name: 'location'
     type: String
@@ -177,6 +161,7 @@ properties:
       'STATE_UNSPECIFIED', 'CREATING', 'ACTIVE', 'FAILED', 'RUNNING', 'WARNING',
       'INITIALIZATION_FAILED', 'UPDATING'.
     output: true
+    volatile: true
   - name: 'dataSource'
     type: String
     description: |
@@ -339,11 +324,13 @@ properties:
     description: |
       Timestamp when the DataConnector was updated.
     output: true
+    volatile: true
   - name: 'errors'
     type: Array
     description: |
       The errors from initialization or from the latest connector run.
     output: true
+    volatile: true
     item_type:
       type: NestedObject
       properties:
@@ -436,6 +423,7 @@ properties:
       'STATE_UNSPECIFIED', 'CREATING', 'ACTIVE', 'FAILED', 'RUNNING', 'WARNING',
       'INITIALIZATION_FAILED', 'UPDATING'.
     output: true
+    volatile: true
   - name: 'staticIpEnabled'
     type: Boolean
     description: |
