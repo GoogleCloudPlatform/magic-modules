@@ -20,14 +20,15 @@ resource "google_privileged_access_manager_settings" "{{$.PrimaryResourceId}}" {
   email_notification_settings {
     custom_notification_behavior {
       requester_notifications {
-        entitlement_assigned      = "DISABLED"
-        grant_activated           = "DISABLED"
-        grant_denied              = "ENABLED"
-        grant_expired             = "DISABLED"
-        grant_ended               = "DISABLED"
-        grant_revoked             = "DISABLED"
-        grant_externally_modified = "DISABLED"
-        grant_activation_failed   = "DISABLED"
+        entitlement_assigned       = "DISABLED"
+        grant_activated            = "DISABLED"
+        grant_denied               = "ENABLED"
+        grant_expired              = "DISABLED"
+        grant_ended                = "DISABLED"
+        grant_revoked              = "DISABLED"
+        grant_externally_modified  = "DISABLED"
+        grant_activation_failed    = "DISABLED"
+        grant_activation_scheduled = "DISABLED"
       }
     }
   }

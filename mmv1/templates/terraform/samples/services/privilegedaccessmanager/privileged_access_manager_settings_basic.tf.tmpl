@@ -22,6 +22,7 @@ resource "google_privileged_access_manager_settings" "{{$.PrimaryResourceId}}" {
                 grant_revoked = "DISABLED"
                 grant_externally_modified = "DISABLED"
                 grant_activation_failed = "DISABLED"
+                grant_activation_scheduled = "DISABLED"
             }
         }
     }
