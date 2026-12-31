@@ -66,7 +66,7 @@ samples:
         test_vars_overrides:
           folder_name: '"tf-test-" + randomSuffix'
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
         exclude_import_test: true
   - name: privileged_access_manager_settings_basic_update
     primary_resource_id: settings
@@ -78,7 +78,7 @@ samples:
     test_vars_overrides:
       folder_name: '"tf-test-" + randomSuffix'
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: privileged_access_manager_settings_basic_update_initial
       - name: privileged_access_manager_settings_basic_update
@@ -92,7 +92,7 @@ samples:
     test_vars_overrides:
       folder_name: '"tf-test-" + randomSuffix'
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: privileged_access_manager_settings_full_update_initial
       - name: privileged_access_manager_settings_full_update
@@ -106,7 +106,7 @@ samples:
     test_vars_overrides:
       folder_name: '"tf-test-" + randomSuffix'
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
   - name: privileged_access_manager_settings_disable_all_notifications
     primary_resource_id: settings
     exclude_basic_doc: true
@@ -117,7 +117,7 @@ samples:
     test_vars_overrides:
       folder_name: '"tf-test-" + randomSuffix'
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
 parameters:
   - name: location
     type: String
