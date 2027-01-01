@@ -188,6 +188,18 @@ properties:
     type: NestedObject
     description: |
       Configuration related to blocking functions.
+
+      Note: Because `multi_tenant` and `blocking_functions` share this resource,
+      passing server-generated `google_identity_platform_tenant` IDs into a
+      blocking function's environment variables while referencing that function's
+      computed URI output here creates a Terraform dependency cycle. To break
+      the cycle, read `user.tenantId` / `context.resource` at runtime (see
+      https://cloud.google.com/identity-platform/docs/blocking-functions),
+      construct a deterministic `cloudfunctions.net` URL (1st gen functions, or
+      2nd gen functions created with the Cloud Functions v2 API; deterministic
+      `*.run.app` URLs are not currently accepted by Identity Platform), or
+      apply `multi_tenant` and tenants in a separate stage before attaching
+      `blocking_functions`.
     properties:
       - name: triggers
         type: Map

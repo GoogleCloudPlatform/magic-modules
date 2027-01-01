@@ -20,8 +20,9 @@ description: |
   [Google Identity Platform](https://console.cloud.google.com/marketplace/details/google-cloud-platform/customer-identity) in
   the marketplace prior to using this resource.
 
-  You must [enable multi-tenancy](https://cloud.google.com/identity-platform/docs/multi-tenancy-quickstart) via
-  the Cloud Console prior to creating tenants.
+  You must [enable multi-tenancy](https://cloud.google.com/identity-platform/docs/multi-tenancy-quickstart)
+  (via `google_identity_platform_config` with `multi_tenant.allow_tenants = true`,
+  or via the Cloud Console) prior to creating tenants.
 docs:
 base_url: projects/{{project}}/tenants
 self_link: projects/{{project}}/tenants/{{name}}
