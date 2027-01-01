@@ -137,3 +137,13 @@ properties:
     description: |
       The provisioning status of the user.
     output: true
+  - name: 'createTime'
+    type: String
+    description: |
+      The timestamp when the user was created.
+    output: true
+  - name: 'updateTime'
+    type: String
+    description: |
+      The timestamp when the user was last updated.
+    output: true
