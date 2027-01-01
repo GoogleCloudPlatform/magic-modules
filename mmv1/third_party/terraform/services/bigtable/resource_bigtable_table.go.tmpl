@@ -1,7 +1,9 @@
 package bigtable
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"strings"
@@ -29,11 +31,11 @@ func familyHash(v interface{}) int {
 		// no specified type.
 		return tpgresource.Hashcode(cf)
 	}
-	b, err := bigtable.MarshalJSON(t)
+	s, err := marshalTypeJSON(t)
 	if err != nil {
 		panic(err)
 	}
-	return tpgresource.Hashcode(cf + string(b))
+	return tpgresource.Hashcode(cf + s)
 }
 
 func ResourceBigtableTable() *schema.Resource {
@@ -85,6 +87,7 @@ func ResourceBigtableTable() *schema.Resource {
 							Type:             schema.TypeString,
 							Optional:         true,
 							Description:      `The type of the column family.`,
+							StateFunc:        typeStateFunc,
 							DiffSuppressFunc: typeDiffFunc,
 						},
 					},
@@ -226,6 +229,9 @@ func ResourceBigtableTable() *schema.Resource {
 }
 
 func typeDiffFunc(k, oldValue, newValue string, d *schema.ResourceData) bool {
+	if oldValue == "" || newValue == "" {
+		return false
+	}
 	old, err := getType(oldValue)
 	if err != nil {
 		panic(fmt.Sprintf("old error: %v", err))
@@ -879,18 +885,52 @@ func resourceBigtableTableDestroy(d *schema.ResourceData, meta interface{}) erro
 	return nil
 }
 
+func marshalTypeJSON(t bigtable.Type) (string, error) {
+	b, err := bigtable.MarshalJSON(t)
+	if err != nil {
+		return "", err
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, b); err != nil {
+		return "", err
+	}
+	return compact.String(), nil
+}
+
+func typeStateFunc(v interface{}) string {
+	t, err := getType(v)
+	if err != nil || t == nil {
+		if s, ok := v.(string); ok {
+			return s
+		}
+		return ""
+	}
+	s, err := marshalTypeJSON(t)
+	if err != nil || s == "{}" {
+		if orig, ok := v.(string); ok {
+			return orig
+		}
+		return ""
+	}
+	return s
+}
+
 func FlattenColumnFamily(families []bigtable.FamilyInfo) ([]map[string]interface{}, error) {
 	result := make([]map[string]interface{}, 0, len(families))
 
 	for _, f := range families {
 		data := make(map[string]interface{})
 		data["family"] = f.Name
-		if _, ok := f.ValueType.(bigtable.AggregateType); ok {
-			marshalled, err := bigtable.MarshalJSON(f.ValueType)
-			if err != nil {
-				return nil, err
+		if f.ValueType != nil {
+			if _, isUnspecified := f.ValueType.(bigtable.TypeUnspecified); !isUnspecified {
+				marshalled, err := marshalTypeJSON(f.ValueType)
+				if err != nil {
+					return nil, err
+				}
+				if marshalled != "{}" {
+					data["type"] = marshalled
+				}
 			}
-			data["type"] = string(marshalled)
 		}
 		result = append(result, data)
 	}
