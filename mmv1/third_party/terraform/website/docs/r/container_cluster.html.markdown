@@ -257,6 +257,13 @@ for more information.
     See the [official documentation](https://cloud.google.com/kubernetes-engine/docs/concepts/autopilot-overview#comparison)
     for available features.
 
+* `ignore_maintenance_exclusion_changes` - (Optional) Set to `true` when another system manages this cluster's maintenance exclusions.
+  Terraform still manages the maintenance window and disruption budget. The `ignore_changes` lifecycle rule handles
+  drift at plan time. This option also preserves changes made after planning by reading the latest exclusions and
+  policy version from GKE before each update attempt. The first window on an empty policy can be set without a version.
+  The flag must be known at plan time and defaults to `false`, including on import. Omit `maintenance_exclusion` blocks
+  while enabled. Before disabling it, configure any exclusions you want Terraform to keep.
+
 * `ignore_node_count_changes` - (Optional) Whether to ignore external changes (drift) to the GKE node count (e.g. from GKE autoscaling). Setting this to `true` skips querying Compute Engine Instance Group Managers (IGMs) to determine the current node count on read, which can save API quota and speed up plans on large clusters. Unlike Terraform core's `lifecycle { ignore_changes = [node_count] }`, this allows configuration-driven scaling updates in your HCL while still ignoring runtime autoscaling drift.
 
 * `initial_node_count` - (Optional) The number of nodes to create in this

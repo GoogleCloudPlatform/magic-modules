@@ -2219,3 +2219,108 @@ func TestValidateDefaultComputeClassConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestCanPreserveMaintenanceExclusions(t *testing.T) {
+	t.Parallel()
+	freeze := &container.MaintenanceWindow{MaintenanceExclusions: map[string]container.TimeWindow{"freeze": {}}}
+	for _, tc := range []struct {
+		name         string
+		addingPolicy bool
+		policy       *container.MaintenancePolicy
+		want         bool
+	}{
+		{"first window", true, nil, true},
+		{"empty policy", true, &container.MaintenancePolicy{}, true},
+		{"empty window", true, &container.MaintenancePolicy{Window: &container.MaintenanceWindow{}}, true},
+		{"policy removed after plan", false, nil, false},
+		{"policy cleared after plan", false, &container.MaintenancePolicy{}, false},
+		{"unversioned freeze", true, &container.MaintenancePolicy{Window: freeze}, false},
+		{"unversioned window", true, &container.MaintenancePolicy{Window: &container.MaintenanceWindow{DailyMaintenanceWindow: &container.DailyMaintenanceWindow{}}}, false},
+		{"unversioned budget", true, &container.MaintenancePolicy{DisruptionBudget: &container.DisruptionBudget{}}, false},
+		{"freeze added after plan", true, &container.MaintenancePolicy{ResourceVersion: "v2", Window: freeze}, true},
+		{"versioned update", false, &container.MaintenancePolicy{ResourceVersion: "v2", Window: freeze}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cluster := &container.Cluster{MaintenancePolicy: tc.policy}
+			if got := canPreserveMaintenanceExclusions(cluster, tc.addingPolicy); got != tc.want {
+				t.Errorf("got %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestExpandMaintenancePolicyExclusions(t *testing.T) {
+	t.Parallel()
+	fields := ResourceContainerCluster().Schema
+	schemaFields := map[string]*schema.Schema{
+		"maintenance_policy":                   fields["maintenance_policy"],
+		"ignore_maintenance_exclusion_changes": fields["ignore_maintenance_exclusion_changes"],
+	}
+	live := map[string]container.TimeWindow{
+		"annual": {StartTime: "2026-11-01T00:00:00Z", MaintenanceExclusionOptions: &container.MaintenanceExclusionOptions{
+			Scope: "NO_MINOR_OR_NODE_UPGRADES", EndTimeBehavior: "UNTIL_END_OF_SUPPORT",
+		}},
+		"freeze": {StartTime: "2026-12-22T00:00:00Z", EndTime: "2027-01-05T00:00:00Z"},
+	}
+	withComputedEnd := live["annual"]
+	withComputedEnd.EndTime = "2027-11-01T00:00:00Z"
+	for _, tc := range []struct {
+		name            string
+		external, stale bool
+		current, want   map[string]container.TimeWindow
+	}{
+		{"added after plan", true, false, live, live},
+		{"edited after plan", true, true, live, live},
+		{"end of support", true, false, map[string]container.TimeWindow{"annual": withComputedEnd}, map[string]container.TimeWindow{"annual": live["annual"]}},
+		{"removed after plan", true, true, nil, nil},
+		{"Terraform manages exclusions", false, false, live, map[string]container.TimeWindow{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			policy := map[string]interface{}{
+				"daily_maintenance_window": []interface{}{map[string]interface{}{"start_time": "06:00"}},
+			}
+			if tc.stale {
+				policy["maintenance_exclusion"] = []interface{}{map[string]interface{}{
+					"exclusion_name": "freeze", "start_time": live["freeze"].StartTime, "end_time": "2027-01-01T00:00:00Z",
+				}}
+			}
+			d := schema.TestResourceDataRaw(t, schemaFields, map[string]interface{}{
+				"ignore_maintenance_exclusion_changes": tc.external,
+			})
+			// Seed saved state directly so planning cannot suppress the stale exclusion.
+			if err := d.Set("maintenance_policy", []interface{}{policy}); err != nil {
+				t.Fatal(err)
+			}
+			if tc.stale && d.Get("maintenance_policy.0.maintenance_exclusion").(*schema.Set).Len() != 1 {
+				t.Fatal("saved plan should contain one exclusion")
+			}
+			cluster := &container.Cluster{MaintenancePolicy: &container.MaintenancePolicy{
+				ResourceVersion: "v2", Window: &container.MaintenanceWindow{MaintenanceExclusions: tc.current},
+			}}
+			got := expandMaintenancePolicy(d, cluster)
+			if got.ResourceVersion != "v2" || got.Window.DailyMaintenanceWindow.StartTime != "06:00" {
+				t.Fatalf("unexpected policy: %+v", got)
+			}
+			if diff := cmp.Diff(tc.want, got.Window.MaintenanceExclusions); diff != "" {
+				t.Errorf("exclusions mismatch (-want +got): %s", diff)
+			}
+		})
+	}
+}
+
+func TestSuppressExternalMaintenanceExclusions(t *testing.T) {
+	t.Parallel()
+	const flag = "ignore_maintenance_exclusion_changes"
+	fields := map[string]*schema.Schema{flag: ResourceContainerCluster().Schema[flag]}
+	check := func(name string, input map[string]interface{}, want bool) {
+		t.Run(name, func(t *testing.T) {
+			d := schema.TestResourceDataRaw(t, fields, input)
+			if got := suppressExternalMaintenanceExclusions("maintenance_policy.0.maintenance_exclusion.#", "1", "0", d); got != want {
+				t.Errorf("got %t, want %t", got, want)
+			}
+		})
+	}
+	check("default", map[string]interface{}{}, false)
+	check("managed", map[string]interface{}{flag: false}, false)
+	check("external", map[string]interface{}{flag: true}, true)
+}

@@ -47,7 +47,7 @@ func datasourceContainerClusterRead(d *schema.ResourceData, meta interface{}) er
 
 	d.SetId(id)
 
-	if err := resourceContainerClusterRead(d, meta); err != nil {
+	if err := readContainerCluster(d, meta); err != nil {
 		return err
 	}
 
