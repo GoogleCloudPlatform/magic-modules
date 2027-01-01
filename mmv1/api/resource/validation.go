@@ -35,7 +35,7 @@ func (v Validation) Validate(rName, fieldPath, fieldType string) (es []error) {
 		es = append(es, fmt.Errorf("property %s cannot set both validation.function and validation.regex in resource %s", fieldPath, rName))
 	}
 
-	if fieldType == "Duration" && (strings.Contains(v.Function, "verify.ValidateDuration") || strings.Contains(v.Function, "verify.ValidateNonNegativeDuration")) {
+	if fieldType == "Duration" && (strings.Contains(v.Function, "verify.ValidateGoDuration") || strings.Contains(v.Function, "verify.ValidateNonNegativeGoDuration")) {
 		es = append(es, fmt.Errorf("property %s of type Duration cannot use %s in resource %s; it validates Go time.ParseDuration syntax rather than protobuf Duration", fieldPath, v.Function, rName))
 	}
 

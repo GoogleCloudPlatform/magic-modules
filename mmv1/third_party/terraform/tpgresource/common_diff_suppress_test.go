@@ -35,34 +35,56 @@ func TestCaseDiffSuppress(t *testing.T) {
 
 func TestDurationDiffSuppress(t *testing.T) {
 	cases := map[string]struct {
-		Old, New           string
-		ExpectDiffSuppress bool
+		old, new string
+		want     bool
 	}{
-		"different values": {
-			Old:                "60s",
-			New:                "65s",
-			ExpectDiffSuppress: false,
-		},
-		"same values": {
-			Old:                "60s",
-			New:                "60s",
-			ExpectDiffSuppress: true,
-		},
-		"different values, different formats": {
-			Old:                "65s",
-			New:                "60.0s",
-			ExpectDiffSuppress: false,
-		},
-		"same values, different formats": {
-			Old:                "60.0s",
-			New:                "60s",
-			ExpectDiffSuppress: true,
-		},
+		"same values":                          {old: "60s", new: "60s", want: true},
+		"different values":                     {old: "60s", new: "65s", want: false},
+		"same values, different formats":       {old: "60.0s", new: "60s", want: true},
+		"different values, different formats":  {old: "65s", new: "60.0s", want: false},
+		"fractional trailing zeros":            {old: "3.5s", new: "3.500s", want: true},
+		"nanosecond precision preserved":       {old: "100000000.000000001s", new: "100000000s", want: false},
+		"zero and fractional zero":             {old: "0s", new: "0.000s", want: true},
+		"negative zero equals zero":            {old: "0s", new: "-0s", want: true},
+		"negative fractional zero equals zero": {old: "0s", new: "-0.000s", want: true},
+		"negative fractional equivalent":       {old: "-3.5s", new: "-3.500s", want: true},
+		"negative sub-second equivalent":       {old: "-0.5s", new: "-0.500s", want: true},
+		"negative vs positive sub-second":      {old: "-0.5s", new: "0.5s", want: false},
+		"past int64 nanosecond limit":          {old: "9223372037s", new: "9223372037.0s", want: true},
+		"max positive bound":                   {old: "315576000000s", new: "315576000000.0s", want: true},
+		"max positive with nanos":              {old: "315576000000.999999999s", new: "315576000000.999999999s", want: true},
+		"max negative with nanos":              {old: "-315576000000.999999999s", new: "-315576000000.999999999s", want: true},
+		"above max bound":                      {old: "315576000001s", new: "315576000001s", want: false},
+		"below min bound":                      {old: "-315576000001s", new: "-315576000001s", want: false},
+		"int64 overflow":                       {old: "99999999999999999999s", new: "99999999999999999999s", want: false},
+		"more than nine fractional digits":     {old: "1s", new: "1.0000000009s", want: false},
+		"ten fractional digits trailing zero":  {old: "1.123456789s", new: "1.1234567890s", want: false},
+		"leading zero":                         {old: "5s", new: "05s", want: false},
+		"double zero":                          {old: "0s", new: "00s", want: false},
+		"negative double zero":                 {old: "0s", new: "-00s", want: false},
+		"leading plus":                         {old: "5s", new: "+5s", want: false},
+		"trailing dot":                         {old: "5s", new: "5.s", want: false},
+		"leading dot":                          {old: "0.5s", new: ".5s", want: false},
+		"bare dot":                             {old: "0s", new: ".s", want: false},
+		"unitless zero":                        {old: "0s", new: "0", want: false},
+		"go minute unit":                       {old: "60s", new: "1m", want: false},
+		"go hour unit":                         {old: "14400s", new: "4h", want: false},
+		"go millisecond unit":                  {old: "0.1s", new: "100ms", want: false},
+		"uppercase suffix":                     {old: "60s", new: "60S", want: false},
+		"leading whitespace":                   {old: "60s", new: " 60s", want: false},
+		"trailing newline":                     {old: "60s", new: "60s\n", want: false},
+		"scientific notation":                  {old: "100s", new: "1e2s", want: false},
+		"NaN":                                  {old: "NaNs", new: "NaNs", want: false},
+		"non-ASCII digit":                      {old: "5s", new: "\u0665s", want: false},
+		"empty vs zero":                        {old: "", new: "0s", want: false},
+		"both empty":                           {old: "", new: "", want: false},
+		"both invalid":                         {old: "bad", new: "bad", want: false},
+		"invalid old":                          {old: "bad", new: "60s", want: false},
 	}
 
 	for tn, tc := range cases {
-		if DurationDiffSuppress("duration", tc.Old, tc.New, nil) != tc.ExpectDiffSuppress {
-			t.Fatalf("bad: %s, '%s' => '%s' expect %t", tn, tc.Old, tc.New, tc.ExpectDiffSuppress)
+		if got := DurationDiffSuppress("duration", tc.old, tc.new, nil); got != tc.want {
+			t.Errorf("bad: %s, %q => %q got %t, want %t", tn, tc.old, tc.new, got, tc.want)
 		}
 	}
 }

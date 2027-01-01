@@ -76,18 +76,49 @@ func TimestampDiffSuppress(format string) schema.SchemaDiffSuppressFunc {
 	}
 }
 
-// Suppress diffs for duration format. ex "60.0s" and "60s" same
+const maxProtobufDurationSeconds = 315576000000
+
+var protobufDurationRegexp = regexp.MustCompile(`^(-?)(0|[1-9][0-9]*)(?:\.([0-9]{1,9}))?s$`)
+
+// DurationDiffSuppress suppresses diffs between equivalent google.protobuf.Duration
+// JSON strings (for example, "60.0s" and "60s"). It accepts strict seconds-only
+// syntax (optional '-', no leading zeros, up to 9 fractional digits, trailing 's',
+// within ±315576000000.999999999s) and returns false if either value fails to parse.
 // https://developers.google.com/protocol-buffers/docs/reference/google.protobuf#duration
 func DurationDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
-	oDuration, err := time.ParseDuration(old)
-	if err != nil {
+	oSecs, oNanos, ok := parseProtobufDuration(old)
+	if !ok {
 		return false
 	}
-	nDuration, err := time.ParseDuration(new)
-	if err != nil {
+	nSecs, nNanos, ok := parseProtobufDuration(new)
+	if !ok {
 		return false
 	}
-	return oDuration == nDuration
+	return oSecs == nSecs && oNanos == nNanos
+}
+
+func parseProtobufDuration(s string) (int64, int32, bool) {
+	m := protobufDurationRegexp.FindStringSubmatch(s)
+	if m == nil {
+		return 0, 0, false
+	}
+	secs, err := strconv.ParseInt(m[2], 10, 64)
+	if err != nil || secs > maxProtobufDurationSeconds {
+		return 0, 0, false
+	}
+	var nanos int32
+	if frac := m[3]; frac != "" {
+		for i := 0; i < 9; i++ {
+			nanos *= 10
+			if i < len(frac) {
+				nanos += int32(frac[i] - '0')
+			}
+		}
+	}
+	if m[1] == "-" {
+		secs, nanos = -secs, -nanos
+	}
+	return secs, nanos, true
 }
 
 // Suppress diffs when the value read from api

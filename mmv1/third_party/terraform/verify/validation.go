@@ -243,7 +243,8 @@ func ValidateProjectName() schema.SchemaValidateFunc {
 	}
 }
 
-func ValidateDuration() schema.SchemaValidateFunc {
+// ValidateGoDuration validates Go time.ParseDuration syntax (such as "300ms", "1.5h", or "2h45m").
+func ValidateGoDuration() schema.SchemaValidateFunc {
 	return func(i interface{}, k string) (s []string, es []error) {
 		v, ok := i.(string)
 		if !ok {
@@ -260,7 +261,8 @@ func ValidateDuration() schema.SchemaValidateFunc {
 	}
 }
 
-func ValidateNonNegativeDuration() schema.SchemaValidateFunc {
+// ValidateNonNegativeGoDuration validates a non-negative Go time.ParseDuration string.
+func ValidateNonNegativeGoDuration() schema.SchemaValidateFunc {
 	return func(i interface{}, k string) (s []string, es []error) {
 		v, ok := i.(string)
 		if !ok {

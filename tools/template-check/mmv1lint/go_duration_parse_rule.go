@@ -24,15 +24,28 @@ var goDurationParseRule = Rule{
 	Check: checkGoDurationParse,
 }
 
-var goDurationSymbols = map[string]map[string]bool{
-	"time":         {"ParseDuration": true},
-	"verify":       {"ValidateDuration": true, "ValidateNonNegativeDuration": true},
-	"fwvalidators": {"BoundedDuration": true, "NonNegativeDurationValidator": true},
+// goDurationSymbols maps package -> symbol -> canonical symbol used as the
+// diff-scoping key. The two pre-rename entries (ValidateDuration and
+// BoundedDuration) let diff-scoped linting treat renamed existing callers as
+// unchanged; remove them in a follow-up after merge.
+var goDurationSymbols = map[string]map[string]string{
+	"time": {"ParseDuration": "ParseDuration"},
+	"verify": {
+		"ValidateGoDuration":            "ValidateGoDuration",
+		"ValidateNonNegativeGoDuration": "ValidateNonNegativeGoDuration",
+		"ValidateDuration":              "ValidateGoDuration",
+	},
+	"fwvalidators": {
+		"BoundedGoDuration":              "BoundedGoDuration",
+		"NonNegativeGoDurationValidator": "NonNegativeGoDurationValidator",
+		"BoundedDuration":                "BoundedGoDuration",
+	},
 }
 
 type goDurationRef struct {
 	enclosing string
 	symbol    string
+	canonical string
 	line      int
 }
 
@@ -68,10 +81,10 @@ func checkGoDurationParse(files []ChangedFile) ([]Finding, error) {
 
 		type refKey struct {
 			enclosing string
-			symbol    string
+			canonical string
 		}
 		for _, r := range filterAddedItems(beforeRefs, afterRefs, f.Before, f.After,
-			func(r goDurationRef) refKey { return refKey{r.enclosing, r.symbol} },
+			func(r goDurationRef) refKey { return refKey{r.enclosing, r.canonical} },
 			func(r goDurationRef) int { return r.line },
 		) {
 			findings = append(findings, Finding{
@@ -135,7 +148,7 @@ func findGoDurationInGoFile(path string, src []byte) ([]goDurationRef, error) {
 				enclosing = fn.Name.Name
 			}
 			// Match SelectorExpr (not just CallExpr) so struct literals like
-			// fwvalidators.BoundedDuration{} and function values are caught.
+			// fwvalidators.BoundedGoDuration{} and function values are caught.
 			ast.Inspect(decl, func(n ast.Node) bool {
 				sel, ok := n.(*ast.SelectorExpr)
 				if !ok {
@@ -146,12 +159,18 @@ func findGoDurationInGoFile(path string, src []byte) ([]goDurationRef, error) {
 					return true
 				}
 				pkg := aliases[ident.Name]
-				if !goDurationSymbols[pkg][sel.Sel.Name] {
+				canonical := goDurationSymbols[pkg][sel.Sel.Name]
+				if canonical == "" {
 					return true
 				}
 				if line := p.fset.Position(sel.Pos()).Line; !seenLine[line] {
 					seenLine[line] = true
-					refs = append(refs, goDurationRef{enclosing: enclosing, symbol: pkg + "." + sel.Sel.Name, line: line})
+					refs = append(refs, goDurationRef{
+						enclosing: enclosing,
+						symbol:    pkg + "." + sel.Sel.Name,
+						canonical: pkg + "." + canonical,
+						line:      line,
+					})
 				}
 				return true
 			})
@@ -222,11 +241,16 @@ func scanGoDurationInFragment(path string, src []byte) ([]goDurationRef, error) 
 			if tok == token.EOF {
 				break
 			}
-			if tok == token.IDENT && prev[1].tok == token.PERIOD && prev[0].tok == token.IDENT &&
-				goDurationSymbols[prev[0].lit][lit] {
-				if line := fset.Position(prev[0].pos).Line; !seenLine[line] {
-					seenLine[line] = true
-					refs = append(refs, goDurationRef{symbol: prev[0].lit + "." + lit, line: line})
+			if tok == token.IDENT && prev[1].tok == token.PERIOD && prev[0].tok == token.IDENT {
+				if canonical := goDurationSymbols[prev[0].lit][lit]; canonical != "" {
+					if line := fset.Position(prev[0].pos).Line; !seenLine[line] {
+						seenLine[line] = true
+						refs = append(refs, goDurationRef{
+							symbol:    prev[0].lit + "." + lit,
+							canonical: prev[0].lit + "." + canonical,
+							line:      line,
+						})
+					}
 				}
 			}
 			prev[0] = prev[1]

@@ -255,7 +255,7 @@ func TestJWTValidator(t *testing.T) {
 	}
 }
 
-func TestBoundedDuration(t *testing.T) {
+func TestBoundedGoDuration(t *testing.T) {
 	t.Parallel()
 
 	type testCase struct {
@@ -371,7 +371,7 @@ func TestBoundedDuration(t *testing.T) {
 				ConfigValue:    test.value,
 			}
 			response := validator.StringResponse{}
-			validator := fwvalidators.BoundedDuration{
+			validator := fwvalidators.BoundedGoDuration{
 				MinDuration: test.minDuration,
 				MaxDuration: test.maxDuration,
 			}

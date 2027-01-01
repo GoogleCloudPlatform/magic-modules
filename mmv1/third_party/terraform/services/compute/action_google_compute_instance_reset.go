@@ -113,7 +113,7 @@ func (a *computeInstanceResetAction) Schema(_ context.Context, _ action.SchemaRe
 					"to complete, as a duration string such as \"10m\". Must be between 1s and 1h. Defaults to \"20m\".",
 				Optional: true,
 				Validators: []validator.String{
-					fwvalidators.BoundedDuration{
+					fwvalidators.BoundedGoDuration{
 						MinDuration: computeInstanceResetMinTimeout,
 						MaxDuration: computeInstanceResetMaxTimeout,
 					},

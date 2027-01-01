@@ -129,7 +129,7 @@ func ResourceBigtableTable() *schema.Resource {
 				Type:         schema.TypeString,
 				Optional:     true,
 				Computed:     true,
-				ValidateFunc: verify.ValidateDuration(),
+				ValidateFunc: verify.ValidateGoDuration(),
 				Description:  `Duration to retain change stream data for the table. Set to 0 to disable. Must be between 1 and 7 days.`,
 			},
 
@@ -144,14 +144,14 @@ func ResourceBigtableTable() *schema.Resource {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Computed:     true,
-							ValidateFunc: verify.ValidateDuration(),
+							ValidateFunc: verify.ValidateGoDuration(),
 							Description:  `How long the automated backups should be retained.`,
 						},
 						"frequency": {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Computed:     true,
-							ValidateFunc: verify.ValidateDuration(),
+							ValidateFunc: verify.ValidateGoDuration(),
 							Description:  `How frequently automated backups should occur.`,
 						},
 						"locations": {
@@ -201,7 +201,7 @@ func ResourceBigtableTable() *schema.Resource {
 									"include_if_older_than": {
 										Type:             schema.TypeString,
 										Required:         true,
-										ValidateFunc:     verify.ValidateDuration(),
+										ValidateFunc:     verify.ValidateGoDuration(),
 										DiffSuppressFunc: durationDiffSuppress,
 										Description:      `Include data older than the given age. Must be at least 30 days.`,
 									},

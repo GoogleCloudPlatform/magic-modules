@@ -143,14 +143,14 @@ func (p *FrameworkProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
                 Optional: true,
                 Validators: []validator.String{
                     fwvalidators.NonEmptyStringValidator(),
-                    fwvalidators.NonNegativeDurationValidator(),
+                    fwvalidators.NonNegativeGoDurationValidator(),
                 },
             },
             "poll_interval": schema.StringAttribute{
                 Optional: true,
                 Validators: []validator.String{
                     fwvalidators.NonEmptyStringValidator(),
-                    fwvalidators.NonNegativeDurationValidator(),
+                    fwvalidators.NonNegativeGoDurationValidator(),
                 },
             },
             "deletion_policy": schema.StringAttribute{
@@ -249,7 +249,7 @@ func (p *FrameworkProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
                         "send_after": schema.StringAttribute{
                             Optional: true,
                             Validators: []validator.String{
-                                fwvalidators.NonNegativeDurationValidator(),
+                                fwvalidators.NonNegativeGoDurationValidator(),
                             },
                         },
                         "enable_batching": schema.BoolAttribute{

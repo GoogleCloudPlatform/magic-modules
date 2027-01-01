@@ -119,7 +119,7 @@ func Provider() *schema.Provider {
 						"send_after": {
 							Type:     schema.TypeString,
 							Optional: true,
-							ValidateFunc: verify.ValidateNonNegativeDuration(),
+							ValidateFunc: verify.ValidateNonNegativeGoDuration(),
 						},
 						"enable_batching": {
 							Type:     schema.TypeBool,

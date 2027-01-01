@@ -301,7 +301,7 @@ properties:
                         - all other weekly window: duration < 168 hours (i.e., 24 * 7 hours)
                   required: true
                   validation:
-                    function: verify.ValidateDuration()
+                    function: verify.ValidateGoDuration()
                 - name: singleOccurrenceDate
                   type: NestedObject
                   # TODO: add exactly_one_of when it can be applied to lists (https://github.com/hashicorp/terraform-plugin-sdk/issues/470)
