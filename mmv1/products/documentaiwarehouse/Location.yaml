@@ -25,7 +25,6 @@ immutable: true
 id_format: projects/{{project_number}}/locations/{{location}}
 timeouts:
   insert_minutes: 30
-  update_minutes: 30
   delete_minutes: 30
 exclude_import: true
 exclude_sweeper: true

@@ -31,7 +31,6 @@ import_format:
   - '{{site_id}}/{{version_id}}'
 timeouts:
   insert_minutes: 20
-  update_minutes: 20
   delete_minutes: 20
 exclude_sweeper: true
 exclude_delete: true

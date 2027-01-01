@@ -40,7 +40,6 @@ import_format:
   - '{{parent}}/{{name}}'
 timeouts:
   insert_minutes: 20
-  update_minutes: 20
   delete_minutes: 20
 # Sweeper skipped because listing liens requires a parent query parameter and pre_delete rewrites the delete URL.
 exclude_sweeper: true

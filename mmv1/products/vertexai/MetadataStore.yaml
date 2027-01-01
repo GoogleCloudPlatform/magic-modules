@@ -26,14 +26,12 @@ create_url: projects/{{project}}/locations/{{region}}/metadataStores?metadataSto
 id_format: '{{name}}'
 timeouts:
   insert_minutes: 40
-  update_minutes: 20
   delete_minutes: 20
 async:
   type: OpAsync
   operation:
     timeouts:
       insert_minutes: 40
-      update_minutes: 20
       delete_minutes: 20
     base_url: '{{op_id}}'
   actions: [create, delete, update]

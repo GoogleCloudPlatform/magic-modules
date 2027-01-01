@@ -34,7 +34,6 @@ import_format:
   - '{{project}}/{{bucket_id}}'
 timeouts:
   insert_minutes: 20
-  update_minutes: 20
   delete_minutes: 20
 custom_code:
 samples:

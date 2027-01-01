@@ -28,7 +28,6 @@ self_link: '{{name}}'
 delete_url: '{{name}}'
 timeouts:
   insert_minutes: 20
-  update_minutes: 20
   delete_minutes: 20
 custom_code:
   custom_import: templates/terraform/custom_import/document_ai_warehouse_document_schema.go.tmpl

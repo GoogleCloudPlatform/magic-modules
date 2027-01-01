@@ -40,7 +40,6 @@ import_format:
   - '{{egress_policy_name}}/{{resource}}'
 timeouts:
   insert_minutes: 20
-  update_minutes: 20
   delete_minutes: 20
 mutex: '{{access_policy_id}}'
 # Skipping the sweeper due to the non-standard base_url and because this is fine-grained under ServicePerimeter/IngressPolicy

@@ -589,9 +589,6 @@ func (r *Resource) setShallowDefaults() {
 	if r.IamPolicy != nil && r.IamPolicy.MinVersion == "" {
 		r.IamPolicy.MinVersion = r.MinVersion
 	}
-	if r.Timeouts == nil {
-		r.Timeouts = NewTimeouts() // This only sets defaults if Timeouts is nil
-	}
 	if !r.DeletionPolicyExclude {
 		if r.DeletionPolicyDefault == "" {
 			r.DeletionPolicyDefault = "DELETE"
@@ -722,7 +719,7 @@ func (r *Resource) Validate() (es []error) {
 	}
 
 	if !r.Exclude {
-		hasUpdate := r.Updatable() || r.RootLabels() || len(r.VirtualFields) > 0
+		hasUpdate := r.hasUpdate() || (r.maxVersionSchema != nil && r.maxVersionSchema.hasUpdate())
 		es = append(es, r.Timeouts.Validate(r.Name, "timeouts", hasUpdate)...)
 		if async := r.GetAsync(); async != nil && async.Operation != nil && async.Operation.Timeouts != nil {
 			es = append(es, async.Operation.Timeouts.Validate(r.Name, "async.operation.timeouts", hasUpdate)...)
@@ -1620,6 +1617,7 @@ func (r *Resource) populateMaxVersionSchema() {
 		Name:            r.Name,
 		MinVersion:      r.MinVersion,
 		Exclude:         r.Exclude,
+		Immutable:       r.Immutable,
 		ProductMetadata: r.ProductMetadata,
 	}
 	if r.Properties != nil {
@@ -1755,7 +1753,7 @@ func (r Resource) GetTimeouts() *Timeouts {
 		}
 
 		if timeoutsFiltered == nil {
-			timeoutsFiltered = NewTimeouts()
+			timeoutsFiltered = defaultTimeouts(r.hasUpdate())
 		}
 	}
 
@@ -1795,6 +1793,10 @@ func (r Resource) HasZone() bool {
 // resource functions needed for template that previously existed in terraform.go
 // but due to how files are being inherited here it was easier to put in here
 // taken wholesale from tpgtools
+func (r Resource) hasUpdate() bool {
+	return r.Updatable() || r.RootLabels() || len(r.VirtualFields) > 0
+}
+
 func (r Resource) Updatable() bool {
 	if !r.Immutable {
 		return true

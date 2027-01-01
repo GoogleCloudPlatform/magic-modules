@@ -38,7 +38,6 @@ import_format:
   - '{{project}}'
 timeouts:
   insert_minutes: 20
-  update_minutes: 20
   delete_minutes: 20
 exclude_sweeper: true
 async:

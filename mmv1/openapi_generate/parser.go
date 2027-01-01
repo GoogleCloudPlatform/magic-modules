@@ -404,6 +404,7 @@ func buildResource(resourceName string, in *resource, root *openapi3.T) api.Reso
 		}
 	} else {
 		resource.Immutable = true
+		resource.Async.Operation.Timeouts.UpdateMinutes = 0
 	}
 	if in.delete != nil && in.delete.async {
 		resource.Async.Actions = append(resource.Async.Actions, "delete")
