@@ -31,6 +31,11 @@ type Build struct {
 	QueuedDate    string `json:"queuedDate"`
 	StartDate     string `json:"startDate"`
 	FinishDate    string `json:"finishDate"`
+	Tags          struct {
+		Tags []struct {
+			Name string `json:"name"`
+		} `json:"tag"`
+	} `json:"tags"`
 }
 
 type Builds struct {
