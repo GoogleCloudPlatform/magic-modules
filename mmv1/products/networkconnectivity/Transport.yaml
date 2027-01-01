@@ -36,7 +36,6 @@ async:
   type: OpAsync
   operation:
     base_url: '{{op_id}}'
-  actions: [create, delete]
   result:
     resource_inside_response: false
 samples:
@@ -76,6 +75,16 @@ properties:
     required: true
     immutable: true
     custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+  - name: createTime
+    type: Time
+    description: |
+      Time when the Transport was created.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Time when the Transport was updated.
+    output: true
   - name: remoteProfile
     type: String
     description: |
