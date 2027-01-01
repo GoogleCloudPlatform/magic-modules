@@ -1,0 +1,22 @@
+resource "google_apigee_security_profile_v2" "{{$.PrimaryResourceId}}" {
+  org_id               = "{{index $.Vars "org_id"}}"
+  profile_id           = "{{index $.ResourceIdVars "profile_id"}}"
+  description          = "API Hub security profile"
+  risk_assessment_type = "API_HUB"
+
+  profile_assessment_configs {
+    assessment = "auth-policies-check"
+    weight     = "MAJOR"
+    include {
+      gateway_types = ["APIGEE_X", "APIGEE_EDGE"]
+    }
+  }
+
+  profile_assessment_configs {
+    assessment = "mediation-policies-check"
+    weight     = "MODERATE"
+    include {
+      gateway_types = ["APIGEE_X"]
+    }
+  }
+}

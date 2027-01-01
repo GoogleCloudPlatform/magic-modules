@@ -1,0 +1,5 @@
+if d.Get("risk_assessment_type") == "API_HUB" {
+	// risk_assessment_type is immutable so it is omitted from the generated
+	// update payload, but the API routes PATCH to API Hub based on this field.
+	obj["riskAssessmentType"] = "API_HUB"
+}

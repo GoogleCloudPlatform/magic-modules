@@ -27,10 +27,15 @@ update_mask: true
 update_verb: PATCH
 import_format:
   - '{{org_id}}/securityProfilesV2/{{profile_id}}'
+  - '{{org_id}}/securityProfilesV2/{{profile_id}}/{{risk_assessment_type}}'
   - '{{org_id}}/{{profile_id}}'
 exclude_identity_generation: true
 custom_code:
+  pre_read: templates/terraform/pre_read/apigee_security_profile_v2.go.tmpl
+  pre_update: templates/terraform/pre_update/apigee_security_profile_v2.go.tmpl
+  pre_delete: templates/terraform/pre_delete/apigee_security_profile_v2.go.tmpl
   custom_import: templates/terraform/custom_import/apigee_security_profile_v2.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/apigee_security_profile_v2.go.tmpl
 samples:
   - name: apigee_security_profile_v2_basic
     exclude_test: true
@@ -48,6 +53,47 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+  - name: apigee_security_profile_v2_default
+    primary_resource_id: security_profile_v2
+    exclude_basic_doc: true
+    external_providers: [time]
+    resource_id_vars:
+      project_name: prj
+      profile_id: my-default-profile
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    vars:
+      description: Default risk assessment type security profile
+      risk_assessment_type: null
+    steps:
+      - name: apigee_security_profile_v2_default
+        config_path: templates/terraform/samples/services/apigee/apigee_security_profile_v2_apigee.tf.tmpl
+  - name: apigee_security_profile_v2_apigee
+    primary_resource_id: security_profile_v2
+    exclude_basic_doc: true
+    external_providers: [time]
+    resource_id_vars:
+      project_name: prj
+      profile_id: my-apigee-profile
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    vars:
+      description: Apigee security profile
+      risk_assessment_type: APIGEE
+    steps:
+      - name: apigee_security_profile_v2_apigee
+  - name: apigee_security_profile_v2_apihub
+    primary_resource_id: security_profile_v2
+    # Docs example; tested in TestAccApigeeSecurityProfileV2_apihub with explicit /API_HUB ImportStateId.
+    exclude_test: true
+    resource_id_vars:
+      profile_id: my-apihub-profile
+    vars:
+      org_id: organizations/my-org
+    steps:
+      - name: apigee_security_profile_v2_apihub
 parameters:
   - name: orgId
     type: String
@@ -93,6 +139,24 @@ properties:
             - MINOR
             - MODERATE
             - MAJOR
+        - name: include
+          type: NestedObject
+          description: |
+            The include configuration for the assessment. Only applicable when
+            `risk_assessment_type` is `API_HUB`, and required for `API_HUB`
+            security profiles.
+          properties:
+            - name: gatewayTypes
+              type: Array
+              description: |
+                List of gateway types to include in the assessment.
+                Possible values include `APIGEE_X`, `APIGEE_HYBRID`, `APIGEE_EDGE`,
+                and `APIGEE_OPDK`. See the
+                [API documentation](https://cloud.google.com/apigee/docs/reference/apis/apigee/rest/v1/organizations.securityProfilesV2#apihubgatewaytype)
+                for the full list of supported values.
+              required: true
+              item_type:
+                type: String
   - name: createTime
     type: String
     description: |
@@ -103,3 +167,20 @@ properties:
     description: |
       The timestamp at which this profile was most recently updated.
     output: true
+  - name: googleDefined
+    type: Boolean
+    description: |
+      Whether the security profile is Google-defined or user-defined.
+    output: true
+  - name: riskAssessmentType
+    type: Enum
+    description: |
+      The risk assessment type of the security profile. Defaults to `APIGEE`.
+      When importing an `API_HUB` profile, include the type suffix in the import
+      ID (`{{org_id}}/securityProfilesV2/{{profile_id}}/API_HUB`); omitting it
+      assumes `APIGEE`.
+    immutable: true
+    default_from_api: true
+    enum_values:
+      - APIGEE
+      - API_HUB
