@@ -1409,17 +1409,18 @@ func (r *WorkflowTemplatePlacementManagedClusterConfigMasterConfigInstanceFlexib
 }
 
 type WorkflowTemplatePlacementManagedClusterConfigWorkerConfig struct {
-	empty              bool                                                                         `json:"-"`
-	NumInstances       *int64                                                                       `json:"numInstances"`
-	InstanceNames      []string                                                                     `json:"instanceNames"`
-	Image              *string                                                                      `json:"image"`
-	MachineType        *string                                                                      `json:"machineType"`
-	DiskConfig         *WorkflowTemplatePlacementManagedClusterConfigWorkerConfigDiskConfig         `json:"diskConfig"`
-	IsPreemptible      *bool                                                                        `json:"isPreemptible"`
-	Preemptibility     *WorkflowTemplatePlacementManagedClusterConfigWorkerConfigPreemptibilityEnum `json:"preemptibility"`
-	ManagedGroupConfig *WorkflowTemplatePlacementManagedClusterConfigWorkerConfigManagedGroupConfig `json:"managedGroupConfig"`
-	Accelerators       []WorkflowTemplatePlacementManagedClusterConfigWorkerConfigAccelerators      `json:"accelerators"`
-	MinCpuPlatform            *string                                                                                `json:"minCpuPlatform"`
+	empty                     bool                                                                                `json:"-"`
+	NumInstances              *int64                                                                              `json:"numInstances"`
+	InstanceNames             []string                                                                            `json:"instanceNames"`
+	Image                     *string                                                                             `json:"image"`
+	MachineType               *string                                                                             `json:"machineType"`
+	DiskConfig                *WorkflowTemplatePlacementManagedClusterConfigWorkerConfigDiskConfig                `json:"diskConfig"`
+	IsPreemptible             *bool                                                                               `json:"isPreemptible"`
+	Preemptibility            *WorkflowTemplatePlacementManagedClusterConfigWorkerConfigPreemptibilityEnum        `json:"preemptibility"`
+	ManagedGroupConfig        *WorkflowTemplatePlacementManagedClusterConfigWorkerConfigManagedGroupConfig        `json:"managedGroupConfig"`
+	Accelerators              []WorkflowTemplatePlacementManagedClusterConfigWorkerConfigAccelerators             `json:"accelerators"`
+	MinCpuPlatform            *string                                                                             `json:"minCpuPlatform"`
+	MinNumInstances           *int64                                                                              `json:"minNumInstances"`
 	InstanceFlexibilityPolicy *WorkflowTemplatePlacementManagedClusterConfigWorkerConfigInstanceFlexibilityPolicy `json:"instanceFlexibilityPolicy"`
 }
 
@@ -1457,6 +1458,8 @@ func (r *WorkflowTemplatePlacementManagedClusterConfigWorkerConfig) UnmarshalJSO
 		r.Accelerators = res.Accelerators
 
 		r.MinCpuPlatform = res.MinCpuPlatform
+
+		r.MinNumInstances = res.MinNumInstances
 
 		r.InstanceFlexibilityPolicy = res.InstanceFlexibilityPolicy
 

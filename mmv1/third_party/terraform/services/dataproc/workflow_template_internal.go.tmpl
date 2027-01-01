@@ -3191,6 +3191,12 @@ func canonicalizeWorkflowTemplatePlacementManagedClusterConfigWorkerConfig(des, 
 	} else {
 		cDes.MinCpuPlatform = des.MinCpuPlatform
 	}
+	if dcl.IsZeroValue(des.MinNumInstances) || (dcl.IsEmptyValueIndirect(des.MinNumInstances) && dcl.IsEmptyValueIndirect(initial.MinNumInstances)) {
+		// Desired and initial values are equivalent, so set canonical desired value to initial value.
+		cDes.MinNumInstances = initial.MinNumInstances
+	} else {
+		cDes.MinNumInstances = des.MinNumInstances
+	}
 	cDes.InstanceFlexibilityPolicy = canonicalizeWorkflowTemplatePlacementManagedClusterConfigWorkerConfigInstanceFlexibilityPolicy(des.InstanceFlexibilityPolicy, initial.InstanceFlexibilityPolicy, opts...)
 
 	return cDes
@@ -11239,6 +11245,13 @@ func compareWorkflowTemplatePlacementManagedClusterConfigWorkerConfigNewStyle(d,
 		diffs = append(diffs, ds...)
 	}
 
+	if ds, err := dcl.Diff(desired.MinNumInstances, actual.MinNumInstances, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("MinNumInstances")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
 	if ds, err := dcl.Diff(desired.InstanceFlexibilityPolicy, actual.InstanceFlexibilityPolicy, dcl.DiffInfo{ServerDefault: true, ObjectFunction: compareWorkflowTemplatePlacementManagedClusterConfigWorkerConfigInstanceFlexibilityPolicyNewStyle, EmptyObject: EmptyWorkflowTemplatePlacementManagedClusterConfigWorkerConfigInstanceFlexibilityPolicy, OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("InstanceFlexibilityPolicy")); len(ds) != 0 || err != nil {
 		if err != nil {
 			return nil, err
@@ -16361,6 +16374,9 @@ func expandWorkflowTemplatePlacementManagedClusterConfigWorkerConfig(c *DclClien
 	if v := f.MinCpuPlatform; !dcl.IsEmptyValueIndirect(v) {
 		m["minCpuPlatform"] = v
 	}
+	if v := f.MinNumInstances; !dcl.IsEmptyValueIndirect(v) {
+		m["minNumInstances"] = v
+	}
 	if v, err := expandWorkflowTemplatePlacementManagedClusterConfigWorkerConfigInstanceFlexibilityPolicy(c, f.InstanceFlexibilityPolicy, res); err != nil {
 		return nil, fmt.Errorf("error expanding InstanceFlexibilityPolicy into instanceFlexibilityPolicy: %w", err)
 	} else if !dcl.IsEmptyValueIndirect(v) {
@@ -16393,6 +16409,7 @@ func flattenWorkflowTemplatePlacementManagedClusterConfigWorkerConfig(c *DclClie
 	r.ManagedGroupConfig = flattenWorkflowTemplatePlacementManagedClusterConfigWorkerConfigManagedGroupConfig(c, m["managedGroupConfig"], res)
 	r.Accelerators = flattenWorkflowTemplatePlacementManagedClusterConfigWorkerConfigAcceleratorsSlice(c, m["accelerators"], res)
 	r.MinCpuPlatform = dcl.FlattenString(m["minCpuPlatform"])
+	r.MinNumInstances = dcl.FlattenInteger(m["minNumInstances"])
 	r.InstanceFlexibilityPolicy = flattenWorkflowTemplatePlacementManagedClusterConfigWorkerConfigInstanceFlexibilityPolicy(c, m["instanceFlexibilityPolicy"], res)
 
 	return r
