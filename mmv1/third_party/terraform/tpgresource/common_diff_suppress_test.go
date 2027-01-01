@@ -2,7 +2,10 @@
 
 package tpgresource
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestCaseDiffSuppress(t *testing.T) {
 	cases := map[string]struct {
@@ -62,6 +65,65 @@ func TestDurationDiffSuppress(t *testing.T) {
 
 	for tn, tc := range cases {
 		if DurationDiffSuppress("duration", tc.Old, tc.New, nil) != tc.ExpectDiffSuppress {
+			t.Fatalf("bad: %s, '%s' => '%s' expect %t", tn, tc.Old, tc.New, tc.ExpectDiffSuppress)
+		}
+	}
+}
+
+func TestTimestampDiffSuppress(t *testing.T) {
+	cases := map[string]struct {
+		Old, New           string
+		ExpectDiffSuppress bool
+	}{
+		"same values": {
+			Old:                "2024-01-01T00:00:00Z",
+			New:                "2024-01-01T00:00:00Z",
+			ExpectDiffSuppress: true,
+		},
+		"same instant, different offsets": {
+			Old:                "2024-01-01T00:00:00Z",
+			New:                "2024-01-01T01:00:00+01:00",
+			ExpectDiffSuppress: true,
+		},
+		"same instant, Z and +00:00": {
+			Old:                "2024-01-01T00:00:00Z",
+			New:                "2024-01-01T00:00:00+00:00",
+			ExpectDiffSuppress: true,
+		},
+		"same instant, different fractional second formats": {
+			Old:                "2024-01-01T00:00:00.000Z",
+			New:                "2024-01-01T00:00:00Z",
+			ExpectDiffSuppress: true,
+		},
+		"different instants": {
+			Old:                "2024-01-01T00:00:00Z",
+			New:                "2024-01-01T00:00:01Z",
+			ExpectDiffSuppress: false,
+		},
+		"different instants, same wall time, different offsets": {
+			Old:                "2024-01-01T00:00:00Z",
+			New:                "2024-01-01T00:00:00+01:00",
+			ExpectDiffSuppress: false,
+		},
+		"different fractional seconds": {
+			Old:                "2024-01-01T00:00:00.1Z",
+			New:                "2024-01-01T00:00:00.2Z",
+			ExpectDiffSuppress: false,
+		},
+		"unparseable old value": {
+			Old:                "not a timestamp",
+			New:                "2024-01-01T00:00:00Z",
+			ExpectDiffSuppress: false,
+		},
+		"unparseable new value": {
+			Old:                "2024-01-01T00:00:00Z",
+			New:                "not a timestamp",
+			ExpectDiffSuppress: false,
+		},
+	}
+
+	for tn, tc := range cases {
+		if TimestampDiffSuppress(time.RFC3339Nano)("key", tc.Old, tc.New, nil) != tc.ExpectDiffSuppress {
 			t.Fatalf("bad: %s, '%s' => '%s' expect %t", tn, tc.Old, tc.New, tc.ExpectDiffSuppress)
 		}
 	}
