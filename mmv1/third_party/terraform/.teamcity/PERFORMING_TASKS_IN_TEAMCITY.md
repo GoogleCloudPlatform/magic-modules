@@ -85,6 +85,11 @@ To do this you should:
       * `The version of Terraform Core which should be...` - change this to a valid version number of Terraform to be downloaded and used in the build.
 * When you've finished customising your build, click "Run Build" at the bottom of the modal.
 
+Select `OFF`, `ERROR`, `WARN`, `INFO`, `DEBUG` or `TRACE` for Terraform logging. Only package builds need the debug upload identity.
+The upload step tags the build `debug-logs-uploaded`, `debug-logs-not-produced` or `debug-logs-failed`.
+Authentication or transfer failures produce a warning, not a test failure. A missing tag means no delivery report.
+Tags describe a build's upload attempt, not the existence of a particular file.
+
 
 
 ### Ad-hoc testing of branches in the upstream repositories, while reviewing a PR
@@ -99,6 +104,8 @@ Builds in these projects will test the code present in the Modular Magician's fo
 
 See the section above about how to customise and run a Custom Build.
 
+
+Custom builds use the TeamCity settings that maintainers have reviewed and merged into `main`. Selecting a PR revision changes the code under test, not the build settings.
 
 ### Triggering VCR tests to record new cassettes
 
