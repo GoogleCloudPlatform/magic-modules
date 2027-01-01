@@ -44,20 +44,30 @@ func rrdatasDnsDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
 	oList := tpgresource.ConvertStringArr(o.([]interface{}))
 	nList := tpgresource.ConvertStringArr(n.([]interface{}))
 
+	recordType := d.Get("type").(string)
 	parseFunc := func(record string) string {
-		switch d.Get("type") {
-		case "AAAA":
-			// parse ipv6 to a key from one list
-			return net.ParseIP(record).String()
-		case "MX", "DS":
-			return strings.ToLower(record)
-		case "TXT":
-			return strings.ToLower(strings.Trim(record, `"`))
-		default:
-			return record
-		}
+		return normalizeRrdata(recordType, record)
 	}
 	return RrdatasListDiffSuppress(oList, nList, parseFunc, d)
+}
+
+// normalizeRrdata returns the form of record, an rrdata of type recordType (such
+// as "TXT"), that is used to compare old and new rrdatas, so that equivalent
+// values are not reported as a diff.
+func normalizeRrdata(recordType, record string) string {
+	switch recordType {
+	case "AAAA":
+		// parse ipv6 to a key from one list
+		return net.ParseIP(record).String()
+	case "MX", "DS":
+		return strings.ToLower(record)
+	case "TXT":
+		// The API returns TXT data quoted, so the quotes are ignored. TXT data is
+		// case-sensitive, so case changes are kept.
+		return strings.Trim(record, `"`)
+	default:
+		return record
+	}
 }
 
 // suppress on a list when 1) its items have dups that need to be ignored
