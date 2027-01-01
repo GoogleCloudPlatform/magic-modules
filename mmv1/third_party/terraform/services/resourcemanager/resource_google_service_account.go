@@ -66,6 +66,11 @@ func ResourceGoogleServiceAccount() *schema.Resource {
 				Computed:    true,
 				Description: `The unique id of the service account.`,
 			},
+			"oauth2_client_id": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `The OAuth 2.0 client ID for the service account.`,
+			},
 			"name": {
 				Type:        schema.TypeString,
 				Computed:    true,
@@ -217,13 +222,14 @@ func resourceServiceAccountPollRead(d *schema.ResourceData, meta interface{}) tr
 			return nil, err
 		}
 		resp := map[string]interface{}{
-			"email":        sa.Email,
-			"unique_id":    sa.UniqueId,
-			"project":      sa.ProjectId,
-			"name":         sa.Name,
-			"display_name": sa.DisplayName,
-			"description":  sa.Description,
-			"disabled":     sa.Disabled,
+			"email":            sa.Email,
+			"unique_id":        sa.UniqueId,
+			"oauth2_client_id": sa.Oauth2ClientId,
+			"project":          sa.ProjectId,
+			"name":             sa.Name,
+			"display_name":     sa.DisplayName,
+			"description":      sa.Description,
+			"disabled":         sa.Disabled,
 		}
 		return resp, nil
 	}
@@ -251,6 +257,9 @@ func populateResourceData(d *schema.ResourceData, sa *iam.ServiceAccount, config
 	}
 	if err := d.Set("unique_id", sa.UniqueId); err != nil {
 		return fmt.Errorf("Error setting unique_id: %s", err)
+	}
+	if err := d.Set("oauth2_client_id", sa.Oauth2ClientId); err != nil {
+		return fmt.Errorf("Error setting oauth2_client_id: %s", err)
 	}
 	if err := d.Set("project", sa.ProjectId); err != nil {
 		return fmt.Errorf("Error setting project: %s", err)
