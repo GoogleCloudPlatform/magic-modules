@@ -1,0 +1,14 @@
+// The API returns the model without the configured @version or @alias suffix,
+// so keep the configured value when the base model matches.
+configured := d.Get("model").(string)
+if i := strings.LastIndex(configured, "@"); i >= 0 {
+	if _, err := strconv.ParseUint(configured[i+1:], 10, 64); err == nil {
+		// Numeric suffixes are version IDs; diff suppression handles matching pins.
+		return res, nil
+	}
+	base := configured[:i]
+	if apiModel, ok := res["model"].(string); ok && vertexAIEndpointDeployedModelProjectDiffSuppress("", apiModel, base, d) {
+		res["model"] = configured
+	}
+}
+return res, nil
