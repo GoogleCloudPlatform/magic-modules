@@ -29,9 +29,11 @@ docs:
   warning: |
     The example does not deploy the `before-sign-in` function. For a new project,
     omit `blocking_functions` until Identity Platform can invoke your function.
-    Otherwise, sign-ins can fail. Use your own function URL and forward only the
-    credentials your function needs. Omit `quota` unless you replace the example
-    `start_time` with a valid future timestamp.
+    Otherwise, sign-ins can fail. Replace the example URL with your own and
+    check the SDK requirements under `blocking_functions` before using a
+    `cloudfunctions.net` URL. Forward only the credentials your function needs.
+    Omit `quota` unless you replace the example `start_time` with a valid future
+    timestamp.
 base_url: projects/{{project}}/config
 self_link: projects/{{project}}/config
 create_url: projects/{{project}}/identityPlatform:initializeAuth
@@ -218,6 +220,17 @@ properties:
       created with the Cloud Functions v2 API that expose that endpoint. For
       Cloud Run, use a supported hash-based `*.a.run.app` URL. Identity Platform
       does not accept deterministic `*.run.app` URLs for blocking functions.
+
+      For Node.js handlers that use `firebase-functions/v2/identity` with
+      `firebase-functions` before 7.2.2, use the deployed function's hash-based
+      `*.a.run.app` URL instead of a `cloudfunctions.net` URL. The same applies
+      to the Python `firebase-functions` package before 0.7.0, including 0.6.0.
+      Identity Platform sets the blocking event token audience (`aud`) to
+      `function_uri`.
+      These versions expect `run.app` in the audience, so a `cloudfunctions.net`
+      URL can cause sign-in or registration to fail. To avoid a dependency cycle,
+      read the tenant ID at runtime or pass the URL as a separate input on the
+      second apply.
     properties:
       - name: triggers
         type: Map
