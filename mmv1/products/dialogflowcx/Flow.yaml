@@ -108,6 +108,18 @@ samples:
       - name: dialogflowcx_flow_update
         resource_id_vars:
           bucket_name: dialogflowcx-bucket
+  - name: dialogflowcx_flow_locked_update
+    primary_resource_id: basic_flow
+    # Multi-step update test sample for flow lock toggling; excluded from basic docs to keep the primary flow example concise.
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent-lock
+    steps:
+      - name: dialogflowcx_flow_locked_false
+      - name: dialogflowcx_flow_locked_true
+      - name: dialogflowcx_flow_locked_false
+      - name: dialogflowcx_flow_locked_true
+      - name: dialogflowcx_flow_locked_unset
 virtual_fields:
   - name: is_default_start_flow
     description: |
@@ -1281,3 +1293,8 @@ properties:
                   description: |
                     The name of the schema.
                   required: true
+  - name: locked
+    type: Boolean
+    send_empty_value: true
+    description: |
+      Indicates whether the flow is locked for changes. If the flow is locked, modifications to the flow will be rejected.
