@@ -24,7 +24,7 @@ class VcrDetails(private val providerName: String, private val buildId: String, 
 
         // These hardcoded values affect the test runner's behaviour
         val testPrefix = "TestAcc"
-        val testTimeout = "12"
+        val testTimeout = maxTestHours.toString()
         val parallelism = DefaultParallelism
         val buildTimeout: Int = DefaultBuildTimeoutDuration
         val releaseDiffTest = false

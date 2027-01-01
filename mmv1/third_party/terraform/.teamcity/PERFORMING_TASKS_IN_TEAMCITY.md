@@ -80,8 +80,9 @@ To do this you should:
   * Change parameters for the Custom Build you're preparing to launch
     * Click the `Parameters` tab
     * Edit the value of configuration parameters or environment variables as needed.
-      * `TEST_PREFIX` - change this to restrict which tests are run
-      * `PARALLELISM` - controls the number of tests run in parallel. Service-package builds default to 20, with lower per-service limits defined in `components/inputs/per_service_parallelism.kt`. Set a positive integer in a Custom Build to override the default or a package limit.
+      * `TEST_PREFIX` - for non-sweeper builds, use `TestAcc` or up to 100 comma-separated exact acceptance test names (4096 bytes total, no spaces). Missing or duplicate names fail the selection.
+      * `TIMEOUT` - choose 1 to 12 hours.
+      * `PARALLELISM` - custom runs can reduce concurrency, not exceed the configured value. Service packages allow up to 20 unless [a lower limit applies](components/inputs/per_service_parallelism.kt). VCR allows up to 6.
       * `The version of Terraform Core which should be...` - change this to a valid version number of Terraform to be downloaded and used in the build.
 * When you've finished customising your build, click "Run Build" at the bottom of the modal.
 
@@ -111,8 +112,7 @@ There are two build configurations in this project: one for using hashicorp/terr
 The VCR recording feature allows you to run tests across multiple service packages at once, if needed. The tests are run using the same command as the [Makefile's `testacc` target](https://github.com/hashicorp/terraform-provider-google/blob/6f7a4648aef25bce130817c38556dabbe8265bc3/GNUmakefile#L17-L18), so the values you need to set in custom builds should be familiar:
 
 * TEST - Controls which folders are scanned for tests to run. This defaults to `./google-beta/services/...` but you can make the build faster by specifying a single service package like `./google-beta/services/pubsub`, if possible.
-* TESTARGS - Controls which tests are scanned for. The value defaults to `-run=%TEST_PREFIX%`, where TEST_PREFIX is `TestAcc`. You can change the value of either TEST_PREFIX or TESTARGs to achieve the same outcome.
-    * When running a list of tests I recommend editing `TESTARGS` directly, e.g. changing the value to `-run=(TestAccTest1|TestAccTest2|etc...)`
+* TEST_PREFIX - Use `TestAcc` or comma-separated exact test names, e.g. `TestAccTest1,TestAccTest2`. Remove saved `TESTARGS` overrides.
 * VCR_MODE - this defaults to `RECORDING`, but you can change it to `REPLAYING`.
 
 NOTE: VCR_PATH is already set and doesn't need to be altered.

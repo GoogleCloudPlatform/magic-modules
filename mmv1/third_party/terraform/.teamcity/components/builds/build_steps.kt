@@ -121,14 +121,64 @@ fun BuildSteps.runSweepers(sweeperStepName: String) {
     })
 }
 
-// RunAcceptanceTests runs tests for a given directory, using either:
-// - TeamCity's test runner - stops remaining tests after a failure
-// - jen20/teamcity-go-test - allows tests to continue after a failure, and requires a test binary
-fun BuildSteps.runAcceptanceTests() {
+private val compileDiffRunner = """
+    module=$(go env GOMOD)
+    root=$(dirname "${'$'}module")
+    (cd "${'$'}root" && go build -o teamcity-diff-test ./scripts/teamcitytestscripts)
+""".trimIndent()
+
+fun testInputChecks(maxParallelism: Int) = """
+    set -euo pipefail
+    unset GOOGLE_CREDENTIALS_GCS
+    export LC_ALL=C
+    [[ "${'$'}PARALLELISM" =~ ^[1-9][0-9]?$ && "${'$'}PARALLELISM" -le $maxParallelism ]] || { echo "Expected PARALLELISM 1-$maxParallelism"; exit 1; }
+    [[ "${'$'}TIMEOUT" =~ ^[1-9][0-9]?$ && "${'$'}TIMEOUT" -le $maxTestHours ]] || { echo "Expected TIMEOUT 1-$maxTestHours"; exit 1; }
+    [[ ${'$'}{#TEST_PREFIX} -le 4096 && "${'$'}TEST_PREFIX" =~ ^($testSelectorPattern)$ ]] || { echo "Invalid TEST_PREFIX"; exit 1; }
+    pattern='^TestAcc'
+    if [[ "${'$'}TEST_PREFIX" != TestAcc ]]; then
+        pattern="^(${'$'}{TEST_PREFIX//,/|})$"
+    fi
+""".trimIndent()
+
+private val checkRequestedTests = """
+    IFS=, read -ra requested <<< "${'$'}TEST_PREFIX"
+    seen=","
+    for name in "${'$'}{requested[@]}"; do
+        [[ "${'$'}seen" != *",${'$'}name,"* ]] || { echo "Duplicate test: ${'$'}name" >&2; exit 1; }
+        grep -Fxq -- "${'$'}name" <<< "${'$'}listing" || { echo "Missing test: ${'$'}name" >&2; exit 1; }
+        seen+="${'$'}name,"
+    done
+""".trimIndent()
+
+// Go fails before discovery in directories without Go files.
+private val checkPackageFiles = """
+    if ! compgen -G './*_test.go' > /dev/null; then
+        echo "No Go test files in this package"
+        [[ "${'$'}TEST_PREFIX" == TestAcc ]] || exit 1
+        exit 0
+    fi
+""".trimIndent()
+
+fun directGoTest(target: String, output: String = "") = """
+    if [[ "${'$'}TEST_PREFIX" != TestAcc ]]; then
+        listing=$(go test $target -list "${'$'}pattern")
+        ${checkRequestedTests.prependIndent("        ").trimStart()}
+    fi
+    go test $target -v -run="${'$'}pattern" -timeout="${'$'}{TIMEOUT}h" -test.parallel="${'$'}PARALLELISM" $output
+""".trimIndent()
+
+private fun BuildSteps.runPackageTests(maxParallelism: Int, testStepName: String, runnerName: String, runner: String, setup: String = "") {
+    val validateTestInputs = testInputChecks(maxParallelism)
     if (UseTeamCityGoTest) {
         step(ScriptBuildStep {
-            name = "Run Tests"
-            scriptContent = "go test -v \"%PACKAGE_PATH%\" -timeout=\"%TIMEOUT%h\" -test.parallel=\"%PARALLELISM%\" -run=\"%TEST_PREFIX%\" -json"
+            name = testStepName
+            workingDir = "%PACKAGE_PATH%"
+            scriptContent = """
+                #!/bin/bash
+                ${validateTestInputs.prependIndent("                ").trimStart()}
+                ${checkPackageFiles.prependIndent("                ").trimStart()}
+                ${directGoTest(".", "-json").prependIndent("                ").trimStart()}
+            """.trimIndent()
         })
     } else {
         step(ScriptBuildStep {
@@ -136,39 +186,47 @@ fun BuildSteps.runAcceptanceTests() {
             workingDir = "%PACKAGE_PATH%"
             scriptContent = """
                 #!/bin/bash
-                export TEST_FILE_COUNT=$(ls ./*_test.go | wc -l)
-                if test ${'$'}TEST_FILE_COUNT -gt "0"; then
-                    echo "Compiling test binary"
-                    go test -c -o test-binary
-                else
-                    echo "Skipping compilation of test binary; no Go test files found"
-                fi
+                ${validateTestInputs.prependIndent("                ").trimStart()}
+                rm -f ./test-binary
+                ${checkPackageFiles.prependIndent("                ").trimStart()}
+                go test -c -o test-binary
             """.trimIndent()
         })
 
         step(ScriptBuildStep {
-            name = "Run via jen20/teamcity-go-test"
+            name = runnerName
             workingDir = "%PACKAGE_PATH%"
             scriptContent = """
                 #!/bin/bash
-                if ! test -f "./test-binary"; then
-                  echo "Skipping test execution; file ./test-binary does not exist."
-                  exit 0
+                ${validateTestInputs.prependIndent("                ").trimStart()}
+                if [[ ! -f ./test-binary ]]; then
+                    ${checkPackageFiles.prependIndent("                    ").trimStart()}
+                    has_tests=$(go list -f '{{if or .TestGoFiles .XTestGoFiles}}yes{{else}}no{{end}}' .)
+                    if [[ "${'$'}TEST_PREFIX" == TestAcc && "${'$'}has_tests" == no ]]; then
+                        echo "No test files in this package"
+                        exit 0
+                    fi
+                    echo "Missing test-binary for ${'$'}TEST_PREFIX" >&2
+                    exit 1
                 fi
-                
-                export TEST_COUNT=${'$'}(./test-binary -test.list="%TEST_PREFIX%" | wc -l)
-                echo "Found ${'$'}{TEST_COUNT} tests that match the given test prefix %TEST_PREFIX%"
-                if test ${'$'}TEST_COUNT -le "0"; then
-                  echo "Skipping test execution; no tests to run"
-                  exit 0
+                listing=$(./test-binary -test.list="${'$'}pattern")
+                if [[ "${'$'}TEST_PREFIX" != TestAcc ]]; then
+                    ${checkRequestedTests.prependIndent("                    ").trimStart()}
+                elif [[ -z "${'$'}listing" ]]; then
+                    echo "No acceptance tests in this package"
+                    exit 0
                 fi
-                
-                echo "Starting tests"  
-                ./test-binary -test.list="%TEST_PREFIX%" | teamcity-go-test -test ./test-binary -parallelism "%PARALLELISM%" -timeout "%TIMEOUT%h"
+                while IFS= read -r name; do
+                    [[ "${'$'}name" =~ ^TestAcc[A-Za-z0-9_]*$ ]] || { echo "Unexpected discovery output"; exit 1; }
+                done <<< "${'$'}listing"
+                ${setup.prependIndent("                ").trimStart()}
+                $runner -test ./test-binary -parallelism "${'$'}PARALLELISM" -timeout "${'$'}{TIMEOUT}h" <<< "${'$'}listing"
             """.trimIndent()
         })
     }
 }
+
+fun BuildSteps.runAcceptanceTests(parallelism: Int) = runPackageTests(parallelism, "Run Tests", "Run via jen20/teamcity-go-test", "teamcity-go-test")
 
 fun BuildSteps.saveArtifactsToGCS() {
     step(ScriptBuildStep {
@@ -274,54 +332,7 @@ fun BuildSteps.archiveArtifactsIfOverLimit() {
     })
 }
 
-fun BuildSteps.runDiffTests() {
-    if (UseTeamCityGoTest) {
-        step(ScriptBuildStep {
-            name = "Run Diff Tests"
-            scriptContent = "go test -v \"%PACKAGE_PATH%\" -timeout=\"%TIMEOUT%h\" -test.parallel=\"%PARALLELISM%\" -run=\"%TEST_PREFIX%\" -json"
-        })
-    } else {
-        step(ScriptBuildStep {
-            name = "Compile Test Binary"
-            workingDir = "%PACKAGE_PATH%"
-            scriptContent = """
-                #!/bin/bash
-                export TEST_FILE_COUNT=$(ls ./*_test.go | wc -l)
-                if test ${'$'}TEST_FILE_COUNT -gt "0"; then
-                    echo "Compiling test binary"
-                    go test -c -o test-binary
-                else
-                    echo "Skipping compilation of test binary; no Go test files found"
-                fi
-            """.trimIndent()
-        })
-
-        step(ScriptBuildStep {
-            name = "Run via scripts/teamcitytestscripts/teamcity-diff-test"
-            workingDir = "%PACKAGE_PATH%"
-            scriptContent = """
-                #!/bin/bash
-                if ! test -f "./test-binary"; then
-                    echo "Skipping test execution; file ./test-binary does not exist."
-                    exit 0
-                fi
-                
-                echo "Compiling teamcity-diff-test..."
-                pushd ../../../scripts/teamcitytestscripts > /dev/null
-                go build -o ../../teamcity-diff-test .
-                popd > /dev/null
-
-
-                export TEST_COUNT=${'$'}(./test-binary -test.list="%TEST_PREFIX%" | wc -l)
-                echo "Found ${'$'}{TEST_COUNT} tests that match the given test prefix %TEST_PREFIX%"
-                if test ${'$'}TEST_COUNT -le "0"; then
-                    echo "Skipping test execution; no tests to run"
-                    exit 0
-                fi
-                
-                echo "Starting tests"
-                ./test-binary -test.list="%TEST_PREFIX%" | ../../../teamcity-diff-test -test ./test-binary -parallelism "%PARALLELISM%" -timeout "%TIMEOUT%h"
-            """.trimIndent()
-        })
-    }
-}
+fun BuildSteps.runDiffTests(parallelism: Int) = runPackageTests(
+    parallelism, "Run Diff Tests", "Run via scripts/teamcitytestscripts/teamcity-diff-test",
+    "\"${'$'}root/teamcity-diff-test\"", compileDiffRunner
+)
