@@ -264,6 +264,7 @@ fun ParametrizedWithType.vcrEnvironmentVariables(config: AccTestConfiguration, p
     text("env.TESTARGS", "-run=%TEST_PREFIX%")
     hiddenVariable("env.GOOGLE_INFRA_PROJECT", config.infraProject, "The project that's linked to the GCS bucket storing VCR cassettes")
     hiddenVariable("env.VCR_BUCKET_NAME", config.vcrBucketName, "The name of the GCS bucket storing VCR cassettes")
+    hiddenVariable("env.TC_BRANCH", "%teamcity.build.branch%", "Build branch")
 }
 
 // ParametrizedWithType.terraformLoggingParameters sets environment variables and build parameters that
