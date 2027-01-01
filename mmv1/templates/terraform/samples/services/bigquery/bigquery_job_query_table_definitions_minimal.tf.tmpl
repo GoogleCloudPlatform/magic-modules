@@ -1,0 +1,28 @@
+resource "google_storage_bucket" "bucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+  force_destroy               = true
+}
+
+resource "google_storage_bucket_object" "parquet" {
+  name   = "data.parquet"
+  bucket = google_storage_bucket.bucket.name
+  source = "./test-fixtures/test.parquet.gzip"
+}
+
+resource "google_bigquery_job" "{{$.PrimaryResourceId}}" {
+  job_id = "{{index $.ResourceIdVars "job_id"}}"
+
+  query {
+    query             = "SELECT 1"
+    use_legacy_sql    = false
+    write_disposition = "WRITE_TRUNCATE"
+
+    table_definitions {
+      table_id      = "ext_parquet"
+      source_format = "PARQUET"
+      source_uris   = ["gs://${google_storage_bucket.bucket.name}/${google_storage_bucket_object.parquet.name}"]
+    }
+  }
+}

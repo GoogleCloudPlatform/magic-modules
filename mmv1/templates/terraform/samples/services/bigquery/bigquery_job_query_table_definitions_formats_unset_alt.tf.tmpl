@@ -1,0 +1,87 @@
+resource "google_storage_bucket" "bucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+  force_destroy               = true
+}
+
+resource "google_storage_bucket_object" "csv" {
+  name    = "data.csv"
+  bucket  = google_storage_bucket.bucket.name
+  content = "name,value\nalice,1\nbob,2\n"
+}
+
+resource "google_storage_bucket_object" "parquet" {
+  name   = "data.parquet"
+  bucket = google_storage_bucket.bucket.name
+  source = "./test-fixtures/test.parquet.gzip"
+}
+
+resource "google_storage_bucket_object" "hive" {
+  name   = "hive/dt=2024-01-01/data.parquet"
+  bucket = google_storage_bucket.bucket.name
+  source = "./test-fixtures/test.parquet.gzip"
+}
+
+resource "google_bigquery_job" "{{$.PrimaryResourceId}}" {
+  job_id = "{{index $.ResourceIdVars "job_id"}}"
+
+  query {
+    query             = "SELECT 1"
+    use_legacy_sql    = false
+    write_disposition = "WRITE_TRUNCATE"
+
+    table_definitions {
+      table_id      = "ext_csv_minimal"
+      source_format = "CSV"
+      source_uris   = ["gs://${google_storage_bucket.bucket.name}/${google_storage_bucket_object.csv.name}"]
+      schema = jsonencode({
+        fields = [
+          { name = "name", type = "STRING" },
+          { name = "value", type = "INTEGER" },
+        ]
+      })
+
+      csv_options {
+        encoding = "ISO-8859-1"
+      }
+    }
+
+    table_definitions {
+      table_id      = "ext_parquet_map"
+      source_format = "PARQUET"
+      source_uris   = ["gs://${google_storage_bucket.bucket.name}/${google_storage_bucket_object.parquet.name}"]
+
+      parquet_options {
+        map_target_type = "ARRAY_OF_STRUCT"
+      }
+    }
+
+    table_definitions {
+      table_id      = "ext_hive_rpf_only"
+      source_format = "PARQUET"
+      source_uris   = ["gs://${google_storage_bucket.bucket.name}/hive/*"]
+
+      hive_partitioning_options {
+        require_partition_filter = true
+      }
+    }
+
+    table_definitions {
+      table_id      = "ext_sheets_skip"
+      source_format = "GOOGLE_SHEETS"
+      source_uris   = ["https://docs.google.com/spreadsheets/d/1234567890abcdef"]
+      schema = jsonencode({
+        fields = [
+          { name = "name", type = "STRING" },
+        ]
+      })
+
+      google_sheets_options {
+        skip_leading_rows = 1
+      }
+    }
+  }
+
+  depends_on = [google_storage_bucket_object.hive]
+}
