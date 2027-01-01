@@ -1,0 +1,6 @@
+// Servers are always created running.
+if method := storageFtpServerStateMethod("ACTIVE", d.Get("desired_state").(string)); method != "" {
+	if err := modifyStorageFtpServerState(d, config, project, billingProject, userAgent, method, d.Timeout(schema.TimeoutCreate)); err != nil {
+		return err
+	}
+}

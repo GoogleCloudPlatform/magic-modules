@@ -1,0 +1,5 @@
+if stateMethod == "stop" {
+	if err := modifyStorageFtpServerState(d, config, project, billingProject, userAgent, stateMethod, d.Timeout(schema.TimeoutUpdate)); err != nil {
+		return err
+	}
+}
