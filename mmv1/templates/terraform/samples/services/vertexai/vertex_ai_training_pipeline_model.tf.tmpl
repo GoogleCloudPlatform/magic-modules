@@ -27,6 +27,16 @@ resource "google_vertex_ai_training_pipeline" "{{$.PrimaryResourceId}}" {
     version_description = "v1 initial release"
     version_aliases     = ["v1", "latest"]
     artifact_uri        = "gs://${google_storage_bucket.bucket.name}/model"
+    metadata_schema_uri = "gs://${google_storage_bucket.bucket.name}/metadata_schema.yaml"
+    metadata = jsonencode({
+      model_framework = "tensorflow"
+    })
+
+    predict_schemata {
+      instance_schema_uri   = "gs://${google_storage_bucket.bucket.name}/instance_schema.yaml"
+      parameters_schema_uri = "gs://${google_storage_bucket.bucket.name}/parameters_schema.yaml"
+      prediction_schema_uri = "gs://${google_storage_bucket.bucket.name}/prediction_schema.yaml"
+    }
 
     container_spec {
       image_uri     = "us-docker.pkg.dev/vertex-ai/prediction/tf2-cpu.2-8:latest"
