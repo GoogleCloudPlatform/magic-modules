@@ -1,0 +1,144 @@
+{{/* The license inside this block applies to this file
+  Copyright 2026 Google LLC. All Rights Reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License. */ -}}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+func integrationsIntegrationVersionUnmarkCty(v cty.Value) cty.Value {
+	if v.IsMarked() {
+		v, _ = v.Unmark()
+	}
+	return v
+}
+
+// integrationsIntegrationVersionExtractZeroValueType extracts explicit zero-value
+// oneof fields (boolean_value = false, double_value = 0, string_value = "") from a
+// raw cty ValueType block list (MaxItems: 1), because SDKv2's d.Get() map cannot
+// distinguish explicit Go zero values from unset optional attributes.
+// Every cty value is unmarked pre-order to handle sensitive variables and marked collections safely.
+func integrationsIntegrationVersionExtractZeroValueType(rawList cty.Value) map[string]interface{} {
+	rawList = integrationsIntegrationVersionUnmarkCty(rawList)
+	if rawList.IsNull() || !rawList.IsKnown() {
+		return nil
+	}
+	if !rawList.Type().IsListType() && !rawList.Type().IsTupleType() {
+		return nil
+	}
+	elems := rawList.AsValueSlice()
+	if len(elems) == 0 {
+		return nil
+	}
+	elem := integrationsIntegrationVersionUnmarkCty(elems[0])
+	if elem.IsNull() || !elem.IsKnown() || !elem.Type().IsObjectType() {
+		return nil
+	}
+	if elem.Type().HasAttribute("boolean_value") {
+		bv := integrationsIntegrationVersionUnmarkCty(elem.GetAttr("boolean_value"))
+		if !bv.IsNull() && bv.IsKnown() && bv.Type() == cty.Bool && bv.False() {
+			return map[string]interface{}{"booleanValue": false}
+		}
+	}
+	if elem.Type().HasAttribute("double_value") {
+		dv := integrationsIntegrationVersionUnmarkCty(elem.GetAttr("double_value"))
+		if !dv.IsNull() && dv.IsKnown() && dv.Type() == cty.Number {
+			if f, _ := dv.AsBigFloat().Float64(); f == 0 {
+				return map[string]interface{}{"doubleValue": float64(0)}
+			}
+		}
+	}
+	if elem.Type().HasAttribute("string_value") {
+		sv := integrationsIntegrationVersionUnmarkCty(elem.GetAttr("string_value"))
+		if !sv.IsNull() && sv.IsKnown() && sv.Type() == cty.String && sv.AsString() == "" {
+			return map[string]interface{}{"stringValue": ""}
+		}
+	}
+	return nil
+}
+
+func integrationsIntegrationVersionZeroValueByDataType(dataType string) map[string]interface{} {
+	switch dataType {
+	case "BOOLEAN_VALUE":
+		return map[string]interface{}{"booleanValue": false}
+	case "DOUBLE_VALUE":
+		return map[string]interface{}{"doubleValue": float64(0)}
+	case "STRING_VALUE":
+		return map[string]interface{}{"stringValue": ""}
+	default:
+		return nil
+	}
+}
+
+func integrationsIntegrationVersionRawListElems(parent cty.Value, attr string) []cty.Value {
+	parent = integrationsIntegrationVersionUnmarkCty(parent)
+	if parent.IsNull() || !parent.IsKnown() || !parent.Type().IsObjectType() || !parent.Type().HasAttribute(attr) {
+		return nil
+	}
+	listVal := integrationsIntegrationVersionUnmarkCty(parent.GetAttr(attr))
+	if listVal.IsNull() || !listVal.IsKnown() || (!listVal.Type().IsListType() && !listVal.Type().IsTupleType()) {
+		return nil
+	}
+	return listVal.AsValueSlice()
+}
+
+// integrationsIntegrationVersionRawTaskParamZeroValue looks up the configured (taskID, paramKey)
+// entry in rawCfg and returns any explicit zero-value scalar from its value block. The boolean
+// result reports whether the matching task parameter's value block was available and known in
+// rawCfg (so callers only fall back to API placeholder matching when raw config is unavailable).
+func integrationsIntegrationVersionRawTaskParamZeroValue(rawCfg cty.Value, taskID, paramKey string) (map[string]interface{}, bool) {
+	rawCfg = integrationsIntegrationVersionUnmarkCty(rawCfg)
+	if rawCfg.IsNull() || !rawCfg.IsKnown() || !rawCfg.Type().IsObjectType() {
+		return nil, false
+	}
+	for _, rawTask := range integrationsIntegrationVersionRawListElems(rawCfg, "task_configs") {
+		rt := integrationsIntegrationVersionUnmarkCty(rawTask)
+		if rt.IsNull() || !rt.IsKnown() || !rt.Type().IsObjectType() || !rt.Type().HasAttribute("task_id") {
+			continue
+		}
+		tid := integrationsIntegrationVersionUnmarkCty(rt.GetAttr("task_id"))
+		if tid.IsNull() || !tid.IsKnown() || tid.Type() != cty.String || tid.AsString() != taskID {
+			continue
+		}
+		for _, rawParam := range integrationsIntegrationVersionRawListElems(rt, "parameters") {
+			rp := integrationsIntegrationVersionUnmarkCty(rawParam)
+			if rp.IsNull() || !rp.IsKnown() || !rp.Type().IsObjectType() || !rp.Type().HasAttribute("key") || !rp.Type().HasAttribute("value") {
+				continue
+			}
+			pk := integrationsIntegrationVersionUnmarkCty(rp.GetAttr("key"))
+			if pk.IsNull() || !pk.IsKnown() || pk.Type() != cty.String || pk.AsString() != paramKey {
+				continue
+			}
+			valAttr := integrationsIntegrationVersionUnmarkCty(rp.GetAttr("value"))
+			if valAttr.IsNull() || !valAttr.IsKnown() || (!valAttr.Type().IsListType() && !valAttr.Type().IsTupleType()) {
+				return nil, false
+			}
+			elems := valAttr.AsValueSlice()
+			if len(elems) == 0 {
+				return nil, true
+			}
+			elem := integrationsIntegrationVersionUnmarkCty(elems[0])
+			if elem.IsNull() || !elem.IsKnown() || !elem.Type().IsObjectType() {
+				return nil, false
+			}
+			for _, attr := range []string{"boolean_value", "double_value", "string_value"} {
+				if elem.Type().HasAttribute(attr) {
+					av := integrationsIntegrationVersionUnmarkCty(elem.GetAttr(attr))
+					if !av.IsKnown() {
+						return nil, false
+					}
+				}
+			}
+			return integrationsIntegrationVersionExtractZeroValueType(valAttr), true
+		}
+	}
+	return nil, false
+}
+{{- end }}

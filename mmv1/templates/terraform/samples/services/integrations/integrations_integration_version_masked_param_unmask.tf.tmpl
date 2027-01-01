@@ -1,0 +1,43 @@
+resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.Vars "location"}}"
+  integration = "{{index $.ResourceIdVars "integration_name"}}"
+  description = "Masked zero-value and unmasked task parameter update"
+
+  task_configs {
+    task         = "FieldMappingTask"
+    task_id      = "1"
+    display_name = "masked_task"
+
+    parameters {
+      key    = "secret_bool_false"
+      masked = true
+      value {
+        boolean_value = false
+      }
+    }
+
+    parameters {
+      key    = "secret_double_zero"
+      masked = true
+      value {
+        double_value = 0
+      }
+    }
+
+    parameters {
+      key    = "secret_str"
+      masked = false
+      value {
+        string_value = "my-plain-value"
+      }
+    }
+
+    parameters {
+      key    = "secret_str_empty"
+      masked = true
+      value {
+        string_value = ""
+      }
+    }
+  }
+}
