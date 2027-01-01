@@ -23,7 +23,10 @@ func TestAccDataSourceGoogleKmsKeyRing_basic(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDataSourceGoogleKmsKeyRing_basic(keyRingId),
-				Check:  resource.TestMatchResourceAttr("data.google_kms_key_ring.kms_key_ring", "id", regexp.MustCompile(bootstrapped.KeyRing.Name)),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestMatchResourceAttr("data.google_kms_key_ring.kms_key_ring", "id", regexp.MustCompile(bootstrapped.KeyRing.Name)),
+					resource.TestCheckResourceAttrSet("data.google_kms_key_ring.kms_key_ring", "create_time"),
+				),
 			},
 		},
 	})

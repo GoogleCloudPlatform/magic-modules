@@ -44,3 +44,5 @@ In addition to the arguments listed above, the following computed attributes are
 exported:
 
 * `id` - The identifier of the created KeyRing. Its format is `projects/{projectId}/locations/{location}/keyRings/{keyRingName}`.
+
+* `create_time` - The time at which this KeyRing was created.
