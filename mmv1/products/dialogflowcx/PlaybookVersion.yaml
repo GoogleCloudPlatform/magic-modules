@@ -1,0 +1,1331 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: PlaybookVersion
+description: |
+  Playbook version is a snapshot of the playbook at certain timestamp.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/dialogflow/cx/docs
+  api: https://docs.cloud.google.com/dialogflow/cx/docs/reference/rest/v3/projects.locations.agents.playbooks.versions
+base_url: '{{parent}}/versions'
+immutable: true
+id_format: '{{parent}}/versions/{{name}}'
+import_format:
+  - '{{%parent}}/versions/{{name}}'
+timeouts:
+  insert_minutes: 40
+  delete_minutes: 20
+# Parent-scoped resource with dynamic regional host rewrite; deleted when parent agent is swept.
+exclude_sweeper: true
+custom_code:
+  pre_create: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  pre_read: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  pre_delete: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/dialogflow_cx_set_location.go.tmpl
+samples:
+  - name: dialogflowcx_playbook_version_basic
+    primary_resource_id: playbook_version
+    steps:
+      - name: dialogflowcx_playbook_version_basic
+        resource_id_vars:
+          agent_name: dialogflowcx-agent-basic
+  - name: dialogflowcx_playbook_version_full
+    primary_resource_id: playbook_version
+    steps:
+      - name: dialogflowcx_playbook_version_full
+        resource_id_vars:
+          agent_name: dialogflowcx-agent-full
+parameters:
+  - name: parent
+    type: String
+    description: |
+      The playbook to create a version for.
+      Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/playbooks/<PlaybookID>`.
+    url_param_only: true
+    immutable: true
+    required: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The unique identifier of the playbook version (short `<VersionID>` extracted from the full resource name; see `id` for the full `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/playbooks/<PlaybookID>/versions/<VersionID>` format).
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+  - name: description
+    type: String
+    description: |
+      The description of the playbook version.
+  - name: playbook
+    type: NestedObject
+    description: |
+      Snapshot of the playbook when the playbook version is created.
+    output: true
+    properties:
+      - name: name
+        type: String
+        description: |
+          The unique identifier of the playbook.
+          Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/playbooks/<PlaybookID>`.
+        output: true
+      - name: displayName
+        type: String
+        description: |
+          The human-readable name of the playbook, unique within an agent.
+        output: true
+      - name: goal
+        type: String
+        description: |
+          High level description of the goal the playbook intends to accomplish.
+        output: true
+      - name: inputParameterDefinitions
+        type: Array
+        description: |
+          Defined structured input parameters for this playbook.
+        output: true
+        item_type:
+          type: NestedObject
+          output: true
+          properties:
+            - name: name
+              type: String
+              description: |
+                Name of parameter.
+              output: true
+            # 'type' is deprecated in the API (superseded by 'typeSchema') and omitted on this new resource.
+            - name: typeSchema
+              type: NestedObject
+              description: |
+                Type schema of parameter.
+              output: true
+              properties:
+                - name: inlineSchema
+                  type: NestedObject
+                  description: |
+                    Set if this is an inline schema definition.
+                  output: true
+                  properties:
+                    - name: type
+                      type: String
+                      description: |
+                        Data type of the schema. Possible values: `STRING`, `NUMBER`, `BOOLEAN`, `ARRAY`.
+                        See [DataType](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rest/v3/ParameterDefinition#DataType) for valid values.
+                      output: true
+                    - name: items
+                      type: JsonValue
+                      description: |
+                        Schema of the elements if this is an ARRAY type.
+                        This field uses JSON data as a string.
+                      output: true
+                - name: schemaReference
+                  type: NestedObject
+                  description: |
+                    Set if this is a schema reference.
+                  output: true
+                  properties:
+                    - name: tool
+                      type: String
+                      description: |
+                        The tool that contains this schema definition.
+                        Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/tools/<ToolID>`.
+                      output: true
+                    - name: schema
+                      type: String
+                      description: |
+                        The name of the schema.
+                      output: true
+            - name: description
+              type: String
+              description: |
+                Human-readable description of the parameter. Limited to 300 characters.
+              output: true
+      - name: outputParameterDefinitions
+        type: Array
+        description: |
+          Defined structured output parameters for this playbook.
+        output: true
+        item_type:
+          type: NestedObject
+          output: true
+          properties:
+            - name: name
+              type: String
+              description: |
+                Name of parameter.
+              output: true
+            # 'type' is deprecated in the API (superseded by 'typeSchema') and omitted on this new resource.
+            - name: typeSchema
+              type: NestedObject
+              description: |
+                Type schema of parameter.
+              output: true
+              properties:
+                - name: inlineSchema
+                  type: NestedObject
+                  description: |
+                    Set if this is an inline schema definition.
+                  output: true
+                  properties:
+                    - name: type
+                      type: String
+                      description: |
+                        Data type of the schema. Possible values: `STRING`, `NUMBER`, `BOOLEAN`, `ARRAY`.
+                        See [DataType](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rest/v3/ParameterDefinition#DataType) for valid values.
+                      output: true
+                    - name: items
+                      type: JsonValue
+                      description: |
+                        Schema of the elements if this is an ARRAY type.
+                        This field uses JSON data as a string.
+                      output: true
+                - name: schemaReference
+                  type: NestedObject
+                  description: |
+                    Set if this is a schema reference.
+                  output: true
+                  properties:
+                    - name: tool
+                      type: String
+                      description: |
+                        The tool that contains this schema definition.
+                        Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/tools/<ToolID>`.
+                      output: true
+                    - name: schema
+                      type: String
+                      description: |
+                        The name of the schema.
+                      output: true
+            - name: description
+              type: String
+              description: |
+                Human-readable description of the parameter. Limited to 300 characters.
+              output: true
+      - name: instruction
+        type: NestedObject
+        description: |
+          Instruction to accomplish target goal.
+        output: true
+        properties:
+          - name: guidelines
+            type: String
+            description: |
+              General guidelines for the playbook. These are unstructured instructions that are not directly part of the goal, e.g. "Always be polite". It's valid for this text to be long and used instead of steps altogether.
+            output: true
+          - name: steps
+            type: Array
+            description: |
+              Ordered list of step by step execution instructions to accomplish target goal.
+            output: true
+            item_type:
+              type: NestedObject
+              output: true
+              properties:
+                - name: steps
+                  type: JsonValue
+                  description: |
+                    Sub-processing needed to execute the current step.
+                    This field uses JSON data as a string representing the structure documented in [Step](https://cloud.google.com/dialogflow/cx/docs/reference/rest/v3/projects.locations.agents.playbooks#step).
+                  output: true
+                - name: text
+                  type: String
+                  description: |
+                    Step instruction in text format.
+                  output: true
+      - name: tokenCount
+        type: String
+        description: |
+          Estimated number of tokens current playbook takes when sent to the LLM.
+        output: true
+      - name: createTime
+        type: Time
+        description: |
+          The timestamp of initial playbook creation.
+          Uses RFC 3339, where generated output will always be Z-normalized and uses 0, 3, 6 or 9 fractional digits. Offsets other than "Z" are also accepted. Examples: "2014-10-02T15:01:23Z", "2014-10-02T15:01:23.045123456Z" or "2014-10-02T15:01:23+05:30".
+        output: true
+      - name: updateTime
+        type: Time
+        description: |
+          Last time the playbook was updated.
+          Uses RFC 3339, where generated output will always be Z-normalized and uses 0, 3, 6 or 9 fractional digits. Offsets other than "Z" are also accepted. Examples: "2014-10-02T15:01:23Z", "2014-10-02T15:01:23.045123456Z" or "2014-10-02T15:01:23+05:30".
+        output: true
+      - name: referencedPlaybooks
+        type: Array
+        description: |
+          The resource name of other playbooks referenced by the current playbook in the instructions.
+        output: true
+        item_type:
+          type: String
+          output: true
+      - name: referencedFlows
+        type: Array
+        description: |
+          The resource name of flows referenced by the current playbook in the instructions.
+        output: true
+        item_type:
+          type: String
+          output: true
+      - name: referencedTools
+        type: Array
+        description: |
+          The resource name of tools referenced by the current playbook in the instructions.
+        output: true
+        item_type:
+          type: String
+          output: true
+      - name: inlineActions
+        type: Array
+        description: |
+          Names of inline actions scoped to this playbook.
+        output: true
+        item_type:
+          type: String
+          output: true
+      - name: codeBlock
+        type: NestedObject
+        description: |
+          The playbook's scoped code block, which may implement handlers and actions.
+        output: true
+        properties:
+          - name: code
+            type: String
+            description: |
+              Source code of the block in Python.
+            output: true
+      - name: llmModelSettings
+        type: NestedObject
+        description: |
+          Llm model settings for the playbook.
+        output: true
+        properties:
+          - name: model
+            type: String
+            description: |
+              The selected LLM model.
+            output: true
+          - name: promptText
+            type: String
+            description: |
+              The custom prompt to use.
+            output: true
+      - name: handlers
+        type: Array
+        description: |
+          A list of registered handlers to execute based on the specified triggers.
+        output: true
+        item_type:
+          type: NestedObject
+          output: true
+          properties:
+            - name: eventHandler
+              type: NestedObject
+              description: |
+                A handler triggered by event.
+              output: true
+              properties:
+                - name: event
+                  type: String
+                  description: |
+                    The name of the event that triggers this handler.
+                  output: true
+                - name: condition
+                  type: String
+                  description: |
+                    The condition that must be satisfied to trigger this handler.
+                  output: true
+                - name: fulfillment
+                  type: NestedObject
+                  description: |
+                    The fulfillment to call when the event occurs.
+                  output: true
+                  properties:
+                    - name: messages
+                      type: Array
+                      description: |
+                        The list of rich message responses to present to the user.
+                      output: true
+                      item_type:
+                        type: NestedObject
+                        output: true
+                        properties:
+                          - name: channel
+                            type: String
+                            description: |
+                              The channel which the response is associated with.
+                            output: true
+                          # 'responseType' is omitted to match sibling Dialogflow CX resources (Flow, Page) and preserve GA/beta parity.
+                          - name: text
+                            type: NestedObject
+                            description: |
+                              Returns a text response.
+                            output: true
+                            properties:
+                              - name: text
+                                type: Array
+                                description: |
+                                  A collection of text responses.
+                                output: true
+                                item_type:
+                                  type: String
+                                  output: true
+                              - name: allowPlaybackInterruption
+                                type: Boolean
+                                description: |
+                                  Whether the playback of this message can be interrupted by the end user's speech and the client can then start the next Dialogflow request.
+                                output: true
+                          - name: payload
+                            type: JsonValue
+                            description: |
+                              Returns a response containing a custom, platform-specific payload.
+                            output: true
+                          - name: conversationSuccess
+                            type: NestedObject
+                            description: |
+                              Indicates that the conversation succeeded.
+                            output: true
+                            properties:
+                              - name: metadata
+                                type: JsonValue
+                                description: |
+                                  Custom metadata. Dialogflow doesn't impose any structure on this.
+                                output: true
+                          - name: outputAudioText
+                            type: NestedObject
+                            description: |
+                              A text or ssml response that is preferentially used for TTS output audio synthesis.
+                            output: true
+                            properties:
+                              - name: text
+                                type: String
+                                description: |
+                                  The raw text to be synthesized.
+                                output: true
+                              - name: ssml
+                                type: String
+                                description: |
+                                  The SSML text to be synthesized.
+                                output: true
+                              - name: allowPlaybackInterruption
+                                type: Boolean
+                                description: |
+                                  Whether the playback of this message can be interrupted by the end user's speech.
+                                output: true
+                          - name: liveAgentHandoff
+                            type: NestedObject
+                            description: |
+                              Hands off conversation to a human agent.
+                            output: true
+                            properties:
+                              - name: metadata
+                                type: JsonValue
+                                description: |
+                                  Custom metadata. Dialogflow doesn't impose any structure on this.
+                                output: true
+                          - name: endInteraction
+                            type: NestedObject
+                            description: |
+                              Signal that indicates interaction with the Dialogflow agent has ended.
+                            output: true
+                            allow_empty_object: true
+                            properties: []
+                          - name: playAudio
+                            type: NestedObject
+                            description: |
+                              Signal that the client should play an audio clip hosted at a client-specific URI.
+                            output: true
+                            properties:
+                              - name: audioUri
+                                type: String
+                                description: |
+                                  URI of the audio clip.
+                                output: true
+                              - name: allowPlaybackInterruption
+                                type: Boolean
+                                description: |
+                                  Whether the playback of this message can be interrupted by the end user's speech.
+                                output: true
+                          - name: mixedAudio
+                            type: NestedObject
+                            description: |
+                              An audio response message composed of both the synthesized Dialogflow agent responses and responses defined via play_audio.
+                            output: true
+                            properties:
+                              - name: segments
+                                type: Array
+                                description: |
+                                  Segments this audio response is composed of.
+                                output: true
+                                item_type:
+                                  type: NestedObject
+                                  output: true
+                                  properties:
+                                    - name: audio
+                                      type: String
+                                      description: |
+                                        Raw audio synthesized from the Dialogflow agent's response. A base64-encoded string.
+                                      output: true
+                                    - name: uri
+                                      type: String
+                                      description: |
+                                        Client-specific URI that points to an audio clip accessible to the client.
+                                      output: true
+                                    - name: allowPlaybackInterruption
+                                      type: Boolean
+                                      description: |
+                                        Whether the playback of this segment can be interrupted by the end user's speech.
+                                      output: true
+                          - name: telephonyTransferCall
+                            type: NestedObject
+                            description: |
+                              A signal that the client should transfer the phone call connected to this agent to a third-party endpoint.
+                            output: true
+                            properties:
+                              - name: phoneNumber
+                                type: String
+                                description: |
+                                  Transfer the call to a phone number in E.164 format.
+                                output: true
+                          - name: knowledgeInfoCard
+                            type: NestedObject
+                            description: |
+                              Represents info card for knowledge answers.
+                            output: true
+                            allow_empty_object: true
+                            properties: []
+                          - name: toolCall
+                            type: NestedObject
+                            description: |
+                              Returns the definition of a tool call that should be executed by the client.
+                            output: true
+                            properties:
+                              - name: tool
+                                type: String
+                                description: |
+                                  The tool associated with this call.
+                                output: true
+                              - name: action
+                                type: String
+                                description: |
+                                  The name of the tool's action associated with this call.
+                                output: true
+                              - name: inputParameters
+                                type: JsonValue
+                                description: |
+                                  The action's input parameters.
+                                output: true
+                    - name: webhook
+                      type: String
+                      description: |
+                        The webhook to call.
+                        Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/webhooks/<WebhookID>`.
+                      output: true
+                    - name: returnPartialResponses
+                      type: Boolean
+                      description: |
+                        Whether Dialogflow should return currently queued fulfillment response messages in streaming APIs.
+                      output: true
+                    - name: tag
+                      type: String
+                      description: |
+                        The value of this field will be populated in the WebhookRequest fulfillmentInfo.tag field by Dialogflow when the associated webhook is called.
+                      output: true
+                    - name: codeBlockFunction
+                      type: String
+                      description: |
+                        The name of the code block function to execute, if this is a code block fulfillment.
+                      output: true
+                    - name: setParameterActions
+                      type: Array
+                      description: |
+                        Set parameter values before executing the webhook.
+                      output: true
+                      item_type:
+                        type: NestedObject
+                        output: true
+                        properties:
+                          - name: parameter
+                            type: String
+                            description: |
+                              Display name of the parameter.
+                            output: true
+                          - name: value
+                            type: JsonValue
+                            description: |
+                              The new JSON-encoded value of the parameter.
+                            output: true
+                    - name: conditionalCases
+                      type: Array
+                      description: |
+                        Conditional cases for this fulfillment.
+                      output: true
+                      item_type:
+                        type: NestedObject
+                        output: true
+                        properties:
+                          - name: cases
+                            type: JsonValue
+                            description: |
+                              A JSON encoded list of cascading if-else conditions.
+                            output: true
+                    - name: advancedSettings
+                      type: NestedObject
+                      description: |
+                        Hierarchical advanced settings for this fulfillment.
+                      output: true
+                      properties:
+                        - name: audioExportGcsDestination
+                          type: NestedObject
+                          description: |
+                            If present, incoming audio is exported by Dialogflow to the configured Google Cloud Storage destination.
+                          output: true
+                          properties:
+                            - name: uri
+                              type: String
+                              description: |
+                                The Google Cloud Storage URI for the exported objects.
+                              output: true
+                        - name: speechSettings
+                          type: NestedObject
+                          description: |
+                            Settings for speech to text detection.
+                          output: true
+                          properties:
+                            - name: endpointerSensitivity
+                              type: Integer
+                              description: |
+                                Sensitivity of the speech model that detects the end of speech.
+                              output: true
+                            - name: noSpeechTimeout
+                              type: String
+                              description: |
+                                Timeout before detecting no speech.
+                              output: true
+                            - name: useTimeoutBasedEndpointing
+                              type: Boolean
+                              description: |
+                                Use timeout based endpointing, interpreting endpointer sensitivity as seconds of timeout value.
+                              output: true
+                            - name: models
+                              type: KeyValuePairs
+                              description: |
+                                Mapping from language to Speech-to-Text model.
+                              output: true
+                        - name: dtmfSettings
+                          type: NestedObject
+                          description: |
+                            Define behaviors for DTMF (dual tone multi frequency).
+                          output: true
+                          properties:
+                            - name: enabled
+                              type: Boolean
+                              description: |
+                                If true, incoming audio is processed for DTMF (dual tone multi frequency) events.
+                              output: true
+                            - name: maxDigits
+                              type: Integer
+                              description: |
+                                Max length of DTMF digits.
+                              output: true
+                            - name: finishDigit
+                              type: String
+                              description: |
+                                The digit that terminates a DTMF digit sequence.
+                              output: true
+                            - name: interdigitTimeoutDuration
+                              type: String
+                              description: |
+                                Interdigit timeout setting for matching dtmf input to regex.
+                              output: true
+                            - name: endpointingTimeoutDuration
+                              type: String
+                              description: |
+                                Endpoint timeout setting for matching dtmf input to regex.
+                              output: true
+                        - name: loggingSettings
+                          type: NestedObject
+                          description: |
+                            Settings for logging.
+                          output: true
+                          properties:
+                            - name: enableStackdriverLogging
+                              type: Boolean
+                              description: |
+                                Enables Google Cloud Logging.
+                              output: true
+                            - name: enableInteractionLogging
+                              type: Boolean
+                              description: |
+                                Enables DF Interaction logging.
+                              output: true
+                            - name: enableConsentBasedRedaction
+                              type: Boolean
+                              description: |
+                                Enables consent-based end-user input redaction.
+                              output: true
+                    - name: enableGenerativeFallback
+                      type: Boolean
+                      description: |
+                        If the flag is true, the agent will utilize LLM to generate a text response.
+                      output: true
+                    - name: generators
+                      type: Array
+                      description: |
+                        A list of Generators to be called during this fulfillment.
+                      output: true
+                      item_type:
+                        type: NestedObject
+                        output: true
+                        properties:
+                          - name: generator
+                            type: String
+                            description: |
+                              The generator to call.
+                              Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/generators/<GeneratorID>`.
+                            output: true
+                          - name: inputParameters
+                            type: KeyValuePairs
+                            description: |
+                              Map from placeholder parameter in the Generator to corresponding session parameters.
+                            output: true
+                          - name: outputParameter
+                            type: String
+                            description: |
+                              Output parameter which should contain the generator response.
+                            output: true
+            - name: lifecycleHandler
+              type: NestedObject
+              description: |
+                A handler triggered during specific lifecycle of the playbook execution.
+              output: true
+              properties:
+                - name: lifecycleStage
+                  type: String
+                  description: |
+                    The name of the lifecycle stage that triggers this handler. Supported values: `playbook-start`, `pre-action-selection`, `pre-action-execution`.
+                  output: true
+                - name: condition
+                  type: String
+                  description: |
+                    The condition that must be satisfied to trigger this handler.
+                  output: true
+                - name: fulfillment
+                  type: NestedObject
+                  description: |
+                    The fulfillment to call when this handler is triggered.
+                  output: true
+                  properties:
+                    - name: messages
+                      type: Array
+                      description: |
+                        The list of rich message responses to present to the user.
+                      output: true
+                      item_type:
+                        type: NestedObject
+                        output: true
+                        properties:
+                          - name: channel
+                            type: String
+                            description: |
+                              The channel which the response is associated with.
+                            output: true
+                          # 'responseType' is omitted to match sibling Dialogflow CX resources (Flow, Page) and preserve GA/beta parity.
+                          - name: text
+                            type: NestedObject
+                            description: |
+                              Returns a text response.
+                            output: true
+                            properties:
+                              - name: text
+                                type: Array
+                                description: |
+                                  A collection of text responses.
+                                output: true
+                                item_type:
+                                  type: String
+                                  output: true
+                              - name: allowPlaybackInterruption
+                                type: Boolean
+                                description: |
+                                  Whether the playback of this message can be interrupted by the end user's speech and the client can then start the next Dialogflow request.
+                                output: true
+                          - name: payload
+                            type: JsonValue
+                            description: |
+                              Returns a response containing a custom, platform-specific payload.
+                            output: true
+                          - name: conversationSuccess
+                            type: NestedObject
+                            description: |
+                              Indicates that the conversation succeeded.
+                            output: true
+                            properties:
+                              - name: metadata
+                                type: JsonValue
+                                description: |
+                                  Custom metadata. Dialogflow doesn't impose any structure on this.
+                                output: true
+                          - name: outputAudioText
+                            type: NestedObject
+                            description: |
+                              A text or ssml response that is preferentially used for TTS output audio synthesis.
+                            output: true
+                            properties:
+                              - name: text
+                                type: String
+                                description: |
+                                  The raw text to be synthesized.
+                                output: true
+                              - name: ssml
+                                type: String
+                                description: |
+                                  The SSML text to be synthesized.
+                                output: true
+                              - name: allowPlaybackInterruption
+                                type: Boolean
+                                description: |
+                                  Whether the playback of this message can be interrupted by the end user's speech.
+                                output: true
+                          - name: liveAgentHandoff
+                            type: NestedObject
+                            description: |
+                              Hands off conversation to a human agent.
+                            output: true
+                            properties:
+                              - name: metadata
+                                type: JsonValue
+                                description: |
+                                  Custom metadata. Dialogflow doesn't impose any structure on this.
+                                output: true
+                          - name: endInteraction
+                            type: NestedObject
+                            description: |
+                              Signal that indicates interaction with the Dialogflow agent has ended.
+                            output: true
+                            allow_empty_object: true
+                            properties: []
+                          - name: playAudio
+                            type: NestedObject
+                            description: |
+                              Signal that the client should play an audio clip hosted at a client-specific URI.
+                            output: true
+                            properties:
+                              - name: audioUri
+                                type: String
+                                description: |
+                                  URI of the audio clip.
+                                output: true
+                              - name: allowPlaybackInterruption
+                                type: Boolean
+                                description: |
+                                  Whether the playback of this message can be interrupted by the end user's speech.
+                                output: true
+                          - name: mixedAudio
+                            type: NestedObject
+                            description: |
+                              An audio response message composed of both the synthesized Dialogflow agent responses and responses defined via play_audio.
+                            output: true
+                            properties:
+                              - name: segments
+                                type: Array
+                                description: |
+                                  Segments this audio response is composed of.
+                                output: true
+                                item_type:
+                                  type: NestedObject
+                                  output: true
+                                  properties:
+                                    - name: audio
+                                      type: String
+                                      description: |
+                                        Raw audio synthesized from the Dialogflow agent's response. A base64-encoded string.
+                                      output: true
+                                    - name: uri
+                                      type: String
+                                      description: |
+                                        Client-specific URI that points to an audio clip accessible to the client.
+                                      output: true
+                                    - name: allowPlaybackInterruption
+                                      type: Boolean
+                                      description: |
+                                        Whether the playback of this segment can be interrupted by the end user's speech.
+                                      output: true
+                          - name: telephonyTransferCall
+                            type: NestedObject
+                            description: |
+                              A signal that the client should transfer the phone call connected to this agent to a third-party endpoint.
+                            output: true
+                            properties:
+                              - name: phoneNumber
+                                type: String
+                                description: |
+                                  Transfer the call to a phone number in E.164 format.
+                                output: true
+                          - name: knowledgeInfoCard
+                            type: NestedObject
+                            description: |
+                              Represents info card for knowledge answers.
+                            output: true
+                            allow_empty_object: true
+                            properties: []
+                          - name: toolCall
+                            type: NestedObject
+                            description: |
+                              Returns the definition of a tool call that should be executed by the client.
+                            output: true
+                            properties:
+                              - name: tool
+                                type: String
+                                description: |
+                                  The tool associated with this call.
+                                output: true
+                              - name: action
+                                type: String
+                                description: |
+                                  The name of the tool's action associated with this call.
+                                output: true
+                              - name: inputParameters
+                                type: JsonValue
+                                description: |
+                                  The action's input parameters.
+                                output: true
+                    - name: webhook
+                      type: String
+                      description: |
+                        The webhook to call.
+                        Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/webhooks/<WebhookID>`.
+                      output: true
+                    - name: returnPartialResponses
+                      type: Boolean
+                      description: |
+                        Whether Dialogflow should return currently queued fulfillment response messages in streaming APIs.
+                      output: true
+                    - name: tag
+                      type: String
+                      description: |
+                        The value of this field will be populated in the WebhookRequest fulfillmentInfo.tag field by Dialogflow when the associated webhook is called.
+                      output: true
+                    - name: codeBlockFunction
+                      type: String
+                      description: |
+                        The name of the code block function to execute, if this is a code block fulfillment.
+                      output: true
+                    - name: setParameterActions
+                      type: Array
+                      description: |
+                        Set parameter values before executing the webhook.
+                      output: true
+                      item_type:
+                        type: NestedObject
+                        output: true
+                        properties:
+                          - name: parameter
+                            type: String
+                            description: |
+                              Display name of the parameter.
+                            output: true
+                          - name: value
+                            type: JsonValue
+                            description: |
+                              The new JSON-encoded value of the parameter.
+                            output: true
+                    - name: conditionalCases
+                      type: Array
+                      description: |
+                        Conditional cases for this fulfillment.
+                      output: true
+                      item_type:
+                        type: NestedObject
+                        output: true
+                        properties:
+                          - name: cases
+                            type: JsonValue
+                            description: |
+                              A JSON encoded list of cascading if-else conditions.
+                            output: true
+                    - name: advancedSettings
+                      type: NestedObject
+                      description: |
+                        Hierarchical advanced settings for this fulfillment.
+                      output: true
+                      properties:
+                        - name: audioExportGcsDestination
+                          type: NestedObject
+                          description: |
+                            If present, incoming audio is exported by Dialogflow to the configured Google Cloud Storage destination.
+                          output: true
+                          properties:
+                            - name: uri
+                              type: String
+                              description: |
+                                The Google Cloud Storage URI for the exported objects.
+                              output: true
+                        - name: speechSettings
+                          type: NestedObject
+                          description: |
+                            Settings for speech to text detection.
+                          output: true
+                          properties:
+                            - name: endpointerSensitivity
+                              type: Integer
+                              description: |
+                                Sensitivity of the speech model that detects the end of speech.
+                              output: true
+                            - name: noSpeechTimeout
+                              type: String
+                              description: |
+                                Timeout before detecting no speech.
+                              output: true
+                            - name: useTimeoutBasedEndpointing
+                              type: Boolean
+                              description: |
+                                Use timeout based endpointing, interpreting endpointer sensitivity as seconds of timeout value.
+                              output: true
+                            - name: models
+                              type: KeyValuePairs
+                              description: |
+                                Mapping from language to Speech-to-Text model.
+                              output: true
+                        - name: dtmfSettings
+                          type: NestedObject
+                          description: |
+                            Define behaviors for DTMF (dual tone multi frequency).
+                          output: true
+                          properties:
+                            - name: enabled
+                              type: Boolean
+                              description: |
+                                If true, incoming audio is processed for DTMF (dual tone multi frequency) events.
+                              output: true
+                            - name: maxDigits
+                              type: Integer
+                              description: |
+                                Max length of DTMF digits.
+                              output: true
+                            - name: finishDigit
+                              type: String
+                              description: |
+                                The digit that terminates a DTMF digit sequence.
+                              output: true
+                            - name: interdigitTimeoutDuration
+                              type: String
+                              description: |
+                                Interdigit timeout setting for matching dtmf input to regex.
+                              output: true
+                            - name: endpointingTimeoutDuration
+                              type: String
+                              description: |
+                                Endpoint timeout setting for matching dtmf input to regex.
+                              output: true
+                        - name: loggingSettings
+                          type: NestedObject
+                          description: |
+                            Settings for logging.
+                          output: true
+                          properties:
+                            - name: enableStackdriverLogging
+                              type: Boolean
+                              description: |
+                                Enables Google Cloud Logging.
+                              output: true
+                            - name: enableInteractionLogging
+                              type: Boolean
+                              description: |
+                                Enables DF Interaction logging.
+                              output: true
+                            - name: enableConsentBasedRedaction
+                              type: Boolean
+                              description: |
+                                Enables consent-based end-user input redaction.
+                              output: true
+                    - name: enableGenerativeFallback
+                      type: Boolean
+                      description: |
+                        If the flag is true, the agent will utilize LLM to generate a text response.
+                      output: true
+                    - name: generators
+                      type: Array
+                      description: |
+                        A list of Generators to be called during this fulfillment.
+                      output: true
+                      item_type:
+                        type: NestedObject
+                        output: true
+                        properties:
+                          - name: generator
+                            type: String
+                            description: |
+                              The generator to call.
+                              Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/generators/<GeneratorID>`.
+                            output: true
+                          - name: inputParameters
+                            type: KeyValuePairs
+                            description: |
+                              Map from placeholder parameter in the Generator to corresponding session parameters.
+                            output: true
+                          - name: outputParameter
+                            type: String
+                            description: |
+                              Output parameter which should contain the generator response.
+                            output: true
+      - name: playbookType
+        type: String
+        description: |
+          Type of the playbook. Possible values: `TASK`, `ROUTINE`.
+          See [PlaybookType](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rest/v3/projects.locations.agents.playbooks#Playbook.PlaybookType) for valid values.
+        output: true
+  - name: examples
+    type: Array
+    description: |
+      Snapshot of the examples belonging to the playbook when the playbook version is created.
+    output: true
+    item_type:
+      type: NestedObject
+      output: true
+      properties:
+        - name: name
+          type: String
+          description: |
+            The unique identifier of the playbook example.
+            Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/playbooks/<PlaybookID>/examples/<ExampleID>`.
+          output: true
+        - name: playbookInput
+          type: NestedObject
+          description: |
+            The input to the playbook in the example.
+          output: true
+          properties:
+            - name: precedingConversationSummary
+              type: String
+              description: |
+                Summary string of the preceding conversation for the child playbook invocation.
+              output: true
+        - name: playbookOutput
+          type: NestedObject
+          description: |
+            The output of the playbook in the example.
+          output: true
+          properties:
+            - name: executionSummary
+              type: String
+              description: |
+                Summary string of the execution result of the child playbook.
+              output: true
+        - name: actions
+          type: Array
+          description: |
+            The ordered list of actions performed by the end user and the Dialogflow agent.
+          output: true
+          item_type:
+            type: NestedObject
+            output: true
+            properties:
+              - name: userUtterance
+                type: NestedObject
+                description: |
+                  Agent obtained a message from the customer.
+                output: true
+                properties:
+                  - name: text
+                    type: String
+                    description: |
+                      Message content in text.
+                    output: true
+              - name: agentUtterance
+                type: NestedObject
+                description: |
+                  Action performed by the agent as a message.
+                output: true
+                properties:
+                  - name: text
+                    type: String
+                    description: |
+                      Message content in text.
+                    output: true
+              - name: toolUse
+                type: NestedObject
+                description: |
+                  Action performed on behalf of the agent by calling a plugin tool.
+                output: true
+                properties:
+                  - name: tool
+                    type: String
+                    description: |
+                      The tool that should be used.
+                      Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/tools/<ToolID>`.
+                    output: true
+                  - name: displayName
+                    type: String
+                    description: |
+                      The display name of the tool.
+                    output: true
+                  - name: action
+                    type: String
+                    description: |
+                      Name of the action to be called during the tool use.
+                    output: true
+                  - name: inputActionParameters
+                    type: JsonValue
+                    description: |
+                      JSON-encoded object of input parameters for the action.
+                    output: true
+                  - name: outputActionParameters
+                    type: JsonValue
+                    description: |
+                      JSON-encoded object of output parameters generated by the action.
+                    output: true
+              - name: playbookInvocation
+                type: NestedObject
+                description: |
+                  Action performed on behalf of the agent by invoking a child playbook.
+                output: true
+                properties:
+                  - name: playbook
+                    type: String
+                    description: |
+                      The unique identifier of the playbook.
+                      Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/playbooks/<PlaybookID>`.
+                    output: true
+                  - name: displayName
+                    type: String
+                    description: |
+                      The display name of the playbook.
+                    output: true
+                  - name: playbookInput
+                    type: NestedObject
+                    description: |
+                      Input of the child playbook invocation.
+                    output: true
+                    properties:
+                      - name: precedingConversationSummary
+                        type: String
+                        description: |
+                          Summary string of the preceding conversation for the child playbook invocation.
+                        output: true
+                  - name: playbookOutput
+                    type: NestedObject
+                    description: |
+                      Output of the child playbook invocation.
+                    output: true
+                    properties:
+                      - name: executionSummary
+                        type: String
+                        description: |
+                          Summary string of the execution result of the child playbook.
+                        output: true
+                  - name: playbookState
+                    type: String
+                    description: |
+                      Playbook invocation's output state. Possible values: `OUTPUT_STATE_OK`, `OUTPUT_STATE_CANCELLED`, `OUTPUT_STATE_FAILED`, `OUTPUT_STATE_ESCALATED`, `OUTPUT_STATE_PENDING`.
+                      See [OutputState](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rest/v3/projects.locations.agents.playbooks.examples#Example.OutputState) for valid values.
+                    output: true
+              - name: flowInvocation
+                type: NestedObject
+                description: |
+                  Action performed on behalf of the agent by invoking a CX flow.
+                output: true
+                properties:
+                  - name: flow
+                    type: String
+                    description: |
+                      The unique identifier of the flow.
+                      Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/flows/<FlowID>`.
+                    output: true
+                  - name: displayName
+                    type: String
+                    description: |
+                      The display name of the flow.
+                    output: true
+                  - name: flowState
+                    type: String
+                    description: |
+                      Flow invocation's output state. Possible values: `OUTPUT_STATE_OK`, `OUTPUT_STATE_CANCELLED`, `OUTPUT_STATE_FAILED`, `OUTPUT_STATE_ESCALATED`, `OUTPUT_STATE_PENDING`.
+                      See [OutputState](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rest/v3/projects.locations.agents.playbooks.examples#Example.OutputState) for valid values.
+                    output: true
+              - name: playbookTransition
+                type: NestedObject
+                description: |
+                  Action performed on behalf of the agent by transitioning to a target playbook.
+                output: true
+                properties:
+                  - name: playbook
+                    type: String
+                    description: |
+                      The unique identifier of the playbook.
+                      Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/playbooks/<PlaybookID>`.
+                    output: true
+                  - name: displayName
+                    type: String
+                    description: |
+                      The display name of the playbook.
+                    output: true
+              - name: flowTransition
+                type: NestedObject
+                description: |
+                  Action performed on behalf of the agent by transitioning to a target CX flow.
+                output: true
+                properties:
+                  - name: flow
+                    type: String
+                    description: |
+                      The unique identifier of the flow.
+                      Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/flows/<FlowID>`.
+                    output: true
+                  - name: displayName
+                    type: String
+                    description: |
+                      The display name of the flow.
+                    output: true
+        - name: displayName
+          type: String
+          description: |
+            The display name of the example.
+          output: true
+        - name: description
+          type: String
+          description: |
+            The high level concise description of the example.
+          output: true
+        - name: tokenCount
+          type: String
+          description: |
+            Estimated number of tokens current example takes when sent to the LLM.
+          output: true
+        - name: createTime
+          type: Time
+          description: |
+            The timestamp of initial example creation.
+            Uses RFC 3339, where generated output will always be Z-normalized and uses 0, 3, 6 or 9 fractional digits. Offsets other than "Z" are also accepted. Examples: "2014-10-02T15:01:23Z", "2014-10-02T15:01:23.045123456Z" or "2014-10-02T15:01:23+05:30".
+          output: true
+        - name: updateTime
+          type: Time
+          description: |
+            Last time the example was updated.
+            Uses RFC 3339, where generated output will always be Z-normalized and uses 0, 3, 6 or 9 fractional digits. Offsets other than "Z" are also accepted. Examples: "2014-10-02T15:01:23Z", "2014-10-02T15:01:23.045123456Z" or "2014-10-02T15:01:23+05:30".
+          output: true
+        - name: conversationState
+          type: String
+          description: |
+            Example's output state. Possible values: `OUTPUT_STATE_OK`, `OUTPUT_STATE_CANCELLED`, `OUTPUT_STATE_FAILED`, `OUTPUT_STATE_ESCALATED`, `OUTPUT_STATE_PENDING`.
+            See [OutputState](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rest/v3/projects.locations.agents.playbooks.examples#Example.OutputState) for valid values.
+          output: true
+        - name: languageCode
+          type: String
+          description: |
+            The language code of the example.
+          output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Last time the playbook version was created or modified.
+      Uses RFC 3339, where generated output will always be Z-normalized and uses 0, 3, 6 or 9 fractional digits. Offsets other than "Z" are also accepted. Examples: "2014-10-02T15:01:23Z", "2014-10-02T15:01:23.045123456Z" or "2014-10-02T15:01:23+05:30".
+    output: true

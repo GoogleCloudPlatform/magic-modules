@@ -1,0 +1,40 @@
+resource "google_dialogflow_cx_agent" "agent" {
+  display_name          = "{{index $.ResourceIdVars "agent_name"}}"
+  location              = "us-central1"
+  default_language_code = "en"
+  time_zone             = "America/New_York"
+  description           = "Example description."
+}
+
+resource "google_dialogflow_cx_playbook" "playbook" {
+  parent        = google_dialogflow_cx_agent.agent.id
+  display_name  = "Example Playbook"
+  goal          = "Example Goal"
+  playbook_type = "TASK"
+  instruction {
+    guidelines = "Example Guidelines"
+    steps {
+      text = "step 1"
+      steps = jsonencode([
+        {
+          "text" : "step 1 1"
+        },
+        {
+          "text" : "step 1 2"
+        }
+      ])
+    }
+    steps {
+      text = "step 2"
+    }
+  }
+  llm_model_settings {
+    model       = "gemini-2.5-flash"
+    prompt_text = "Return helpful results"
+  }
+}
+
+resource "google_dialogflow_cx_playbook_version" "{{$.PrimaryResourceId}}" {
+  parent      = google_dialogflow_cx_playbook.playbook.id
+  description = "Example playbook version description."
+}
