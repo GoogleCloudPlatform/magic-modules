@@ -427,6 +427,17 @@ func FirestoreIndex409Retry(err error) (bool, string) {
 	return false, ""
 }
 
+// Retry if reading a newly created Firestore database returns a 403 while IAM
+// permissions propagate in a new project.
+func FirestoreDatabase403Retry(err error) (bool, string) {
+	if gerr, ok := err.(*googleapi.Error); ok {
+		if gerr.Code == 403 && strings.Contains(gerr.Body, "The caller does not have permission") {
+			return true, "Waiting for permissions on the new database to propagate"
+		}
+	}
+	return false, ""
+}
+
 func FirestoreUserCreds409Retry(err error) (bool, string) {
 	if gerr, ok := err.(*googleapi.Error); ok {
 		if gerr.Code == 409 {
