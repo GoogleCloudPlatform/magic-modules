@@ -64,9 +64,5 @@ fun weeklyDiffTests(parentProject:String, providerName: String, vcsRoot: GitVcsR
             buildType(buildConfiguration)
         }
         buildType(serviceSweeperConfig)
-
-        params{
-            configureGoogleSpecificTestParameters(config)
-        }
     }
 }

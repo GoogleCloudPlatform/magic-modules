@@ -90,9 +90,5 @@ fun nightlyTests(parentProject:String, providerName: String, vcsRoot: GitVcsRoot
         buildType(compositeConfig)
         packageBuildConfigs.forEach { buildType(it) }
         buildType(serviceSweeperConfig)
-
-        params{
-            configureGoogleSpecificTestParameters(config)
-        }
     }
 }
