@@ -1,6 +1,6 @@
 resource "google_data_loss_prevention_job_trigger" "{{$.PrimaryResourceId}}" {
-  parent = "projects/{{index $.TestEnvVars "project"}}"
-  description = "Description"
+  parent       = "projects/{{index $.TestEnvVars "project"}}"
+  description  = "Description"
   display_name = "Displayname"
 
   triggers {
@@ -33,18 +33,38 @@ resource "google_data_loss_prevention_job_trigger" "{{$.PrimaryResourceId}}" {
         info_type {
           name = "MY_CUSTOM_TYPE"
         }
-  
+
         likelihood = "UNLIKELY"
-  
+
         regex {
           pattern = "test*"
         }
       }
-  
+
       info_types {
         name = "EMAIL_ADDRESS"
       }
-  
+
+      info_types {
+        name = "PERSON_NAME"
+      }
+
+      info_types {
+        name = "PHONE_NUMBER"
+      }
+
+      info_types {
+        name = "OBJECT_TYPE/PERSON"
+      }
+
+      info_types {
+        name = "OBJECT_TYPE/PERSON/PASSPORT"
+      }
+
+      info_types {
+        name = "OBJECT_TYPE/PERSON/FACE"
+      }
+
       min_likelihood = "UNLIKELY"
       rule_set {
         info_types {
@@ -58,8 +78,26 @@ resource "google_data_loss_prevention_job_trigger" "{{$.PrimaryResourceId}}" {
             matching_type = "MATCHING_TYPE_FULL_MATCH"
           }
         }
+        rules {
+          adjustment_rule {
+            adjust_by_matching_info_types {
+              info_types {
+                name    = "PERSON_NAME"
+                version = "latest"
+                sensitivity_score {
+                  score = "SENSITIVITY_LOW"
+                }
+              }
+              min_likelihood = "LIKELY"
+              matching_type  = "MATCHING_TYPE_PARTIAL_MATCH"
+            }
+            likelihood_adjustment {
+              fixed_likelihood = "VERY_LIKELY"
+            }
+          }
+        }
       }
-  
+
       rule_set {
         info_types {
           name = "MY_CUSTOM_TYPE"
@@ -78,7 +116,50 @@ resource "google_data_loss_prevention_job_trigger" "{{$.PrimaryResourceId}}" {
           }
         }
       }
-  
+
+      rule_set {
+        info_types {
+          name = "OBJECT_TYPE/PERSON"
+        }
+        rules {
+          adjustment_rule {
+            adjust_by_image_findings {
+              info_types {
+                name    = "OBJECT_TYPE/PERSON/PASSPORT"
+                version = "latest"
+                sensitivity_score {
+                  score = "SENSITIVITY_LOW"
+                }
+              }
+              min_likelihood = "LIKELY"
+              image_containment_type {
+                encloses {}
+              }
+            }
+            likelihood_adjustment {
+              relative_likelihood = 1
+            }
+          }
+        }
+        rules {
+          exclusion_rule {
+            matching_type = "MATCHING_TYPE_RULE_SPECIFIC"
+            exclude_by_image_findings {
+              info_types {
+                name    = "OBJECT_TYPE/PERSON/PASSPORT"
+                version = "latest"
+                sensitivity_score {
+                  score = "SENSITIVITY_LOW"
+                }
+              }
+              image_containment_type {
+                fully_inside {}
+              }
+            }
+          }
+        }
+      }
+
       limits {
         max_findings_per_item    = 10
         max_findings_per_request = 50
