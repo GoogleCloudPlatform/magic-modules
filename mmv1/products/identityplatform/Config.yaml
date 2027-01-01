@@ -88,6 +88,50 @@ samples:
         ignore_read_extra:
           - client.0.api_key
           - client.0.firebase_subdomain
+  - name: identity_platform_config_password_policy
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      project_id: my-project-pw
+    test_env_vars:
+      org_id: ORG_ID
+      billing_acct: BILLING_ACCT
+    ignore_read_extra:
+      - client.0.api_key
+      - client.0.firebase_subdomain
+    steps:
+      - name: identity_platform_config_password_policy
+        vars:
+          password_policy_enforcement_state: ENFORCE
+          force_upgrade_on_signin: 'true'
+          min_password_length: '8'
+          max_password_length: '30'
+          contains_lowercase_character: 'true'
+          contains_uppercase_character: 'true'
+          contains_numeric_character: 'true'
+          contains_non_alphanumeric_character: 'true'
+      - name: identity_platform_config_password_policy
+        vars:
+          password_policy_enforcement_state: 'OFF'
+          force_upgrade_on_signin: 'false'
+          min_password_length: '12'
+          max_password_length: '50'
+          contains_lowercase_character: 'false'
+          contains_uppercase_character: 'false'
+          contains_numeric_character: 'false'
+          contains_non_alphanumeric_character: 'false'
+      - name: identity_platform_config_password_policy
+        vars:
+          password_policy_enforcement_state: ENFORCE
+          force_upgrade_on_signin: null
+          min_password_length: '12'
+          max_password_length: null
+          contains_lowercase_character: null
+          contains_uppercase_character: null
+          contains_numeric_character: null
+          contains_non_alphanumeric_character: 'true'
+      - name: identity_platform_config_password_policy_unset_versions
+      - name: identity_platform_config_password_policy_unset
 parameters:
 properties:
   - name: name
@@ -398,6 +442,69 @@ properties:
           The default cloud parent org or folder that the tenant project should be created under.
           The parent resource name should be in the format of "/", such as "folders/123" or "organizations/456".
           If the value is not set, the tenant will be created under the same organization or folder as the agent project.
+  - name: passwordPolicyConfig
+    type: NestedObject
+    description: |
+      The project-level password policy config. Tenants have their own
+      `password_policy_config` on `google_identity_platform_tenant`.
+    properties:
+      - name: passwordPolicyEnforcementState
+        type: Enum
+        description: |
+          Which enforcement mode to use for the password policy.
+        enum_values:
+          - 'OFF'
+          - ENFORCE
+      - name: passwordPolicyVersions
+        type: Array
+        description: |
+          Must be of length 1. Contains the strength attributes for the password policy.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: customStrengthOptions
+              type: NestedObject
+              description: |
+                The custom strength options enforced by the password policy.
+              properties:
+                - name: minPasswordLength
+                  type: Integer
+                  description: |
+                    Minimum password length. Range from 6 to 30.
+                - name: maxPasswordLength
+                  type: Integer
+                  description: |
+                    Maximum password length. No default max length.
+                - name: containsLowercaseCharacter
+                  type: Boolean
+                  description: |
+                    The password must contain a lower case character.
+                - name: containsUppercaseCharacter
+                  type: Boolean
+                  description: |
+                    The password must contain an upper case character.
+                - name: containsNumericCharacter
+                  type: Boolean
+                  description: |
+                    The password must contain a numeric character.
+                - name: containsNonAlphanumericCharacter
+                  type: Boolean
+                  description: |
+                    The password must contain a non alpha numeric character.
+            - name: schemaVersion
+              type: Integer
+              description: |
+                Schema version number for the password policy.
+              output: true
+      - name: forceUpgradeOnSignin
+        type: Boolean
+        description: |
+          Users must have a password compliant with the password policy to sign-in.
+      - name: lastUpdateTime
+        type: Time
+        description: |
+          The last time the password policy on the project was updated.
+        output: true
   - name: monitoring
     type: NestedObject
     description: |
