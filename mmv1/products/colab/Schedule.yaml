@@ -468,25 +468,6 @@ properties:
             type: String
             output: true
             description: 'The Schedule resource name if this job is triggered by one. Format: `projects/{project_id}/locations/{location}/schedules/{schedule_id}`'
-          - name: 'status'
-            type: NestedObject
-            output: true
-            description: 'Populated when the NotebookExecutionJob is completed. When there is an error during notebook execution, the error details are populated.'
-            properties:
-              - name: 'code'
-                type: Integer
-                output: true
-                description: 'The status code, which should be an enum value of google.rpc.Code.'
-              - name: 'details'
-                type: Array
-                output: true
-                description: 'A list of messages that carry the error details, each encoded as a JSON string. There is a common set of message types for APIs to use.'
-                item_type:
-                  type: JsonValue
-              - name: 'message'
-                type: String
-                output: true
-                description: 'A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the google.rpc.Status.details field, or localized by the client.'
           - name: 'updateTime'
             type: String
             output: true
