@@ -74,6 +74,11 @@ func ResourceGoogleFolder() *schema.Resource {
 				Computed:    true,
 				Description: `Timestamp when the Folder was created. Assigned by the server. A timestamp in RFC3339 UTC "Zulu" format, accurate to nanoseconds. Example: "2014-10-02T15:01:23.045123456Z".`,
 			},
+			"delete_time": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `Timestamp when the Folder was requested to be deleted. Assigned by the server. A timestamp in RFC3339 UTC "Zulu" format, accurate to nanoseconds. Example: "2014-10-02T15:01:23.045123456Z".`,
+			},
 			"deletion_protection": {
 				Type:        schema.TypeBool,
 				Optional:    true,
@@ -201,6 +206,9 @@ func resourceGoogleFolderRead(d *schema.ResourceData, meta interface{}) error {
 	}
 	if err := d.Set("create_time", folder.CreateTime); err != nil {
 		return fmt.Errorf("Error setting create_time: %s", err)
+	}
+	if err := d.Set("delete_time", folder.DeleteTime); err != nil {
+		return fmt.Errorf("Error setting delete_time: %s", err)
 	}
 	if err := d.Set("configured_capabilities", folder.ConfiguredCapabilities); err != nil {
 		return fmt.Errorf("Error setting configured_capabilities: %s", err)
