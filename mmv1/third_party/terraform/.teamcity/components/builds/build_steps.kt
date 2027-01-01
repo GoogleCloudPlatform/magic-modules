@@ -7,6 +7,7 @@
 
 package builds
 
+import jetbrains.buildServer.configs.kotlin.BuildStep
 import jetbrains.buildServer.configs.kotlin.BuildSteps
 import jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep
 
@@ -173,6 +174,7 @@ fun BuildSteps.runAcceptanceTests() {
 fun BuildSteps.saveArtifactsToGCS() {
     step(ScriptBuildStep {
         name = "Tasks after running nightly tests: push artifacts(debug logs) to GCS"
+        executionMode = BuildStep.ExecutionMode.RUN_ON_FAILURE
         scriptContent = """
             #!/bin/bash
             echo "Post-test step - storage artifacts(debug logs) to GCS"
