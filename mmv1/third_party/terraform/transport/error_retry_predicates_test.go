@@ -106,6 +106,30 @@ func TestIsResourceNotReadyError_otherError(t *testing.T) {
 	}
 }
 
+func TestIsStorageMetadataEditedError_retryable(t *testing.T) {
+	err := googleapi.Error{
+		Code: 409,
+		Body: `{"error":{"code":409,"message":"The metadata for bucket \"my-bucket\" was edited during the operation. Please try again.","errors":[{"message":"The metadata for bucket \"my-bucket\" was edited during the operation. Please try again.","domain":"global","reason":"conflict"}]}}`,
+	}
+	isRetryable, _ := IsStorageMetadataEditedError(&err)
+	if !isRetryable {
+		t.Errorf("Error not detected as retryable")
+	}
+}
+
+func TestIsStorageMetadataEditedError_otherError(t *testing.T) {
+	// A 409 that is not a concurrent metadata edit, such as creating a bucket
+	// whose name is taken, must fail rather than retry.
+	err := googleapi.Error{
+		Code: 409,
+		Body: `{"error":{"code":409,"message":"Your previous request to create the named bucket succeeded and you already own it.","errors":[{"message":"Your previous request to create the named bucket succeeded and you already own it.","domain":"global","reason":"conflict"}]}}`,
+	}
+	isRetryable, _ := IsStorageMetadataEditedError(&err)
+	if isRetryable {
+		t.Errorf("Error incorrectly detected as retryable")
+	}
+}
+
 func TestDataprocResourceNotReady_retryable(t *testing.T) {
 	err := googleapi.Error{
 		Code: 400,

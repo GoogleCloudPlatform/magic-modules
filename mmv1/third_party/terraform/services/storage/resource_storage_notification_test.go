@@ -224,10 +224,9 @@ resource "google_storage_notification" "notification_with_prefix" {
   payload_format     = "JSON_API_V1"
   topic              = google_pubsub_topic.topic.id
   object_name_prefix = "foobar"
-  depends_on         = [
-    google_pubsub_topic_iam_binding.binding,
-    google_storage_notification.notification
-  ]
+  // No dependency on google_storage_notification.notification: the two are
+  // created on the same bucket in parallel, which the provider must handle.
+  depends_on         = [google_pubsub_topic_iam_binding.binding]
 }
 `, bucketName, topicName)
 }
