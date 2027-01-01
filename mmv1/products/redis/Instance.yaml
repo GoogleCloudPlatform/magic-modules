@@ -21,7 +21,7 @@ references:
   api: https://cloud.google.com/memorystore/docs/redis/reference/rest/v1/projects.locations.instances
 docs:
   attributes: |
-    * `auth_string` - AUTH String set on the instance. This field will only be populated if auth_enabled is true.
+    * `auth_string` - The Redis AUTH string. Populated only when `auth_enabled` is true and `skip_auth_string` is false.
 base_url: projects/{{project}}/locations/{{region}}/instances
 create_url: projects/{{project}}/locations/{{region}}/instances?instanceId={{name}}
 update_mask: true
@@ -38,6 +38,7 @@ sweeper:
     - region: northamerica-south1
 custom_diff:
   - customdiff.ForceNewIfChange("redis_version", isRedisVersionDecreasing)
+  - redisInstanceAuthStringDiff
   - tpgresource.DefaultProviderProject
 async:
   type: OpAsync
@@ -156,10 +157,47 @@ samples:
     exclude_basic_doc: true
     resource_id_vars:
       memory_cache: "memory-cache"
+    vars:
+      auth_enabled: true
     steps:
-      - name: redis_instance_auth_enabled_basic
-      - name: redis_instance_auth_enabled
+      - vars:
+          skip_auth_string: null
+          expect_auth_string: true
+      # Imports use the default retrieval setting and cannot restore the opt-out.
+      # Verify import once for each AUTH setting, outside the retrieval updates.
+      - vars:
+          skip_auth_string: true
+          expect_auth_string: false
+        exclude_import_test: true
+      - vars:
+          skip_auth_string: false
+          expect_auth_string: true
+        exclude_import_test: true
+      - vars:
+          skip_auth_string: true
+          expect_auth_string: false
+        exclude_import_test: true
+      - vars:
+          skip_auth_string: null
+          expect_auth_string: true
+        exclude_import_test: true
+      - vars:
+          auth_enabled: false
+          skip_auth_string: null
+          expect_auth_string: false
 virtual_fields:
+  - name: skip_auth_string
+    type: Boolean
+    default_value: false
+    description: |
+      If true, the provider skips retrieving the Redis AUTH string and leaves
+      `auth_string` empty in state. This does not change AUTH on the instance.
+      Defaults to false.
+
+      When enabling this option on an existing instance, the initial refresh
+      uses the previous setting. Imports use the default setting. Both can
+      require `redis.instances.getAuthString` on AUTH-enabled instances.
+      Applying this option does not remove the string from older state versions.
   - name: deletion_protection
     description: |
       Whether Terraform will be prevented from destroying the instance.

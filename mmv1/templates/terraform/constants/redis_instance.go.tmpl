@@ -1,4 +1,12 @@
 
+// Recompute expressions that reference auth_string when its availability changes.
+func redisInstanceAuthStringDiff(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	if d.HasChanges("auth_enabled", "skip_auth_string") {
+		return d.SetNewComputed("auth_string")
+	}
+	return nil
+}
+
 // Is the new redis version less than the old one?
 func isRedisVersionDecreasing(_ context.Context, old, new, _ interface{}) bool {
 	return isRedisVersionDecreasingFunc(old, new)

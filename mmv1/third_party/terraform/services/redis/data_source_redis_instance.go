@@ -17,7 +17,8 @@ func DataSourceGoogleRedisInstance() *schema.Resource {
 	tpgresource.AddRequiredFieldsToSchema(dsSchema, "name")
 
 	// Set 'Optional' schema elements
-	tpgresource.AddOptionalFieldsToSchema(dsSchema, "project", "region")
+	tpgresource.AddOptionalFieldsToSchema(dsSchema, "project", "region", "skip_auth_string")
+	dsSchema["auth_string"].Sensitive = true
 
 	return &schema.Resource{
 		Read:   dataSourceGoogleRedisInstanceRead,
