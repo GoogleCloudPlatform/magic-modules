@@ -6,8 +6,10 @@ api_resource_type_kind: 'LogExclusion'
 api_variant_patterns:
   - 'folders/{folder}/exclusions/{exclusion}'
 fields:
+  - api_field: 'createTime'
   - api_field: 'description'
   - api_field: 'disabled'
   - api_field: 'filter'
   - field: 'folder'
   - api_field: 'name'
+  - api_field: 'updateTime'

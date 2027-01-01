@@ -51,6 +51,10 @@ In addition to the arguments listed above, the following computed attributes are
 
 * `id` - an identifier for the resource with format `organizations/{{organization}}/exclusions/{{name}}`
 
+* `create_time` - The creation timestamp of the exclusion.
+
+* `update_time` - The last update timestamp of the exclusion.
+
 ## Import
 
 Organization-level logging exclusions can be imported using their URI, e.g.

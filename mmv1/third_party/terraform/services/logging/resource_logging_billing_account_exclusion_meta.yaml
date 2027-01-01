@@ -7,7 +7,9 @@ api_variant_patterns:
   - 'billingAccounts/{billingAccount}/exclusions/{exclusion}'
 fields:
   - field: 'billing_account'
+  - api_field: 'createTime'
   - api_field: 'description'
   - api_field: 'disabled'
   - api_field: 'filter'
   - api_field: 'name'
+  - api_field: 'updateTime'

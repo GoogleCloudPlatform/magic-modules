@@ -36,6 +36,16 @@ var LoggingExclusionBaseSchema = map[string]*schema.Schema{
 		Optional:    true,
 		Description: `Whether this exclusion rule should be disabled or not. This defaults to false.`,
 	},
+	"create_time": {
+		Type:        schema.TypeString,
+		Computed:    true,
+		Description: `The creation timestamp of the exclusion. This field may not be present for older exclusions.`,
+	},
+	"update_time": {
+		Type:        schema.TypeString,
+		Computed:    true,
+		Description: `The last update timestamp of the exclusion. This field may not be present for older exclusions.`,
+	},
 }
 
 func ResourceLoggingExclusion(parentSpecificSchema map[string]*schema.Schema, newUpdaterFunc newResourceLoggingExclusionUpdaterFunc, resourceIdParser tpgiamresource.ResourceIdParserFunc) *schema.Resource {
@@ -196,6 +206,12 @@ func flattenResourceLoggingExclusion(d *schema.ResourceData, exclusion *logging.
 	}
 	if err := d.Set("disabled", exclusion.Disabled); err != nil {
 		return fmt.Errorf("Error setting disabled: %s", err)
+	}
+	if err := d.Set("create_time", exclusion.CreateTime); err != nil {
+		return fmt.Errorf("Error setting create_time: %s", err)
+	}
+	if err := d.Set("update_time", exclusion.UpdateTime); err != nil {
+		return fmt.Errorf("Error setting update_time: %s", err)
 	}
 
 	return nil
