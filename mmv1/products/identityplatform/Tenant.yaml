@@ -16,13 +16,15 @@ name: Tenant
 description: |
   Tenant configuration in a multi-tenant project.
 
-  You must enable the
-  [Google Identity Platform](https://console.cloud.google.com/marketplace/details/google-cloud-platform/customer-identity) in
-  the marketplace prior to using this resource.
+  Enable Identity Platform and multi-tenancy before creating tenants. You can
+  [enable multi-tenancy in the Google Cloud console](https://cloud.google.com/identity-platform/docs/multi-tenancy-quickstart)
+  or set `allow_tenants = true` in the `multi_tenant` block of
+  `google_identity_platform_config`.
 
-  You must [enable multi-tenancy](https://cloud.google.com/identity-platform/docs/multi-tenancy-quickstart)
-  (via `google_identity_platform_config` with `multi_tenant.allow_tenants = true`,
-  or via the Cloud Console) prior to creating tenants.
+  If you enable multi-tenancy and create tenants in the same apply, make each
+  tenant depend on the project configuration. For example, if the configuration
+  resource is named `auth`, add `depends_on = [google_identity_platform_config.auth]`
+  to the tenant resource.
 docs:
 base_url: projects/{{project}}/tenants
 self_link: projects/{{project}}/tenants/{{name}}

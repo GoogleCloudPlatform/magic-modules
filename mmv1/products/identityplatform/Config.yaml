@@ -26,6 +26,12 @@ references:
     Official Documentation: https://cloud.google.com/identity-platform/docs
   api: https://cloud.google.com/identity-platform/docs/reference/rest/v2/Config
 docs:
+  warning: |
+    The example does not deploy the `before-sign-in` function. For a new project,
+    omit `blocking_functions` until Identity Platform can invoke your function.
+    Otherwise, sign-ins can fail. Use your own function URL and forward only the
+    credentials your function needs. Omit `quota` unless you replace the example
+    `start_time` with a valid future timestamp.
 base_url: projects/{{project}}/config
 self_link: projects/{{project}}/config
 create_url: projects/{{project}}/identityPlatform:initializeAuth
@@ -189,17 +195,29 @@ properties:
     description: |
       Configuration related to blocking functions.
 
-      Note: Because `multi_tenant` and `blocking_functions` share this resource,
-      passing server-generated `google_identity_platform_tenant` IDs into a
-      blocking function's environment variables while referencing that function's
-      computed URI output here creates a Terraform dependency cycle. To break
-      the cycle, read `user.tenantId` / `context.resource` at runtime (see
-      https://cloud.google.com/identity-platform/docs/blocking-functions),
-      construct a deterministic `cloudfunctions.net` URL (1st gen functions, or
-      2nd gen functions created with the Cloud Functions v2 API; deterministic
-      `*.run.app` URLs are not currently accepted by Identity Platform), or
-      apply `multi_tenant` and tenants in a separate stage before attaching
-      `blocking_functions`.
+      If tenants depend on this configuration, a cycle occurs when the function
+      references the generated tenant IDs and `function_uri` references the
+      function resource. Keep the tenant dependency. If you only need the current
+      tenant ID, read it at runtime instead of passing it as an environment
+      variable. In Node.js, use `user.tenantId` in a
+      [`gcip-cloud-functions` callback](https://cloud.google.com/identity-platform/docs/blocking-functions#block-registration-signin)
+      or `event.data?.tenantId` in a Firebase Functions v2 identity handler.
+      Handle requests without a tenant ID separately.
+
+      If you need tenant IDs at deployment, use one configuration and one state.
+      For a new project, first apply without `blocking_functions` to enable
+      multi-tenancy, create the tenants, and deploy the function. Verify that
+      Identity Platform can invoke it. Then supply the deployed URL as a string
+      input variable, not a reference to the function resource. Add the trigger
+      to this configuration with `function_uri = var.function_url` and apply
+      again before sending traffic. Keep the input current and retain existing
+      triggers on subsequent applies.
+
+      A predictable `cloudfunctions.net` URL does not guarantee that the function
+      is ready. Use it only for first-generation HTTP functions or functions
+      created with the Cloud Functions v2 API that expose that endpoint. For
+      Cloud Run, use a supported hash-based `*.a.run.app` URL. Identity Platform
+      does not accept deterministic `*.run.app` URLs for blocking functions.
     properties:
       - name: triggers
         type: Map
