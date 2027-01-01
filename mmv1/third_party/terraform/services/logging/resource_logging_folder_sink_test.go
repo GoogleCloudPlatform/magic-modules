@@ -341,7 +341,7 @@ func testAccCheckLoggingFolderSink(sink *logging.LogSink, n string) resource.Tes
 
 		interceptChildren := false
 		if attributes["intercept_children"] != "" {
-			includeChildren, err = strconv.ParseBool(attributes["intercept_children"])
+			interceptChildren, err = strconv.ParseBool(attributes["intercept_children"])
 			if err != nil {
 				return err
 			}
@@ -376,6 +376,14 @@ func TestAccLoggingFolderSink_updateInterceptChildren(t *testing.T) {
 			},
 			{
 				Config: testAccLoggingFolderSink_intercept_updated(sinkName, false, folderName, folderParent),
+			},
+			{
+				ResourceName:      "google_logging_folder_sink.intercept_update",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccLoggingFolderSink_intercept_updated(sinkName, true, folderName, folderParent),
 			},
 			{
 				ResourceName:      "google_logging_folder_sink.intercept_update",
