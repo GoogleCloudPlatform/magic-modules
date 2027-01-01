@@ -1,0 +1,43 @@
+resource "google_cloudbuild_trigger" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "cloudbuild_trigger_name"}}"
+  location = "us-central1"
+
+  build {
+    step {
+      name       = "gcr.io/cloud-builders/gcloud"
+      args       = ["version"]
+      secret_env = ["MY_SECRET"]
+    }
+
+    available_secrets {
+      secret_manager {
+        env          = "MY_SECRET"
+        version_name = "projects/my-project/secrets/my-secret/versions/latest"
+      }
+    }
+
+    artifacts {
+      go_modules {
+        repository_name       = "{{index $.Vars "go_repo_name"}}"
+        repository_location   = "{{index $.Vars "go_repo_location"}}"
+        repository_project_id = "{{index $.Vars "go_repo_project_id"}}"
+        source_path           = "{{index $.Vars "go_source_path"}}"
+        module_path           = "{{index $.Vars "go_module_path"}}"
+        module_version        = "{{index $.Vars "go_module_version"}}"
+      }
+
+      maven_artifacts {
+        repository  = "https://us-central1-maven.pkg.dev/my-project/my-maven-repo"
+        path        = "/workspace/my-app/target/my-app-1.0.jar"
+        artifact_id = "my-app"
+        group_id    = "com.mycompany.app"
+        version     = "1.0"
+      }
+
+      oci {
+        file          = "/workspace/my-image-updated.tar"
+        registry_path = "us-central1-docker.pkg.dev/my-project/my-repo/my-image-updated"
+      }
+    }
+  }
+}

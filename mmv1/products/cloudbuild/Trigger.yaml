@@ -357,6 +357,62 @@ samples:
           dep_empty: 'true'
       - name: 'cloudbuild_trigger_build_dependencies_generic'
       - name: 'cloudbuild_trigger_build_minimal'
+  - name: 'cloudbuild_trigger_build_artifacts_config'
+    primary_resource_id: 'build-artifacts-config-trigger'
+    # Multi-step exhaustive test fixture with placeholder resource paths; omit from public docs.
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloudbuild_trigger_name: 'build-artifacts-config-trigger'
+    steps:
+      - name: 'cloudbuild_trigger_build_artifacts_config'
+        vars:
+          service_account: 'projects/my-project/serviceAccounts/sa-1@my-project.iam.gserviceaccount.com'
+          proxy_secret_version_name: 'projects/my-project/secrets/my-proxy-secret/versions/1'
+          inline_kms_key_name: 'projects/my-project/locations/global/keyRings/my-keyring/cryptoKeys/my-key'
+          inline_env_val: 'ZW5jcnlwdGVkLXBhc3N3b3JkCg=='
+          generic_folder: '/workspace/dist'
+          generic_registry_path: 'projects/my-project/locations/us-central1/repositories/my-repo/packages/my-pkg/versions/v1'
+          go_repo_name: 'my-go-repo'
+          go_repo_location: 'us-central1'
+          go_repo_project_id: 'my-project'
+          go_source_path: './pkg'
+          go_module_path: 'example.com/foo/v1'
+          go_module_version: 'v1.0.0'
+          maven_deploy_folder: '/workspace/my-app/target/'
+          oci_file: '/workspace/my-image.tar'
+          oci_registry_path: 'us-central1-docker.pkg.dev/my-project/my-repo/my-image'
+          oci_tag: 'v1.0.0'
+      - name: 'cloudbuild_trigger_build_artifacts_config'
+        vars:
+          service_account: 'projects/my-project/serviceAccounts/sa-2@my-project.iam.gserviceaccount.com'
+          proxy_secret_version_name: 'projects/my-project/secrets/my-proxy-secret/versions/2'
+          inline_kms_key_name: 'projects/my-project/locations/global/keyRings/my-keyring/cryptoKeys/my-key-updated'
+          inline_env_val: 'ZW5jcnlwdGVkLXBhc3N3b3JkLTIK'
+          generic_folder: '/workspace/dist-updated'
+          generic_registry_path: 'projects/my-project/locations/us-central1/repositories/my-repo/packages/my-pkg/versions/v2'
+          go_repo_name: 'my-go-repo-updated'
+          go_repo_location: 'us-east1'
+          go_repo_project_id: 'my-project-updated'
+          go_source_path: './pkg-updated'
+          go_module_path: 'example.com/foo/v2'
+          go_module_version: 'v2.0.0'
+          maven_deploy_folder: 'my-app/target-updated/'
+          oci_file: '/workspace/my-image-updated.tar'
+          oci_registry_path: 'us-central1-docker.pkg.dev/my-project/my-repo/my-image-updated'
+          oci_tag: 'v2.0.0'
+      - name: 'cloudbuild_trigger_build_artifacts_config_unset_nested'
+        vars:
+          go_repo_name: 'my-go-repo-updated'
+          go_repo_location: null
+          go_repo_project_id: null
+          go_source_path: null
+          go_module_path: null
+          go_module_version: null
+      - name: 'cloudbuild_trigger_build_artifacts_config_unset_oci'
+        vars:
+          go_repo_name: null
+          go_module_path: 'example.com/foo/v2'
+      - name: 'cloudbuild_trigger_build_artifacts_config_unset_go_modules'
 parameters:
   - name: 'location'
     type: String
@@ -1275,7 +1331,6 @@ properties:
             type: Array
             description: |
               Pairs a secret environment variable with a SecretVersion in Secret Manager.
-            required: true
             item_type:
               type: NestedObject
               properties:
@@ -1290,6 +1345,27 @@ properties:
                     Environment variable name to associate with the secret. Secret environment
                     variables must be unique across all of a build's secrets, and must be used
                     by at least one build step.
+                  required: true
+          - name: 'inline'
+            type: Array
+            description: |
+              Secrets encrypted with KMS key and the associated secret environment variable.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: 'kmsKeyName'
+                  type: String
+                  description: |
+                    Resource name of Cloud KMS crypto key to decrypt the encrypted value.
+                    In format: projects/*/locations/*/keyRings/*/cryptoKeys/*
+                  required: true
+                - name: 'envMap'
+                  type: KeyValuePairs
+                  description: |
+                    Map of environment variable name to its encrypted value.
+                    Secret environment variables must be unique across all of a build's secrets,
+                    and must be used by at least one build step. Values can be at most 64 KB in size.
+                    There can be at most 100 secret values across all of a build's secrets.
                   required: true
       - name: 'step'
         type: Array
@@ -1594,6 +1670,13 @@ properties:
                   type: String
                   description: |
                     Path to an artifact in the build's workspace to be uploaded to Artifact Registry. This can be either an absolute path, e.g. /workspace/my-app/target/my-app-1.0.SNAPSHOT.jar or a relative path from /workspace, e.g. my-app/target/my-app-1.0.SNAPSHOT.jar.
+                - name: 'deployFolder'
+                  type: String
+                  description: |
+                    Path to a folder containing the files to upload to Artifact Registry.
+                    This can be either an absolute path, e.g. `/workspace/my-app/target/`,
+                    or a relative path from /workspace, e.g. `my-app/target/`.
+                    This field is mutually exclusive with the `path` field.
                 - name: 'artifactId'
                   type: String
                   description: |
@@ -1650,6 +1733,92 @@ properties:
                   type: String
                   description: |
                     Path to the package.json. e.g. workspace/path/to/package
+          - name: 'goModules'
+            type: Array
+            description: |
+              A list of Go modules to be uploaded to Artifact Registry upon successful completion of all build steps.
+              If any objects fail to be pushed, the build is marked FAILURE.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: 'repositoryName'
+                  type: String
+                  description: |
+                    Artifact Registry repository name.
+                    Specified Go modules will be zipped and uploaded to Artifact Registry with this location as a prefix.
+                    e.g. my-go-repo
+                - name: 'repositoryLocation'
+                  type: String
+                  description: |
+                    Location of the Artifact Registry repository. i.e. us-east1.
+                    Defaults to the build's location.
+                - name: 'repositoryProjectId'
+                  type: String
+                  description: |
+                    Project ID of the Artifact Registry repository.
+                    Defaults to the build project.
+                - name: 'sourcePath'
+                  type: String
+                  description: |
+                    Source path of the go.mod file in the build's workspace.
+                    If not specified, this will default to the current directory.
+                    e.g. ~/code/go/mypackage
+                - name: 'modulePath'
+                  type: String
+                  description: |
+                    The Go module's "module path". e.g. example.com/foo/v2
+                - name: 'moduleVersion'
+                  type: String
+                  description: |
+                    The Go module's semantic version in the form vX.Y.Z. e.g. v0.1.1.
+                    Pre-release identifiers can also be added by appending a dash and dot separated
+                    ASCII alphanumeric characters and hyphens. e.g. v0.2.3-alpha.x.12m.5
+          - name: 'oci'
+            type: Array
+            description: |
+              A list of OCI images to be uploaded to Artifact Registry upon successful completion of all build steps.
+              OCI images in the specified paths will be uploaded to the specified Artifact Registry repository using
+              the builder service account's credentials. If any images fail to be pushed, the build is marked FAILURE.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: 'file'
+                  type: String
+                  description: |
+                    Path on the local file system where to find the container to upload.
+                    e.g. /workspace/my-image.tar
+                  required: true
+                - name: 'registryPath'
+                  type: String
+                  description: |
+                    Registry path to upload the container to.
+                    e.g. us-east1-docker.pkg.dev/my-project/my-repo/my-image
+                  required: true
+                - name: 'tags'
+                  type: Array
+                  description: |
+                    Tags to apply to the uploaded image. e.g. latest, 1.0.0
+                  item_type:
+                    type: String
+          - name: 'genericArtifacts'
+            type: Array
+            description: |
+              A list of generic artifacts to be uploaded to Artifact Registry upon successful completion of all build steps.
+              If any artifacts fail to be pushed, the build is marked FAILURE.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: 'folder'
+                  type: String
+                  description: |
+                    Path to the generic artifact in the build's workspace to be uploaded to Artifact Registry.
+                  required: true
+                - name: 'registryPath'
+                  type: String
+                  description: |
+                    Registry path to upload the generic artifact to, in the form
+                    projects/$PROJECT/locations/$LOCATION/repositories/$REPO/packages/$PACKAGE/versions/$VERSION
+                  required: true
       - name: 'options'
         type: NestedObject
         description: |
@@ -1839,6 +2008,29 @@ properties:
             description: |
               Worker release resolved from the release channel.
             output: true
+      - name: 'serviceAccount'
+        type: String
+        description: |
+          IAM service account whose credentials will be used at build runtime.
+          Must be of the format `projects/{PROJECT_ID}/serviceAccounts/{ACCOUNT}`.
+          ACCOUNT can be email address or uniqueId of the service account.
+      - name: 'gitConfig'
+        type: NestedObject
+        description: |
+          Configuration for git operations.
+        properties:
+          - name: 'http'
+            type: NestedObject
+            description: |
+              Configuration for HTTP related git operations.
+            properties:
+              - name: 'proxySecretVersionName'
+                type: String
+                description: |
+                  SecretVersion resource of the HTTP proxy URL. The Service Account used in
+                  the build (either the default Service Account or user-specified Service Account)
+                  should have `secretmanager.versions.access` permissions on this secret.
+                  The proxy URL should be in format `[protocol://][user[:password]@]proxyhost[:port]`.
   - name: 'developerConnectEventConfig'
     type: NestedObject
     description: |
