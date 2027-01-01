@@ -1,0 +1,14 @@
+resource "google_agent_identity_auth_provider" "{{$.PrimaryResourceId}}" {
+  location         = "us-central1"
+  auth_provider_id = "tf-test-apikey-%{random_suffix}"
+  description      = "Test covering an API key update that leaves auth_provider_type_params unchanged"
+  workload_ids = [
+    "principal://agents.global.org-123456.system.id.goog/resources/aiplatform/projects/12345/locations/us-central1/reasoningEngines/123",
+  ]
+
+  auth_provider_type_params {
+    api_key {
+      api_key = "test-api-key-value"
+    }
+  }
+}
