@@ -25,6 +25,7 @@ self_link: '{{org_id}}/appgroups/{{name}}'
 import_format:
   - '{{org_id}}/appgroups/{{name}}'
   - '{{org_id}}/{{name}}'
+generate_list_resource: true
 custom_code:
   custom_import: templates/terraform/custom_import/apigee_app_group.go.tmpl
 samples:

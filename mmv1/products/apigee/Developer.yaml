@@ -28,6 +28,8 @@ update_mask: false
 import_format:
   - '{{org_id}}/developers/{{email}}'
   - '{{org_id}}/{{email}}'
+generate_list_resource: true
+collection_url_key: 'developer'
 custom_code:
   custom_import: templates/terraform/custom_import/apigee_developer.go.tmpl
 samples:
