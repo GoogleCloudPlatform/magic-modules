@@ -1,0 +1,30 @@
+getUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}")
+if err != nil {
+	return err
+}
+
+waitFunc := func() (map[string]interface{}, error) {
+	return transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   billingProject,
+		RawURL:    getUrl,
+		UserAgent: userAgent,
+		Timeout:   d.Timeout(schema.TimeoutCreate),
+		Headers:   headers,
+	})
+}
+
+err = transport_tpg.PollingWaitTime(waitFunc, func(pollRes map[string]interface{}, pollErr error) transport_tpg.PollResult {
+	if pollErr != nil {
+		return transport_tpg.ErrorPollResult(pollErr)
+	}
+	currState, _ := pollRes["state"].(string)
+	if currState != "" && currState != "PREPARING" && currState != "STATE_UNSPECIFIED" {
+		return transport_tpg.SuccessPollResult()
+	}
+	return transport_tpg.PendingStatusPollResult(currState)
+}, "Waiting for Experiment preparation to complete", d.Timeout(schema.TimeoutCreate), 1, config.SleepUnit)
+if err != nil {
+	return fmt.Errorf("error waiting for Experiment %q preparation to complete: %w", d.Id(), err)
+}
