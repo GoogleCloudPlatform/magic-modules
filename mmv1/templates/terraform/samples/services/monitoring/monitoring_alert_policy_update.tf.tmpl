@@ -1,0 +1,23 @@
+resource "google_monitoring_alert_policy" "{{$.PrimaryResourceId}}" {
+  display_name = "{{index $.ResourceIdVars "alert_name"}}"
+  enabled      = true
+  combiner     = "OR"
+
+  conditions {
+    display_name = "{{index $.ResourceIdVars "condition_name"}}"
+
+    condition_threshold {
+      aggregations {
+        alignment_period   = "60s"
+        per_series_aligner = "{{index $.Vars "aligner"}}"
+      }
+
+      duration        = "60s"
+      comparison      = "COMPARISON_GT"
+      filter          = "metric.type=\"{{index $.Vars "metric_type"}}\" AND resource.type=\"gce_instance\""
+      threshold_value = "0.5"
+    }
+  }
+
+  severity = "{{index $.Vars "severity"}}"
+}

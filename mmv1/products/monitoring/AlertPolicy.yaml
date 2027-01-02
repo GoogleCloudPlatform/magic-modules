@@ -41,21 +41,15 @@ error_abort_predicates:
   - transport_tpg.Is429QuotaError
 include_in_tgc_next: true
 tgc_tests:
-  - name: TestAccMonitoringAlertPolicy/basic
-  - name: TestAccMonitoringAlertPolicy/forecast
-  - name: TestAccMonitoringAlertPolicy/full
-  - name: TestAccMonitoringAlertPolicy/log
-  - name: TestAccMonitoringAlertPolicy/mql
-  - name: TestAccMonitoringAlertPolicy/promql
-  - name: TestAccMonitoringAlertPolicy/update
+  - name: TestAccMonitoringAlertPolicy_sql
+    skip: Plan-only test; SQL alerts require additional GCP resources
 custom_code:
   constants: templates/terraform/constants/monitoring_alert_policy.go.tmpl
   custom_import: templates/terraform/custom_import/self_link_as_name_set_project.go.tmpl
 samples:
-  # skipping tests because the API is full of race conditions
   - name: monitoring_alert_policy_basic
     primary_resource_id: alert_policy
-    exclude_test: true
+    sequential_test_group: AlertPolicy
     steps:
       - name: monitoring_alert_policy_basic
         resource_id_vars:
@@ -63,10 +57,9 @@ samples:
         test_vars_overrides:
           # for backward compatible
           alert_policy_display_name: '"My Alert Policy" + randomSuffix'
-  # skipping tests because the API is full of race conditions
   - name: monitoring_alert_policy_evaluation_missing_data
     primary_resource_id: alert_policy
-    exclude_test: true
+    sequential_test_group: AlertPolicy
     steps:
       - name: monitoring_alert_policy_evaluation_missing_data
         resource_id_vars:
@@ -74,10 +67,9 @@ samples:
         test_vars_overrides:
           # for backward compatible
           alert_policy_display_name: '"My Alert Policy" + randomSuffix'
-  # skipping tests because the API is full of race conditions
   - name: monitoring_alert_policy_forecast_options
     primary_resource_id: alert_policy
-    exclude_test: true
+    sequential_test_group: AlertPolicy
     steps:
       - name: monitoring_alert_policy_forecast_options
         resource_id_vars:
@@ -85,10 +77,9 @@ samples:
         test_vars_overrides:
           # for backward compatible
           alert_policy_display_name: '"My Alert Policy" + randomSuffix'
-  # skipping tests because the API is full of race conditions
   - name: monitoring_alert_policy_promql_condition
     primary_resource_id: alert_policy
-    exclude_test: true
+    sequential_test_group: AlertPolicy
     steps:
       - name: monitoring_alert_policy_promql_condition
         resource_id_vars:
@@ -96,7 +87,8 @@ samples:
         test_vars_overrides:
           # for backward compatible
           alert_policy_display_name: '"My Alert Policy" + randomSuffix'
-  # skipping tests because the API is full of race conditions
+  # SQL alerts require additional GCP resources to be created and billed;
+  # plan-only coverage stays in TestAccMonitoringAlertPolicy_sql.
   - name: monitoring_alert_policy_sql_condition
     primary_resource_id: alert_policy
     exclude_test: true
@@ -107,6 +99,61 @@ samples:
         test_vars_overrides:
           # for backward compatible
           alert_policy_display_name: '"My Alert Policy" + randomSuffix'
+  - name: monitoring_alert_policy_update
+    primary_resource_id: basic
+    sequential_test_group: AlertPolicy
+    exclude_basic_doc: true
+    resource_id_vars:
+      alert_name: alert-policy
+      condition_name: condition
+    steps:
+      - name: monitoring_alert_policy_update
+        vars:
+          aligner: ALIGN_RATE
+          metric_type: compute.googleapis.com/instance/disk/write_bytes_count
+          severity: WARNING
+      - name: monitoring_alert_policy_update
+        vars:
+          aligner: ALIGN_MAX
+          metric_type: compute.googleapis.com/instance/cpu/utilization
+          severity: ERROR
+  - name: monitoring_alert_policy_full
+    primary_resource_id: full
+    sequential_test_group: AlertPolicy
+    exclude_basic_doc: true
+    steps:
+      - name: monitoring_alert_policy_full
+        resource_id_vars:
+          alert_name: alert-policy
+          condition_name_1: condition-1
+          condition_name_2: condition-2
+  - name: monitoring_alert_policy_mql
+    primary_resource_id: mql
+    sequential_test_group: AlertPolicy
+    exclude_basic_doc: true
+    steps:
+      - name: monitoring_alert_policy_mql
+        resource_id_vars:
+          alert_name: alert-policy
+          condition_name: condition
+  - name: monitoring_alert_policy_log
+    primary_resource_id: log
+    sequential_test_group: AlertPolicy
+    exclude_basic_doc: true
+    steps:
+      - name: monitoring_alert_policy_log
+        resource_id_vars:
+          alert_name: alert-policy
+          condition_name: condition
+  - name: monitoring_alert_policy_promql
+    primary_resource_id: promql
+    sequential_test_group: AlertPolicy
+    exclude_basic_doc: true
+    steps:
+      - name: monitoring_alert_policy_promql
+        resource_id_vars:
+          alert_name: alert-policy
+          condition_name: condition
 parameters:
 properties:
   - name: name

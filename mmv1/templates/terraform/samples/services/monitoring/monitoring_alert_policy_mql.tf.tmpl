@@ -1,0 +1,34 @@
+resource "google_monitoring_alert_policy" "{{$.PrimaryResourceId}}" {
+  display_name = "{{index $.ResourceIdVars "alert_name"}}"
+  combiner     = "OR"
+  enabled      = true
+
+  conditions {
+    display_name = "{{index $.ResourceIdVars "condition_name"}}"
+
+    condition_monitoring_query_language {
+      query    = "fetch gce_instance::compute.googleapis.com/instance/cpu/utilization | align mean_aligner() | window 5m | condition value.utilization > .15 '10^2.%'"
+      duration = "60s"
+
+      trigger {
+        count = 2
+      }
+    }
+  }
+
+  severity = "WARNING"
+
+  documentation {
+    content   = "test content"
+    mime_type = "text/markdown"
+    subject   = "test subject"
+    links {
+      display_name = "link display name"
+      url          = "http://mydomain.com"
+    }
+    links {
+      display_name = "link display name2"
+      url          = "http://mydomain2.com"
+    }
+  }
+}
