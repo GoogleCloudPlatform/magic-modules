@@ -26,6 +26,17 @@ func ValidateWorkloadIdentityPoolProviderId(v interface{}, k string) (ws []strin
     return
 }
 
+func ValidateWorkloadIdentityPoolProviderDisplayName(v interface{}, k string) (ws []string, errors []error) {
+    value := v.(string)
+
+    if len(value) > 32 {
+        errors = append(errors, fmt.Errorf(
+            "%q cannot be greater than 32 characters", k))
+    }
+
+    return
+}
+
 func jwksJsonDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
 	if old == "" || new == "" {
 		return old == new

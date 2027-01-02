@@ -197,6 +197,8 @@ properties:
   - name: displayName
     type: String
     description: A display name for the provider. Cannot exceed 32 characters.
+    validation:
+      function: ValidateWorkloadIdentityPoolProviderDisplayName
   - name: description
     type: String
     description: A description for the provider. Cannot exceed 256 characters.
