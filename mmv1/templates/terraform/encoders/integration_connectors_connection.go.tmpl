@@ -1,0 +1,46 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+// ConfigVariable.value is a oneof. Validate mutual exclusion against raw config
+// before restoring explicitly configured zero values without sending siblings.
+auth, _ := obj["euaOauthAuthConfig"].(map[string]interface{})
+variables, _ := auth["additionalVariables"].([]interface{})
+for i, raw := range variables {
+	variable, ok := raw.(map[string]interface{})
+	if !ok || variable["key"] == nil {
+		continue
+	}
+	path := cty.GetAttrPath("eua_oauth_auth_config").IndexInt(0).GetAttr("additional_variables").IndexInt(i)
+	if rawVar, diags := d.GetRawConfigAt(path); !diags.HasError() {
+		if err := validateEuaAdditionalVariableOneof(rawVar, i); err != nil {
+			return nil, err
+		}
+	}
+	if len(variable) != 1 {
+		continue
+	}
+	for _, zero := range []struct {
+		attr, apiName string
+		value         interface{}
+	}{
+		{"bool_value", "boolValue", false},
+		{"int_value", "intValue", 0},
+		{"string_value", "stringValue", ""},
+	} {
+		if val, diags := d.GetRawConfigAt(path.GetAttr(zero.attr)); !diags.HasError() && val.IsKnown() && !val.IsNull() {
+			variable[zero.apiName] = zero.value
+		}
+	}
+}
+{{- end }}
+return obj, nil
