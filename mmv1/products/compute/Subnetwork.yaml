@@ -52,6 +52,9 @@ iam_policy:
   parent_resource_attribute: subnetwork
   custom_import_state_id_funcs: ""
   iam_conditions_request_type: QUERY_PARAM
+  list_resource:
+    member_iam_resource:
+      generate: true
 kind: compute#subnetwork
 id_format: projects/{{project}}/regions/{{region}}/subnetworks/{{name}}
 custom_diff:
