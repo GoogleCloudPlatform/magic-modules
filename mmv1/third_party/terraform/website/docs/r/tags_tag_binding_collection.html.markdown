@@ -1,4 +1,3 @@
-{{- if ne $.TargetVersionName "ga" }}
 ---
 subcategory: "Tags"
 description: |-
@@ -124,4 +123,3 @@ When using the [`terraform import` command](https://developer.hashicorp.com/terr
 ```
 $ terraform import google_tags_tag_binding_collection.default locations/{{location}}/tagBindingCollections/{{encoded_full_resource_name}}
 ```
-{{- end }}
