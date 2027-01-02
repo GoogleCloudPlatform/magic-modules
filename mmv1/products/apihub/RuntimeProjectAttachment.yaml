@@ -17,6 +17,7 @@ description: |-
   Runtime project attachment represents an attachment from the runtime project to the host project. API Hub looks for deployments in the attached runtime projects and creates corresponding resources in API Hub for the discovered deployments.
 base_url: projects/{{project}}/locations/{{location}}/runtimeProjectAttachments
 immutable: true
+generate_list_resource: true
 self_link: projects/{{project}}/locations/{{location}}/runtimeProjectAttachments/{{runtime_project_attachment_id}}
 create_url: projects/{{project}}/locations/{{location}}/runtimeProjectAttachments?runtimeProjectAttachmentId={{runtime_project_attachment_id}}
 id_format: projects/{{project}}/locations/{{location}}/runtimeProjectAttachments/{{runtime_project_attachment_id}}
