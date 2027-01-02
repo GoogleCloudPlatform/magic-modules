@@ -1,0 +1,43 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	if v == nil {
+		return nil
+	}
+	detailsRaw, ok := v.([]interface{})
+	if !ok || len(detailsRaw) == 0 {
+		return nil
+	}
+	details := make([]interface{}, 0, len(detailsRaw))
+	for _, item := range detailsRaw {
+		m, ok := item.(map[string]interface{})
+		if !ok || len(m) == 0 {
+			continue
+		}
+		strMap := make(map[string]string, len(m))
+		for k, val := range m {
+			if s, ok := val.(string); ok {
+				strMap[k] = s
+			} else if b, err := json.Marshal(val); err == nil {
+				strMap[k] = string(b)
+			} else {
+				strMap[k] = fmt.Sprintf("%v", val)
+			}
+		}
+		details = append(details, strMap)
+	}
+	if len(details) == 0 {
+		return nil
+	}
+	return details
+}
