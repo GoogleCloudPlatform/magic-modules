@@ -11,7 +11,7 @@ resource "google_managed_kafka_cluster" "{{$.PrimaryResourceId}}" {
         subnet = "projects/${data.google_project.project.number}/regions/us-central1/subnetworks/default"
       }
       public_cluster_config {
-        allowed_source_ip_ranges = ["192.168.1.0/24"]
+        allowed_source_ip_ranges = ["203.0.113.0/24"]
       }
     }
   }
