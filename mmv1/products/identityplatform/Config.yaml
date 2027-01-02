@@ -137,6 +137,7 @@ properties:
             type: KeyValuePairs
             description: |
               A map of <test phone number, fake code> that can be used for phone auth testing.
+            sensitive: true
       - name: anonymous
         type: NestedObject
         description: |
@@ -169,11 +170,13 @@ properties:
             description: |
               Signer key in base64.
             output: true
+            sensitive: true
           - name: saltSeparator
             type: String
             description: |
               Non-printable character to be inserted between the salt and plain text password in base64.
             output: true
+            sensitive: true
           - name: rounds
             type: Integer
             description: |
