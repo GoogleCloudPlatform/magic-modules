@@ -46,8 +46,10 @@ var (
 {{ $config := $.FirstTestConfig }}
 {{ $sample := $config.Sample }}
 {{ $step := $config.Step }}
-func TestAcc{{ $.ResourceName }}IamBindingGenerated(t *testing.T) {
+func {{ if $sample.SequentialTestGroup }}{{ $.SequentialIamTestFuncName "IamBindingGenerated" }}{{ else }}TestAcc{{ $.ResourceName }}IamBindingGenerated{{ end }}(t *testing.T) {
+{{- if not $sample.SequentialTestGroup }}
 	t.Parallel()
+{{- end }}
 {{ template "IamTestSetupSample" $ }}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -97,8 +99,10 @@ func TestAcc{{ $.ResourceName }}IamBindingGenerated(t *testing.T) {
 	})
 }
 
-func TestAcc{{ $.ResourceName }}IamMemberGenerated(t *testing.T) {
+func {{ if $sample.SequentialTestGroup }}{{ $.SequentialIamTestFuncName "IamMemberGenerated" }}{{ else }}TestAcc{{ $.ResourceName }}IamMemberGenerated{{ end }}(t *testing.T) {
+{{- if not $sample.SequentialTestGroup }}
 	t.Parallel()
+{{- end }}
 {{ template "IamTestSetupSample" $ }}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -141,8 +145,10 @@ func TestAcc{{ $.ResourceName }}IamMemberGenerated(t *testing.T) {
 		},
 	})
 }
-func TestAcc{{ $.ResourceName }}IamPolicyGenerated(t *testing.T) {
+func {{ if $sample.SequentialTestGroup }}{{ $.SequentialIamTestFuncName "IamPolicyGenerated" }}{{ else }}TestAcc{{ $.ResourceName }}IamPolicyGenerated{{ end }}(t *testing.T) {
+{{- if not $sample.SequentialTestGroup }}
 	t.Parallel()
+{{- end }}
 {{ if $.IamPolicy.AdminIamRole }}
 	// This may skip test, so do it first
 	sa := envvar.GetTestServiceAccountFromEnv(t)
@@ -198,8 +204,10 @@ func TestAcc{{ $.ResourceName }}IamPolicyGenerated(t *testing.T) {
 	})
 }
 {{ if $.IamPolicy.IamConditionsRequestType }}
-func TestAcc{{ $.ResourceName }}IamBindingGenerated_withCondition(t *testing.T) {
+func {{ if $sample.SequentialTestGroup }}{{ $.SequentialIamTestFuncName "IamBindingGenerated_withCondition" }}{{ else }}TestAcc{{ $.ResourceName }}IamBindingGenerated_withCondition{{ end }}(t *testing.T) {
+{{- if not $sample.SequentialTestGroup }}
 	t.Parallel()
+{{- end }}
 {{ template "IamTestSetupSample" $ }}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -232,10 +240,12 @@ func TestAcc{{ $.ResourceName }}IamBindingGenerated_withCondition(t *testing.T) 
 	})
 }
 
-func TestAcc{{ $.ResourceName }}IamBindingGenerated_withAndWithoutCondition(t *testing.T) {
+func {{ if $sample.SequentialTestGroup }}{{ $.SequentialIamTestFuncName "IamBindingGenerated_withAndWithoutCondition" }}{{ else }}TestAcc{{ $.ResourceName }}IamBindingGenerated_withAndWithoutCondition{{ end }}(t *testing.T) {
 	// Multiple fine-grained resources
 	acctest.SkipIfVcr(t)
+{{- if not $sample.SequentialTestGroup }}
 	t.Parallel()
+{{- end }}
 {{ template "IamTestSetupSample" $ }}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -280,8 +290,10 @@ func TestAcc{{ $.ResourceName }}IamBindingGenerated_withAndWithoutCondition(t *t
 	})
 }
 
-func TestAcc{{ $.ResourceName }}IamMemberGenerated_withCondition(t *testing.T) {
+func {{ if $sample.SequentialTestGroup }}{{ $.SequentialIamTestFuncName "IamMemberGenerated_withCondition" }}{{ else }}TestAcc{{ $.ResourceName }}IamMemberGenerated_withCondition{{ end }}(t *testing.T) {
+{{- if not $sample.SequentialTestGroup }}
 	t.Parallel()
+{{- end }}
 
 {{ template "IamTestSetupSample" $ }}
 
@@ -315,10 +327,12 @@ func TestAcc{{ $.ResourceName }}IamMemberGenerated_withCondition(t *testing.T) {
 	})
 }
 
-func TestAcc{{ $.ResourceName }}IamMemberGenerated_withAndWithoutCondition(t *testing.T) {
+func {{ if $sample.SequentialTestGroup }}{{ $.SequentialIamTestFuncName "IamMemberGenerated_withAndWithoutCondition" }}{{ else }}TestAcc{{ $.ResourceName }}IamMemberGenerated_withAndWithoutCondition{{ end }}(t *testing.T) {
 	// Multiple fine-grained resources
 	acctest.SkipIfVcr(t)
+{{- if not $sample.SequentialTestGroup }}
 	t.Parallel()
+{{- end }}
 {{ template "IamTestSetupSample" $ }}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -363,8 +377,10 @@ func TestAcc{{ $.ResourceName }}IamMemberGenerated_withAndWithoutCondition(t *te
 	})
 }
 
-func TestAcc{{ $.ResourceName }}IamPolicyGenerated_withCondition(t *testing.T) {
+func {{ if $sample.SequentialTestGroup }}{{ $.SequentialIamTestFuncName "IamPolicyGenerated_withCondition" }}{{ else }}TestAcc{{ $.ResourceName }}IamPolicyGenerated_withCondition{{ end }}(t *testing.T) {
+{{- if not $sample.SequentialTestGroup }}
 	t.Parallel()
+{{- end }}
 {{ if $.IamPolicy.AdminIamRole }}
 	// This may skip test, so do it first
 	sa := envvar.GetTestServiceAccountFromEnv(t)

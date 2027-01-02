@@ -1,6 +1,6 @@
 resource "google_gemini_repository_group" "example" {
   location = "us-central1"
-  code_repository_index = "example-cri"
+  code_repository_index = "{{index $.ResourceIdVars "code_repository_index"}}"
   repository_group_id = "{{index $.ResourceIdVars "repository_group_id"}}"
   repositories {
     resource = "{{index $.ResourceIdVars "repository_resource"}}"
